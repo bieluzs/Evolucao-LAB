@@ -11,9 +11,17 @@ set PY=python
 %PY% --version >nul 2>nul
 if errorlevel 1 set PY=py
 
+if not exist evolucao.ico (
+  if exist make_ico.py %PY% make_ico.py
+)
+
+set ICON_ARG=
+if exist evolucao.ico set ICON_ARG=--icon=evolucao.ico
+
 %PY% -m pip install --upgrade flask reportlab pyinstaller
 %PY% -m PyInstaller --noconfirm --clean --onefile --noconsole ^
   --name Evolucao ^
+  %ICON_ARG% ^
   --add-data "templates;templates" ^
   evolucao_desktop.py
 

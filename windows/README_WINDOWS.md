@@ -7,13 +7,14 @@ Este guia usa exatamente as ferramentas que você já instalou no seu PC:
 
 ---
 
-## Passo 1 — Copiar o banco `evolucao.db`
+## Passo 1 — Copiar o banco `evolucao.db` e o ícone verde `evolucao.ico`
 
-Copie o arquivo **`evolucao.db`** (que já está na raiz do seu repositório GitHub) para dentro desta pasta `windows\`:
+Copie o arquivo **`evolucao.db`** e o seu **ícone verde** renomeado para **`evolucao.ico`** (da pasta do `EVOLUCAO-DOS`) para dentro desta pasta `windows\`:
 
 ```text
 windows\
 ├── evolucao.db          <-- coloque aqui
+├── evolucao.ico         <-- coloque aqui o ícone verde
 ├── evolucao_desktop.py
 ├── build_exe.bat
 ├── installer.iss
