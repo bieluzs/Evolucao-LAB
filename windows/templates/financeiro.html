@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Financeiro · Contas a Receber e Livro Caixa</h1><p>Controle de lançamentos a prazo e movimentação diária de entradas e saídas.</p></div>
+</div>
+<div class="segmented">
+  <a href="/financeiro?tab=receber" class="{{ 'active' if tab == 'receber' else '' }}">Contas a Receber ({{ receivables|length }})</a>
+  <a href="/financeiro?tab=caixa" class="{{ 'active' if tab == 'caixa' else '' }}">Livro Caixa ({{ ledger.entries|length }})</a>
+</div>
+
+{% if tab == 'receber' %}
+  <div class="panel">
+    <h2 style="margin:0 0 8px;font-size:17px">Novo Lançamento a Receber</h2>
+    <form method="post" action="/financeiro/receber/salvar">
+      <div class="grid-4">
+        <div><label>Data</label><input type="date" name="data" value="{{ hoje }}"></div>
+        <div><label>Cliente / Dentista</label><select name="ccli" required><option value="">Selecione...</option>{% for d in dentistas %}<option value="{{ d.id }}">{{ d.id }} · {{ d.nome }}</option>{% endfor %}</select></div>
+        <div><label>Forma Pagamento</label><select name="cfor"><option value="0">—</option>{% for f in formas %}<option value="{{ f.id }}">{{ f.desc }}</option>{% endfor %}</select></div>
+        <div><label>Vencimento</label><input type="date" name="venc" value="{{ hoje }}"></div>
+      </div>
+      <div class="grid-4">
+        <div><label>Valor Vencimento (R$)</label><input name="valorv" class="mono" required></div>
+        <div><label>Juros (R$)</label><input name="valorj" class="mono"></div>
+        <div><label>Desconto (R$)</label><input name="valord" class="mono"></div>
+        <div><label>Data Pagamento</label><input type="date" name="datapg"></div>
+      </div>
+      <label>Referência</label><input name="ref">
+      <div style="margin-top:16px"><button class="btn">Salvar Lançamento</button></div>
+    </form>
+  </div>
+  <div class="segmented" style="margin-top:16px">
+    <a href="/financeiro?tab=receber&f=todos" class="{{ 'active' if recFilter == 'todos' else '' }}">Todos</a>
+    <a href="/financeiro?tab=receber&f=abertos" class="{{ 'active' if recFilter == 'abertos' else '' }}">Em Aberto</a>
+    <a href="/financeiro?tab=receber&f=pagos" class="{{ 'active' if recFilter == 'pagos' else '' }}">Pagos</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reg.</th><th>Vencimento</th><th>Cliente</th><th>Forma</th><th>Referência</th><th class="num">Valor Líquido</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>
+        {% for r in receivables %}
+          <tr>
+            <td class="mono"><strong>#{{ r.id }}</strong></td>
+            <td class="mono nowrap">{{ r.venc|br or '—' }}</td>
+            <td>{{ r.cliente or ('Cód. ' ~ r.ccli) }}</td>
+            <td>{{ r.forma or '—' }}</td>
+            <td>{{ r.ref or '—' }}</td>
+            <td class="num"><strong>R$ {{ (r.valorl or r.valorv)|money }}</strong></td>
+            <td class="nowrap">{% if r.datapg %}<span class="state-ok">Pago em {{ r.datapg|br }}</span>{% else %}<span class="state-warn">Em aberto</span>{% endif %}</td>
+            <td>{% if not r.datapg %}<form method="post" action="/financeiro/receber/{{ r.id }}/baixar" style="margin:0"><button class="btn btn-sec btn-sm">Dar Baixa</button></form>{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="kpi-strip">
+    <div class="kpi"><div class="lbl">Entradas Acumuladas</div><div class="val" style="color:var(--ok)">R$ {{ ledger.totalEntradas|money }}</div></div>
+    <div class="kpi"><div class="lbl">Saídas Acumuladas</div><div class="val" style="color:var(--danger)">R$ {{ ledger.totalSaidas|money }}</div></div>
+    <div class="kpi"><div class="lbl">Saldo do Caixa</div><div class="val">R$ {{ ledger.saldo|money }}</div></div>
+  </div>
+  <div class="panel">
+    <h2 style="margin:0 0 8px;font-size:17px">Novo Lançamento no Livro Caixa</h2>
+    <form method="post" action="/financeiro/caixa/salvar">
+      <div class="grid-4">
+        <div><label>Data</label><input type="date" name="data" value="{{ hoje }}"></div>
+        <div><label>Tipo</label><select name="cod"><option value="1">1 — Entrada</option><option value="2">2 — Saída</option></select></div>
+        <div><label>Valor (R$)</label><input name="valor" class="mono" required></div>
+        <div><label>Descrição Principal</label><input name="desc1" required></div>
+      </div>
+      <label>Complemento</label><input name="desc2">
+      <div style="margin-top:16px"><button class="btn">Registrar no Caixa</button></div>
+    </form>
+  </div>
+  <div class="segmented" style="margin-top:16px">
+    <a href="/financeiro?tab=caixa" class="{{ 'active' if codFilter == 0 else '' }}">Todos</a>
+    <a href="/financeiro?tab=caixa&cod=1" class="{{ 'active' if codFilter == 1 else '' }}">Somente Entradas</a>
+    <a href="/financeiro?tab=caixa&cod=2" class="{{ 'active' if codFilter == 2 else '' }}">Somente Saídas</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reg.</th><th>Data</th><th>Tipo</th><th>Descrição</th><th class="num">Valor (R$)</th></tr></thead>
+      <tbody>
+        {% for e in ledger.entries %}
+          <tr>
+            <td class="mono"><strong>#{{ e.id }}</strong></td>
+            <td class="mono nowrap">{{ e.data|br or '—' }}</td>
+            <td class="nowrap">{% if e.cod == 1 %}<span class="state-ok">Entrada</span>{% else %}<span class="state-danger">Saída</span>{% endif %}</td>
+            <td><div>{{ e.desc1 }}</div>{% if e.desc2 %}<div class="sub">{{ e.desc2 }}</div>{% endif %}</td>
+            <td class="num"><strong>R$ {{ e.valor|money }}</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

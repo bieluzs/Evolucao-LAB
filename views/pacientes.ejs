@@ -1,0 +1,72 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <div>
+    <h1>Cadastro de Pacientes</h1>
+    <p>Total de <%= total.toLocaleString('pt-BR') %> pacientes cadastrados.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <h2 style="margin:0 0 8px;font-size:17px"><%= editPatient ? `Editar Paciente nº ${editPatient.id}` : 'Cadastrar Novo Paciente' %></h2>
+  <form method="post" action="/pacientes/salvar" class="filter-bar" style="margin-bottom:0">
+    <input type="hidden" name="id" value="<%= editPatient ? editPatient.id : '' %>">
+    <div style="flex:1;min-width:240px">
+      <label style="margin-top:0">Nome completo do paciente</label>
+      <input name="paciente" placeholder="Ex.: JOAO ALVES" value="<%= editPatient ? editPatient.paciente : '' %>" required>
+    </div>
+    <button class="btn"><%= editPatient ? 'Atualizar Paciente' : 'Salvar Paciente' %></button>
+    <% if (editPatient) { %><a href="/pacientes" class="btn btn-sec">Cancelar</a><% } %>
+  </form>
+</div>
+
+<form method="get" action="/pacientes" class="panel filter-bar">
+  <div style="flex:1;min-width:240px">
+    <label style="margin-top:0">Buscar Paciente (Código ou Nome)</label>
+    <input name="q" value="<%= q %>" placeholder="Ex.: JOAO ALVES, 3832...">
+  </div>
+  <button class="btn">Buscar</button>
+  <% if (q) { %><a href="/pacientes" class="btn btn-sec">Limpar</a><% } %>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Nome do Paciente</th>
+        <th class="num">Pedidos</th>
+        <th>Último Serviço</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const p of rows) { %>
+        <tr>
+          <td class="mono"><strong><%= p.id %></strong></td>
+          <td><strong><%= p.paciente %></strong></td>
+          <td class="num"><%= p.totalPedidos %></td>
+          <td class="mono"><%= br(p.ultimoPedido) || '—' %></td>
+          <td class="action-links">
+            <a href="/?q=<%= encodeURIComponent(p.paciente) %>" class="link-clean">Ver Pedidos</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/pacientes?editar=<%= p.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+          </td>
+        </tr>
+      <% } %>
+      <% if (rows.length === 0) { %>
+        <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Nenhum paciente encontrado.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %></div>
+  <div style="display:flex;gap:8px">
+    <% if (pg > 1) { %><a class="btn btn-sec btn-sm" href="/pacientes?q=<%= encodeURIComponent(q) %>&p=<%= pg - 1 %>">← Anteriores</a><% } %>
+    <% if (mais) { %><a class="btn btn-sec btn-sm" href="/pacientes?q=<%= encodeURIComponent(q) %>&p=<%= pg + 1 %>">Próximos →</a><% } %>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

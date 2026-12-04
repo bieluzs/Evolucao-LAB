@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Relatório de Serviços · {{ dentist.id }} · {{ dentist.nome }}</h1>
+    <p>{{ dentist.end or '' }} {{ dentist.cid or '' }}{% if dentist.uf %}/{{ dentist.uf }}{% endif %}{% if dentist.fone %} · Fone: {{ dentist.fone }}{% endif %}</p>
+  </div>
+  <div class="no-print" style="display:flex;gap:8px">
+    <button class="btn" onclick="window.print()">Imprimir Relatório</button>
+    <a href="/dentistas" class="btn btn-sec">← Voltar</a>
+  </div>
+</div>
+<div class="kpi-strip">
+  <div class="kpi"><div class="lbl">Total de Trabalhos</div><div class="val">{{ orders|length|intfmt }}</div></div>
+  <div class="kpi"><div class="lbl">Valor Acumulado</div><div class="val">R$ {{ totalValor|money }}</div></div>
+  <div class="kpi"><div class="lbl">Aniversário</div><div class="val">{{ dentist.data1 ~ '/' ~ dentist.data2 if dentist.data1 and dentist.data2 else '—' }}</div></div>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Registro</th><th>Entrada</th><th>Paciente</th><th>Serviço</th><th>Entrega</th><th class="num">Valor (R$)</th><th>Situação</th><th class="no-print">Ações</th></tr></thead>
+    <tbody>
+      {% for x in orders %}
+        <tr>
+          <td class="mono"><strong>#{{ x.id }}</strong></td>
+          <td class="mono nowrap">{{ x.datae|br or '—' }}</td>
+          <td>{{ x.cpac ~ ' · ' if x.cpac else '' }}{{ x.paciente or '—' }}</td>
+          <td>{{ x.servico or '—' }}{% if x.cor or x.metal %}<div class="sub">{{ x.cor }} {{ x.metal }}</div>{% endif %}</td>
+          <td class="mono nowrap">{{ x.datas|br or '—' }}</td>
+          <td class="num">{{ x.valor|money }}</td>
+          <td>{{ x.obs or '—' }}</td>
+          <td class="action-links no-print">
+            <a href="/pedido/{{ x.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/nota/{{ x.id }}" class="link-clean">Nota</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

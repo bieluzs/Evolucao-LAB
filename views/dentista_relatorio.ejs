@@ -1,0 +1,75 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <div>
+    <h1>Relatório de Serviços · <%= dentist.id %> · <%= dentist.nome %></h1>
+    <p>
+      <%= [dentist.end, dentist.bairro, dentist.cid && dentist.uf ? `${dentist.cid}/${dentist.uf}` : dentist.cid].filter(Boolean).join(' · ') || 'Endereço não cadastrado' %>
+      <% if (dentist.fone || dentist.coml) { %> · Fones: <%= [dentist.fone, dentist.coml].filter(Boolean).join(' / ') %><% } %>
+    </p>
+  </div>
+  <div class="no-print" style="display:flex;gap:8px">
+    <button class="btn" onclick="window.print()">Imprimir Relatório</button>
+    <a href="/dentistas" class="btn btn-sec">← Voltar</a>
+  </div>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="lbl">Total de Trabalhos</div>
+    <div class="val"><%= orders.length.toLocaleString('pt-BR') %></div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Valor Acumulado</div>
+    <div class="val">R$ <%= money(totalValor) %></div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Aniversário</div>
+    <div class="val"><%= dentist.data1 && dentist.data2 ? `${dentist.data1}/${dentist.data2}` : '—' %></div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Registro</th>
+        <th>Entrada</th>
+        <th>Paciente</th>
+        <th>Serviço</th>
+        <th>Entrega</th>
+        <th class="num">Valor (R$)</th>
+        <th>Situação</th>
+        <th class="no-print">Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const x of orders) { %>
+        <tr>
+          <td class="mono"><strong>#<%= x.id %></strong></td>
+          <td class="mono nowrap"><%= br(x.datae) || '—' %></td>
+          <td><%= x.cpac ? `${x.cpac} · ` : '' %><%= x.paciente || '—' %></td>
+          <td>
+            <%= x.servico || '—' %>
+            <% if (x.cor || x.metal) { %>
+              <div class="sub"><%= [x.cor ? 'Cor: ' + x.cor : '', x.metal ? 'Metal: ' + x.metal : ''].filter(Boolean).join(' · ') %></div>
+            <% } %>
+          </td>
+          <td class="mono nowrap"><%= br(x.datas) || '—' %></td>
+          <td class="num"><%= money(x.valor) %></td>
+          <td><%= x.obs || '—' %></td>
+          <td class="action-links no-print">
+            <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/nota/<%= x.id %>" class="link-clean">Nota</a>
+          </td>
+        </tr>
+      <% } %>
+      <% if (orders.length === 0) { %>
+        <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este cliente.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'Registro nº ' ~ o.id if o else 'Novo Pedido' }}</h1>
+    <p>{{ 'Atualize datas, especificações técnicas, valor ou imprima a nota deste trabalho.' if o else 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota.' }}</p>
+  </div>
+  <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
+</div>
+
+<form method="post" action="/pedido/salvar" class="panel">
+  <input type="hidden" name="id" value="{{ o.id if o else '' }}">
+
+  <div class="grid-4">
+    <div><label>Data de Entrada</label><input type="date" name="datae" value="{{ o.datae or '' if o else hoje }}"></div>
+    <div><label>Data de Entrega</label><input type="date" id="datas" name="datas" value="{{ o.datas or '' if o else '' }}"></div>
+    <div><label>Valor do Serviço (R$)</label><input name="valor" class="mono" placeholder="Ex.: 200,00" value="{{ o.valor if o else '' }}"></div>
+    <div>
+      <label>Observação / Situação</label>
+      <input id="obs" name="obs" list="obs-list" value="{{ o.obs if o else 'EM ANDAMENTO' }}">
+      <datalist id="obs-list"><option value="OK"><option value="EM ANDAMENTO"><option value="PAGO"><option value="FOI PAGO"></datalist>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <label>Dentista (Cliente)</label>
+      <select name="cdent" required>
+        <option value="">Selecione o dentista...</option>
+        {% for d in dentistas %}
+          <option value="{{ d.id }}" {{ 'selected' if o and o.cdent == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Paciente {% if o and o.cpac %}<span class="sub mono">(Cód. {{ o.cpac }})</span>{% endif %}</label>
+      <input name="paciente" list="pl" autocomplete="off" value="{{ o.paciente if o else '' }}" required>
+      <datalist id="pl"></datalist>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div><label>Serviço — Linha 1</label><input name="desc1" maxlength="65" value="{{ o.desc1 if o else '' }}"></div>
+    <div><label>Serviço — Linha 2</label><input name="desc2" maxlength="65" value="{{ o.desc2 if o else '' }}"></div>
+  </div>
+
+  <div class="grid-4">
+    <div>
+      <label>Cor</label>
+      <select name="scor">
+        <option value="0">— Não informada —</option>
+        {% for c in cores %}<option value="{{ c.id }}" {{ 'selected' if o and o.scor == c.id else '' }}>{{ c.id }} · {{ c.cor }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Antagônico</label>
+      <select name="canta">
+        <option value="0">— Não informado —</option>
+        {% for a in antagonicos %}<option value="{{ a.id }}" {{ 'selected' if o and o.canta == a.id else '' }}>{{ a.anta }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Relação em Cera</label>
+      <select name="ccera">
+        <option value="0">— Não informado —</option>
+        {% for w in ceras %}<option value="{{ w.id }}" {{ 'selected' if o and o.ccera == w.id else '' }}>{{ w.cera }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Metal</label>
+      <select name="cmetal">
+        <option value="0">— Não informado —</option>
+        {% for m in metais %}<option value="{{ m.id }}" {{ 'selected' if o and o.cmetal == m.id else '' }}>{{ m.id }} · {{ m.desc }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <button type="submit" name="acao" value="nota" class="btn">Salvar e Emitir Nota</button>
+    <button type="submit" name="acao" value="lista" class="btn btn-sec">Salvar e Voltar ao Livro</button>
+    <button type="button" class="btn btn-sec" onclick="marcarEntregue()">Marcar Entregue Hoje</button>
+    {% if o %}<a href="/nota/{{ o.id }}" class="link-clean" style="margin-left:8px">Abrir Nota Atual →</a>{% endif %}
+  </div>
+</form>
+
+<script>
+const i = document.querySelector('[name=paciente]');
+const l = document.getElementById('pl');
+i.oninput = async () => {
+  if (i.value.length < 2) return;
+  const r = await (await fetch('/api/pacientes?q=' + encodeURIComponent(i.value))).json();
+  l.innerHTML = '';
+  for (const n of r.r) {
+    const opt = document.createElement('option');
+    opt.value = n;
+    l.appendChild(opt);
+  }
+};
+function marcarEntregue() {
+  document.getElementById('datas').value = '{{ hoje }}';
+  const obs = document.getElementById('obs');
+  if (!obs.value || obs.value.toUpperCase() === 'EM ANDAMENTO') obs.value = 'OK';
+}
+</script>
+{% endblock %}

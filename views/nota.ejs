@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nota de Serviços Nº <%= o.id %> — Evolução</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--c:#0f766e;--bg:#f1f5f9;--t:#0f172a;--muted:#475569;--border:#cbd5e1}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;background:var(--bg);color:var(--t);font-variant-numeric:tabular-nums}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.toolbar{
+  max-width:860px;
+  margin:16px auto;
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px 18px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+}
+.toolbar-fields{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.toolbar label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.toolbar input,.toolbar select{
+  padding:8px 10px;
+  border:1px solid var(--border);
+  border-radius:6px;
+  font:inherit;
+  background:#fff;
+  color:var(--t);
+}
+.btn{
+  background:var(--c);
+  color:#fff;
+  border:1px solid var(--c);
+  padding:9px 16px;
+  border-radius:6px;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  min-height:38px;
+  white-space:nowrap;
+}
+.btn-sec{background:#fff;color:var(--t);border:1px solid var(--border)}
+.nota{
+  background:#fff;
+  margin:18px auto 36px;
+  padding:30px 36px;
+  border:2px solid #0f172a;
+  max-width:740px;
+}
+.nota.a5{
+  max-width:660px;
+  padding:22px 28px;
+}
+.nota-header{
+  text-align:center;
+  border-bottom:2px solid #0f172a;
+  padding-bottom:12px;
+  margin-bottom:14px;
+}
+.nota-header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.03em}
+.nota-header .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.nota-header .num-nota{margin-top:8px;font-size:16px;font-weight:700;letter-spacing:.02em}
+.row{
+  display:flex;
+  gap:14px;
+  padding:8px 0;
+  border-bottom:1px dotted #94a3b8;
+}
+.row .k{width:230px;font-weight:700;flex-shrink:0;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:#1e293b}
+.row .v{flex:1;font-weight:500}
+.fin-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px 28px;
+  margin-top:12px;
+  padding-top:12px;
+  border-top:2px solid #0f172a;
+}
+.fin-item{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.fin-item span:first-child{font-weight:700;font-size:12.5px;text-transform:uppercase;color:#1e293b}
+.total-box{
+  margin-top:12px;
+  padding:11px 14px;
+  background:#f8fafc;
+  border:2px solid #0f172a;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-size:17px;
+  font-weight:700;
+}
+.ass{
+  margin-top:34px;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:24px;
+}
+.ass-line{border-top:1px solid #0f172a;padding-top:5px;flex:1;font-size:12.5px;font-weight:600}
+.ass-date{font-size:12.5px;font-weight:600;white-space:nowrap}
+@page{size:A4;margin:12mm}
+@media print{
+  body{background:#fff}
+  .toolbar{display:none}
+  .nota{margin:0 auto;max-width:none;border:2px solid #000}
+  .nota.a5{max-width:148mm;padding:10mm 12mm}
+  .total-box{background:#fff}
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="toolbar-fields">
+    <div>
+      <label>Débito Anterior (R$)</label>
+      <input id="deb" class="mono" type="text" value="<%= money(debito) %>" style="width:120px">
+    </div>
+    <div>
+      <label>Crédito Anterior (R$)</label>
+      <input id="cred" class="mono" type="text" value="<%= money(credito) %>" style="width:120px">
+    </div>
+    <div>
+      <label>Formato da Folha</label>
+      <select id="fmt">
+        <option value="a5" <%= formato === 'a5' ? 'selected' : '' %>>Meia Folha (A5)</option>
+        <option value="a4" <%= formato === 'a4' ? 'selected' : '' %>>Folha Inteira (A4)</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;padding-bottom:8px">
+      <input id="chkSpecs" type="checkbox" <%= mostrarSpecs ? 'checked' : '' %> style="width:auto">
+      <label for="chkSpecs" style="margin:0;cursor:pointer">Incluir Cor/Metal</label>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="window.print()">Imprimir Nota</button>
+    <a class="btn btn-sec" href="/pedido/<%= o.id %>">Editar</a>
+    <a class="btn btn-sec" href="/">Voltar</a>
+  </div>
+</div>
+
+<%
+  const valServ = parseValor(o.valor);
+  const valTotal = valServ + debito - credito;
+%>
+
+<div id="notaCard" class="nota <%= formato %>">
+  <div class="nota-header">
+    <h1>EVOLUÇÃO — Laboratório de Prótese Dentária</h1>
+    <div class="sub">Rua Franca, 110 · Centro · Andradas/MG</div>
+    <div class="num-nota mono">NOTA DE SERVIÇOS — Nº <%= o.id %></div>
+  </div>
+
+  <div class="row">
+    <span class="k">Data de Entrada dos Serviços</span>
+    <span class="v mono"><%= br(o.datae) || '—' %></span>
+  </div>
+  <div class="row">
+    <span class="k">Dentista</span>
+    <span class="v"><span class="mono"><%= o.cdent %></span> &nbsp; <%= o.dentista %></span>
+  </div>
+  <div class="row">
+    <span class="k">Paciente</span>
+    <span class="v"><% if (o.cpac) { %><span class="mono"><%= o.cpac %></span> &nbsp; <% } %><%= o.paciente || '—' %></span>
+  </div>
+  <div class="row">
+    <span class="k">Serviços</span>
+    <span class="v">
+      <div><strong class="mono"><%= o.codser %></strong> &nbsp; <%= o.desc1 || o.servico %></div>
+      <% if (o.desc2) { %><div><%= o.desc2 %></div><% } %>
+    </span>
+  </div>
+
+  <div id="specsRow" class="row" style="<%= mostrarSpecs && (o.cor || o.metal || o.antagonico || o.cera) ? '' : 'display:none' %>">
+    <span class="k">Especificações Técnicas</span>
+    <span class="v">
+      <%= [
+        o.cor ? 'Cor: ' + o.cor : '',
+        o.metal ? 'Metal: ' + o.metal : '',
+        o.antagonico ? 'Antagônico: ' + o.antagonico : '',
+        o.cera ? 'Cera: ' + o.cera : ''
+      ].filter(Boolean).join(' · ') %>
+    </span>
+  </div>
+
+  <div class="fin-grid">
+    <div class="fin-item">
+      <span>Data Entrega do Serviço:</span>
+      <span class="mono"><%= br(o.datas) || '—' %></span>
+    </div>
+    <div class="fin-item">
+      <span>Valor do Serviço:</span>
+      <span class="mono">R$ <%= money(valServ) %></span>
+    </div>
+    <div class="fin-item">
+      <span>Débito Anterior:</span>
+      <span id="debOut" class="mono">R$ <%= money(debito) %></span>
+    </div>
+    <div class="fin-item">
+      <span>Crédito Anterior:</span>
+      <span id="credOut" class="mono">R$ <%= money(credito) %></span>
+    </div>
+  </div>
+
+  <div class="total-box">
+    <span>VALOR TOTAL A PAGAR</span>
+    <span id="totOut" class="mono">R$ <%= money(valTotal) %></span>
+  </div>
+
+  <div class="ass">
+    <div class="ass-line">RECEBIDO POR (ASS.):</div>
+    <div class="ass-date mono">EM: _____ / _____ / _________</div>
+  </div>
+</div>
+
+<script>
+const valServ = <%= valServ %>;
+const debIn = document.getElementById('deb');
+const credIn = document.getElementById('cred');
+const debOut = document.getElementById('debOut');
+const credOut = document.getElementById('credOut');
+const totOut = document.getElementById('totOut');
+const fmtSel = document.getElementById('fmt');
+const notaCard = document.getElementById('notaCard');
+const chkSpecs = document.getElementById('chkSpecs');
+const specsRow = document.getElementById('specsRow');
+
+function parseNum(s) {
+  let clean = String(s || '').replace(/[^\d,.-]/g, '').trim();
+  if (!clean) return 0;
+  if (clean.includes(',') && clean.includes('.')) {
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (clean.includes(',')) {
+    clean = clean.replace(',', '.');
+  }
+  const n = Number(clean);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fmtBRL(n) {
+  return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function recalc() {
+  const d = parseNum(debIn.value);
+  const c = parseNum(credIn.value);
+  debOut.textContent = fmtBRL(d);
+  credOut.textContent = fmtBRL(c);
+  totOut.textContent = fmtBRL(valServ + d - c);
+}
+
+debIn.addEventListener('input', recalc);
+credIn.addEventListener('input', recalc);
+fmtSel.addEventListener('change', () => {
+  notaCard.classList.toggle('a5', fmtSel.value === 'a5');
+});
+chkSpecs.addEventListener('change', () => {
+  specsRow.style.display = chkSpecs.checked ? '' : 'none';
+});
+</script>
+</body>
+</html>

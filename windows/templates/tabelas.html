@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Tabelas Técnicas e Auxiliares</h1><p>Cores, antagônicos, relação em cera, metais e formas de pagamento usados nos pedidos.</p></div>
+</div>
+<div class="grid-2" style="gap:16px;align-items:start">
+  <div class="panel">
+    <h2 style="margin:0 0 12px;font-size:17px">Cores ({{ lookups.colors|length }})</h2>
+    <form method="post" action="/tabelas/adicionar" style="display:flex;gap:8px;margin-bottom:14px">
+      <input type="hidden" name="tipo" value="cor"><input name="nome" placeholder="Nova cor" required><button class="btn btn-sm">Adicionar</button>
+    </form>
+    <div style="max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:6px">
+      <table><thead><tr><th>Cód.</th><th>Cor</th></tr></thead><tbody>{% for c in lookups.colors %}<tr><td class="mono">{{ c.id }}</td><td>{{ c.cor }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="panel">
+      <h2 style="margin:0 0 12px;font-size:17px">Metais ({{ lookups.metals|length }})</h2>
+      <form method="post" action="/tabelas/adicionar" style="display:flex;gap:8px;margin-bottom:14px">
+        <input type="hidden" name="tipo" value="metal"><input name="nome" placeholder="Novo metal" required><button class="btn btn-sm">Adicionar</button>
+      </form>
+      <div class="table-wrap"><table><thead><tr><th>Cód.</th><th>Descrição</th></tr></thead><tbody>{% for m in lookups.metals %}<tr><td class="mono">{{ m.id }}</td><td>{{ m.desc }}</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin:0 0 12px;font-size:17px">Formas de Pagamento ({{ lookups.paymentMethods|length }})</h2>
+      <form method="post" action="/tabelas/adicionar" style="display:flex;gap:8px;margin-bottom:14px">
+        <input type="hidden" name="tipo" value="forma"><input name="nome" placeholder="Nova forma" required><button class="btn btn-sm">Adicionar</button>
+      </form>
+      <div class="table-wrap"><table><thead><tr><th>Cód.</th><th>Descrição</th></tr></thead><tbody>{% for f in lookups.paymentMethods %}<tr><td class="mono">{{ f.id }}</td><td>{{ f.desc }}</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="grid-2" style="gap:14px">
+        <div><h3 style="margin:0 0 8px;font-size:15px">Antagônicos</h3><div class="table-wrap"><table><tbody>{% for a in lookups.antagonists %}<tr><td class="mono">{{ a.id }}</td><td>{{ a.anta }}</td></tr>{% endfor %}</tbody></table></div></div>
+        <div><h3 style="margin:0 0 8px;font-size:15px">Relação em Cera</h3><div class="table-wrap"><table><tbody>{% for w in lookups.waxes %}<tr><td class="mono">{{ w.id }}</td><td>{{ w.cera }}</td></tr>{% endfor %}</tbody></table></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

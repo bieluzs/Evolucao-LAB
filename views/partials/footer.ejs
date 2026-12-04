@@ -1,0 +1,14 @@
+    </main>
+  </div>
+</div>
+<script>
+document.addEventListener('click', (e) => {
+  const sb = document.getElementById('sidebar');
+  if (!sb || !sb.classList.contains('open')) return;
+  if (!sb.contains(e.target) && !e.target.closest('.menu-toggle')) {
+    sb.classList.remove('open');
+  }
+});
+</script>
+</body>
+</html>

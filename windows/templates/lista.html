@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Livro de Registro</h1>
+    <p>Consulte pedidos antigos e atuais, acompanhe entregas e emita notas de serviço em segundos.</p>
+  </div>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi"><div class="lbl">Registros no Livro</div><div class="val">{{ stats.totalPedidos|intfmt }}</div></div>
+  <div class="kpi"><div class="lbl">Última Nota</div><div class="val">#{{ stats.ultimoRegistro }}</div></div>
+  <div class="kpi"><div class="lbl">Sem Data de Entrega</div><div class="val">{{ stats.pendentesEntrega }}</div></div>
+  <div class="kpi"><div class="lbl">Dentistas</div><div class="val">{{ stats.dentistasAtivos }}</div></div>
+  <div class="kpi"><div class="lbl">Pacientes</div><div class="val">{{ stats.pacientesTotal|intfmt }}</div></div>
+</div>
+
+<form method="get" action="/" class="panel filter-bar">
+  <div style="flex:2;min-width:240px">
+    <label style="margin-top:0">Buscar pedido</label>
+    <input name="q" value="{{ q }}" placeholder="Nº da nota, dentista, paciente, serviço, cor ou metal..." autofocus>
+  </div>
+  <div style="flex:1.4;min-width:200px">
+    <label style="margin-top:0">Dentista</label>
+    <select name="dentista">
+      <option value="">Todos os dentistas</option>
+      {% for d in dentistas %}
+        <option value="{{ d.id }}" {{ 'selected' if cdent == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="width:190px">
+    <label style="margin-top:0">Situação</label>
+    <select name="status">
+      <option value="todos" {{ 'selected' if status == 'todos' else '' }}>Todos</option>
+      <option value="pendentes" {{ 'selected' if status == 'pendentes' else '' }}>Em andamento / Sem entrega</option>
+      <option value="entregues" {{ 'selected' if status == 'entregues' else '' }}>Entregues</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button type="submit" class="btn">Filtrar</button>
+    {% if q or cdent or status != 'todos' %}
+      <a href="/" class="btn btn-sec">Limpar</a>
+    {% endif %}
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Registro</th><th>Entrada</th><th>Dentista</th><th>Paciente</th>
+        <th>Serviço e Especificações</th><th>Entrega</th><th class="num">Valor (R$)</th><th>Situação</th><th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for x in r %}
+        <tr>
+          <td class="mono nowrap"><strong>#{{ x.id }}</strong></td>
+          <td class="mono nowrap">{{ x.datae|br or '—' }}</td>
+          <td><a href="/dentistas/{{ x.cdent }}/relatorio" class="link-clean" style="color:var(--ink)">{{ x.dentista or ('Código ' ~ x.cdent) }}</a></td>
+          <td>
+            <div>{{ x.paciente or '—' }}</div>
+            {% if x.cpac %}<div class="sub mono">Cód. {{ x.cpac }}</div>{% endif %}
+          </td>
+          <td>
+            <div>{{ x.servico or '—' }}</div>
+            {% if x.cor or x.metal %}
+              <div class="sub">{% if x.cor %}Cor: {{ x.cor }}{% endif %}{% if x.cor and x.metal %} · {% endif %}{% if x.metal %}Metal: {{ x.metal }}{% endif %}</div>
+            {% endif %}
+          </td>
+          <td class="mono nowrap">{{ x.datas|br or '—' }}</td>
+          <td class="num"><strong>{{ x.valor|money }}</strong></td>
+          <td class="nowrap">
+            {% if x.pendente %}<span class="state-warn">{{ x.obs or 'Em andamento' }}</span>
+            {% elif x.obs %}<span class="state-ok">{{ x.obs }}</span>
+            {% else %}<span class="state-muted">Registrado</span>{% endif %}
+          </td>
+          <td class="action-links">
+            <a href="/pedido/{{ x.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/nota/{{ x.id }}" class="link-clean">Nota</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" style="text-align:center;padding:36px 16px;color:var(--muted)">Nenhum pedido encontrado para os filtros aplicados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  <div class="sub">Exibindo {{ r|length }} de {{ total|intfmt }} registros · Página {{ pg }}</div>
+  <div style="display:flex;gap:8px">
+    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/?q={{ q|urlencode }}&dentista={{ cdent or '' }}&status={{ status }}&p={{ pg - 1 }}">← Mais novos</a>{% endif %}
+    {% if mais %}<a class="btn btn-sec btn-sm" href="/?q={{ q|urlencode }}&dentista={{ cdent or '' }}&status={{ status }}&p={{ pg + 1 }}">Mais antigos →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

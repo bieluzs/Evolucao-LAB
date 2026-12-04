@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Agenda, Telefones e Queima de Cerâmica</h1><p>Compromissos do laboratório, catálogo de telefones e registro de queima de cerâmica.</p></div>
+</div>
+<div class="segmented">
+  <a href="/agenda?tab=agenda" class="{{ 'active' if tab == 'agenda' else '' }}">Agenda ({{ agenda|length }})</a>
+  <a href="/agenda?tab=telefones" class="{{ 'active' if tab == 'telefones' else '' }}">Telefones ({{ contacts|length }})</a>
+  <a href="/agenda?tab=ceramica" class="{{ 'active' if tab == 'ceramica' else '' }}">Queima de Cerâmica ({{ ceramics|length }})</a>
+</div>
+
+{% if tab == 'agenda' %}
+  <div class="panel">
+    <h2 style="margin:0 0 8px;font-size:17px">Novo Compromisso</h2>
+    <form method="post" action="/agenda/salvar">
+      <div class="grid-4">
+        <div><label>Data</label><input type="date" name="data" value="{{ hoje }}"></div>
+        <div><label>Hora</label><input name="hora" class="mono" placeholder="14:30"></div>
+        <div style="grid-column:span 2"><label>Descrição</label><input name="desc1" required></div>
+      </div>
+      <div class="grid-2"><div><label>Linha 2</label><input name="desc2"></div><div><label>Linha 3</label><input name="desc3"></div></div>
+      <div style="margin-top:16px"><button class="btn">Salvar Compromisso</button></div>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reg.</th><th>Data</th><th>Hora</th><th>Descrição</th><th>Ação</th></tr></thead>
+      <tbody>
+        {% for a in agenda %}
+          <tr>
+            <td class="mono"><strong>#{{ a.id }}</strong></td>
+            <td class="mono nowrap">{{ a.data|br or '—' }}</td>
+            <td class="mono nowrap">{{ a.hora|hora or '—' }}</td>
+            <td>{{ [a.desc1, a.desc2, a.desc3]|select|join(' · ') }}</td>
+            <td><form method="post" action="/agenda/{{ a.id }}/excluir" style="margin:0"><button class="btn btn-sec btn-sm">Remover</button></form></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif tab == 'telefones' %}
+  <div class="panel">
+    <h2 style="margin:0 0 8px;font-size:17px">{{ 'Editar Contato nº ' ~ editContact.id if editContact else 'Adicionar Contato' }}</h2>
+    <form method="post" action="/agenda/contato/salvar">
+      <input type="hidden" name="id" value="{{ editContact.id if editContact else '' }}">
+      <div class="grid-3">
+        <div><label>Nome</label><input name="nome" required value="{{ editContact.nome if editContact else '' }}"></div>
+        <div><label>Fone Residencial</label><input name="foner" value="{{ editContact.foner if editContact else '' }}"></div>
+        <div><label>Celular</label><input name="fonece" value="{{ editContact.fonece if editContact else '' }}"></div>
+      </div>
+      <div class="grid-3">
+        <div><label>Fone Comercial</label><input name="fonec" value="{{ editContact.fonec if editContact else '' }}"></div>
+        <div><label>Cidade / UF</label><div style="display:flex;gap:6px"><input name="cid" value="{{ editContact.cid if editContact else '' }}"><input name="uf" maxlength="2" style="width:70px" value="{{ editContact.uf if editContact else '' }}"></div></div>
+        <div><label>Observação</label><input name="obs" value="{{ editContact.obs if editContact else '' }}"></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button class="btn">{{ 'Atualizar Contato' if editContact else 'Salvar Contato' }}</button>
+        {% if editContact %}<a href="/agenda?tab=telefones" class="btn btn-sec">Cancelar</a>{% endif %}
+      </div>
+    </form>
+  </div>
+  <form method="get" action="/agenda" class="panel filter-bar">
+    <input type="hidden" name="tab" value="telefones">
+    <div style="flex:1;min-width:240px"><label style="margin-top:0">Buscar Contato</label><input name="q" value="{{ q }}"></div>
+    <button class="btn">Buscar</button>
+    {% if q %}<a href="/agenda?tab=telefones" class="btn btn-sec">Limpar</a>{% endif %}
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Nome</th><th>Residencial</th><th>Comercial</th><th>Celular / Recado</th><th>Cidade / Endereço</th><th>Obs</th><th>Ação</th></tr></thead>
+      <tbody>
+        {% for c in contacts %}
+          <tr>
+            <td><strong>{{ c.nome }}</strong></td>
+            <td class="mono nowrap">{{ c.foner or '—' }}</td>
+            <td class="mono nowrap">{{ c.fonec or '—' }}</td>
+            <td class="mono nowrap">{{ [c.fonece, c.fonerc]|select|join(' / ') or '—' }}</td>
+            <td><div>{{ [c.cid, c.uf]|select|join('/') or '—' }}</div>{% if c.end %}<div class="sub">{{ c.end }}</div>{% endif %}</td>
+            <td>{{ c.obs or '—' }}</td>
+            <td><a href="/agenda?tab=telefones&editar={{ c.id }}" class="link-clean" style="color:var(--muted)">Editar</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="panel">
+    <h2 style="margin:0 0 8px;font-size:17px">Registrar Queima de Cerâmica</h2>
+    <form method="post" action="/agenda/ceramica/salvar">
+      <div class="grid-4">
+        <div><label>Nº Registro do Pedido</label><input name="reg" class="mono"></div>
+        <div><label>Dentista</label><select name="cdent"><option value="0">—</option>{% for d in dentistas %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
+        <div><label>Paciente</label><input name="paciente"></div>
+        <div><label>Cor</label><select name="ccor"><option value="0">—</option>{% for c in cores %}<option value="{{ c.id }}">{{ c.cor }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="grid-2"><div><label>Descrição 1</label><input name="desc1"></div><div><label>Descrição 2</label><input name="desc2"></div></div>
+      <div style="margin-top:16px"><button class="btn">Salvar Queima</button></div>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Nº Pedido</th><th>Dentista</th><th>Paciente</th><th>Cor</th><th>Descrição</th></tr></thead>
+      <tbody>
+        {% for k in ceramics %}
+          <tr>
+            <td class="mono"><strong>#{{ k.id }}</strong></td>
+            <td class="mono">{{ k.reg or '—' }}</td>
+            <td>{{ k.dentista or '—' }}</td>
+            <td>{{ k.paciente or '—' }}</td>
+            <td>{{ k.cor or '—' }}</td>
+            <td>{{ [k.desc1, k.desc2, k.desc3, k.desc4]|select|join(' · ') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

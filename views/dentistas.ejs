@@ -1,0 +1,129 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <div>
+    <h1>Dentistas e Clientes</h1>
+    <p>Cadastro completo (<%= dentistas.length %> listados), contatos e relatório individual de serviços.</p>
+  </div>
+  <button class="btn btn-sec no-print" onclick="window.print()">Imprimir Relação</button>
+</div>
+
+<div class="panel no-print">
+  <h2 style="margin:0 0 8px;font-size:17px"><%= editDentist ? `Editar Dentista nº ${editDentist.id}` : 'Cadastrar Novo Dentista' %></h2>
+  <form method="post" action="/dentistas/salvar">
+    <input type="hidden" name="id" value="<%= editDentist ? editDentist.id : '' %>">
+    <div class="grid-3">
+      <div>
+        <label>Nome</label>
+        <input name="nome" required value="<%= editDentist ? editDentist.nome : '' %>">
+      </div>
+      <div>
+        <label>Fone Principal / Residencial</label>
+        <input name="fone" value="<%= editDentist ? editDentist.fone : '' %>">
+      </div>
+      <div>
+        <label>Fone Comercial / Celular</label>
+        <input name="coml" value="<%= editDentist ? editDentist.coml : '' %>">
+      </div>
+    </div>
+    <div class="grid-4">
+      <div style="grid-column:span 2">
+        <label>Endereço</label>
+        <input name="end" value="<%= editDentist ? editDentist.end : '' %>">
+      </div>
+      <div>
+        <label>Bairro</label>
+        <input name="bairro" value="<%= editDentist ? editDentist.bairro : '' %>">
+      </div>
+      <div>
+        <label>Cidade / UF</label>
+        <div style="display:flex;gap:6px">
+          <input name="cid" placeholder="Cidade" value="<%= editDentist ? editDentist.cid : '' %>">
+          <input name="uf" placeholder="UF" maxlength="2" style="width:65px" value="<%= editDentist ? editDentist.uf : '' %>">
+        </div>
+      </div>
+    </div>
+    <div class="grid-4">
+      <div>
+        <label>CEP</label>
+        <div style="display:flex;gap:6px">
+          <input name="cep1" placeholder="37795" maxlength="5" value="<%= editDentist ? editDentist.cep1 : '' %>">
+          <input name="cep2" placeholder="000" maxlength="3" style="width:80px" value="<%= editDentist ? editDentist.cep2 : '' %>">
+        </div>
+      </div>
+      <div>
+        <label>Aniversário (Dia / Mês)</label>
+        <div style="display:flex;gap:6px">
+          <input name="data1" placeholder="Dia" maxlength="2" value="<%= editDentist ? editDentist.data1 : '' %>">
+          <input name="data2" placeholder="Mês" maxlength="2" value="<%= editDentist ? editDentist.data2 : '' %>">
+        </div>
+      </div>
+      <div style="grid-column:span 2">
+        <label>Endereço de Cobrança / Obs</label>
+        <input name="endcob" value="<%= editDentist ? editDentist.endcob : '' %>">
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:8px">
+      <button class="btn"><%= editDentist ? 'Atualizar Dentista' : 'Salvar Novo Dentista' %></button>
+      <% if (editDentist) { %>
+        <a href="/dentistas" class="btn btn-sec">Cancelar Edição</a>
+      <% } %>
+    </div>
+  </form>
+</div>
+
+<form method="get" action="/dentistas" class="panel filter-bar no-print">
+  <div style="flex:1;min-width:240px">
+    <label style="margin-top:0">Buscar Dentista (Código, Nome, Cidade ou Telefone)</label>
+    <input name="q" value="<%= q %>" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
+  </div>
+  <button class="btn">Filtrar</button>
+  <% if (q) { %><a href="/dentistas" class="btn btn-sec">Limpar</a><% } %>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Cód.</th>
+        <th>Nome</th>
+        <th>Telefones</th>
+        <th>Cidade / Endereço</th>
+        <th class="num">Pedidos</th>
+        <th>Último</th>
+        <th class="num">Total Faturado</th>
+        <th class="no-print">Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const d of dentistas) { %>
+        <tr>
+          <td class="mono"><strong><%= d.id %></strong></td>
+          <td><strong><%= d.nome %></strong></td>
+          <td>
+            <% if (d.fone) { %><div class="mono"><%= d.fone %></div><% } %>
+            <% if (d.coml) { %><div class="sub mono">Coml: <%= d.coml %></div><% } %>
+            <% if (!d.fone && !d.coml) { %>—<% } %>
+          </td>
+          <td>
+            <div><%= [d.cid, d.uf].filter(Boolean).join(' / ') || '—' %></div>
+            <% if (d.end) { %><div class="sub"><%= d.end %></div><% } %>
+          </td>
+          <td class="num"><%= d.totalPedidos.toLocaleString('pt-BR') %></td>
+          <td class="mono nowrap"><%= br(d.ultimoPedido) || '—' %></td>
+          <td class="num">R$ <%= money(d.totalValor) %></td>
+          <td class="action-links no-print">
+            <a href="/dentistas/<%= d.id %>/relatorio" class="link-clean">Serviços</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/dentistas?editar=<%= d.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+          </td>
+        </tr>
+      <% } %>
+      <% if (dentistas.length === 0) { %>
+        <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">Nenhum dentista encontrado.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('partials/footer') %>

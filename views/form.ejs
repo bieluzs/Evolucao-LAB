@@ -1,0 +1,138 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <div>
+    <h1><%= o ? `Registro nº ${o.id}` : 'Novo Pedido' %></h1>
+    <p><%= o ? 'Atualize datas, especificações técnicas, valor ou imprima a nota deste trabalho.' : 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota.' %></p>
+  </div>
+  <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
+</div>
+
+<form method="post" action="/pedido/salvar" class="panel">
+  <input type="hidden" name="id" value="<%= o ? o.id : '' %>">
+
+  <div class="grid-4">
+    <div>
+      <label>Data de Entrada</label>
+      <input type="date" name="datae" value="<%= o ? (o.datae || '') : hoje %>">
+    </div>
+    <div>
+      <label>Data de Entrega</label>
+      <input type="date" id="datas" name="datas" value="<%= o && o.datas ? o.datas : '' %>">
+    </div>
+    <div>
+      <label>Valor do Serviço (R$)</label>
+      <input name="valor" class="mono" placeholder="Ex.: 200,00" value="<%= o ? o.valor : '' %>">
+    </div>
+    <div>
+      <label>Observação / Situação</label>
+      <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="<%= o ? o.obs : 'EM ANDAMENTO' %>">
+      <datalist id="obs-list">
+        <option value="OK">
+        <option value="EM ANDAMENTO">
+        <option value="PAGO">
+        <option value="FOI PAGO">
+      </datalist>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <label>Dentista (Cliente)</label>
+      <select name="cdent" required>
+        <option value="">Selecione o dentista...</option>
+        <% for (const d of dentistas) { %>
+          <option value="<%= d.id %>" <%= o && o.cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Paciente <% if (o && o.cpac) { %><span class="sub mono">(Cód. <%= o.cpac %>)</span><% } %></label>
+      <input name="paciente" list="pl" autocomplete="off" placeholder="Digite o nome do paciente..." value="<%= o && o.paciente ? o.paciente : '' %>" required>
+      <datalist id="pl"></datalist>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <label>Serviço — Linha 1</label>
+      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="<%= o ? o.desc1 : '' %>">
+    </div>
+    <div>
+      <label>Serviço — Linha 2 (complemento / elementos)</label>
+      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="<%= o ? o.desc2 : '' %>">
+    </div>
+  </div>
+
+  <div class="grid-4">
+    <div>
+      <label>Cor</label>
+      <select name="scor">
+        <option value="0">— Não informada —</option>
+        <% for (const c of cores) { %>
+          <option value="<%= c.id %>" <%= o && o.scor === c.id ? 'selected' : '' %>><%= c.id %> · <%= c.cor %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Antagônico</label>
+      <select name="canta">
+        <option value="0">— Não informado —</option>
+        <% for (const a of antagonicos) { %>
+          <option value="<%= a.id %>" <%= o && o.canta === a.id ? 'selected' : '' %>><%= a.anta %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Relação em Cera</label>
+      <select name="ccera">
+        <option value="0">— Não informado —</option>
+        <% for (const w of ceras) { %>
+          <option value="<%= w.id %>" <%= o && o.ccera === w.id ? 'selected' : '' %>><%= w.cera %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Metal</label>
+      <select name="cmetal">
+        <option value="0">— Não informado —</option>
+        <% for (const m of metais) { %>
+          <option value="<%= m.id %>" <%= o && o.cmetal === m.id ? 'selected' : '' %>><%= m.id %> · <%= m.desc %></option>
+        <% } %>
+      </select>
+    </div>
+  </div>
+
+  <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <button type="submit" name="acao" value="nota" class="btn">Salvar e Emitir Nota</button>
+    <button type="submit" name="acao" value="lista" class="btn btn-sec">Salvar e Voltar ao Livro</button>
+    <button type="button" class="btn btn-sec" onclick="marcarEntregue()">Marcar Entregue Hoje</button>
+    <% if (o) { %>
+      <a href="/nota/<%= o.id %>" class="link-clean" style="margin-left:8px">Abrir Nota Atual →</a>
+    <% } %>
+  </div>
+</form>
+
+<script>
+const i = document.querySelector('[name=paciente]');
+const l = document.getElementById('pl');
+i.oninput = async () => {
+  if (i.value.length < 2) return;
+  const r = await (await fetch('/api/pacientes?q=' + encodeURIComponent(i.value))).json();
+  l.innerHTML = '';
+  for (const n of r.r) {
+    const opt = document.createElement('option');
+    opt.value = n;
+    l.appendChild(opt);
+  }
+};
+function marcarEntregue() {
+  document.getElementById('datas').value = '<%= hoje %>';
+  const obs = document.getElementById('obs');
+  if (!obs.value || obs.value.toUpperCase() === 'EM ANDAMENTO') {
+    obs.value = 'OK';
+  }
+}
+</script>
+
+<%- include('partials/footer') %>
