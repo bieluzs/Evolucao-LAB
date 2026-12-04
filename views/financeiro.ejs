@@ -56,11 +56,7 @@
     </div>
     <form method="post" action="/financeiro/receber/salvar">
       <input type="hidden" name="id" value="<%= editReceivable ? editReceivable.id : '' %>">
-      <div class="grid-4">
-        <div>
-          <label for="rec-data">Data Lançamento</label>
-          <input id="rec-data" type="date" name="data" value="<%= editReceivable && editReceivable.data ? editReceivable.data : hoje %>">
-        </div>
+      <div class="grid-3">
         <div>
           <label for="rec-ccli">Cliente / Dentista</label>
           <select id="rec-ccli" name="ccli" required>
@@ -81,7 +77,7 @@
         </div>
         <div>
           <label for="rec-venc">Vencimento</label>
-          <input id="rec-venc" type="date" name="venc" value="<%= editReceivable && editReceivable.venc ? editReceivable.venc : hoje %>">
+          <input id="rec-venc" type="date" name="venc" value="<%= editReceivable && editReceivable.venc ? editReceivable.venc : hoje %>" required>
         </div>
       </div>
       <div class="grid-4">

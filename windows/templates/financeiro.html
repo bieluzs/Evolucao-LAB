@@ -57,11 +57,7 @@
     </div>
     <form method="post" action="/financeiro/receber/salvar">
       <input type="hidden" name="id" value="{{ editReceivable.id if editReceivable else '' }}">
-      <div class="grid-4">
-        <div>
-          <label for="rec-data">Data Lançamento</label>
-          <input id="rec-data" type="date" name="data" value="{{ editReceivable.data if editReceivable and editReceivable.data else hoje }}">
-        </div>
+      <div class="grid-3">
         <div>
           <label for="rec-ccli">Cliente / Dentista</label>
           <select id="rec-ccli" name="ccli" required>
@@ -82,7 +78,7 @@
         </div>
         <div>
           <label for="rec-venc">Vencimento</label>
-          <input id="rec-venc" type="date" name="venc" value="{{ editReceivable.venc if editReceivable and editReceivable.venc else hoje }}">
+          <input id="rec-venc" type="date" name="venc" value="{{ editReceivable.venc if editReceivable and editReceivable.venc else hoje }}" required>
         </div>
       </div>
       <div class="grid-4">
