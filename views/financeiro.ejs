@@ -2,8 +2,7 @@
 
 <div class="page-head">
   <div>
-    <h1>Financeiro · Contas a Receber e Livro Caixa</h1>
-    <p>Controle completo de lançamentos a prazo, vencimentos, baixas, edição e movimentação diária do caixa.</p>
+    <h1>Financeiro</h1>
   </div>
   <div class="page-actions no-print">
     <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir</button>
@@ -19,32 +18,32 @@
   </div>
 </div>
 
-<div class="segmented no-print">
-  <a href="/financeiro?tab=receber" class="<%= tab === 'receber' ? 'active' : '' %>">Contas a Receber (<%= receivables.length.toLocaleString('pt-BR') %>)</a>
-  <a href="/financeiro?tab=caixa" class="<%= tab === 'caixa' ? 'active' : '' %>">Livro Caixa (<%= ledger.entries.length.toLocaleString('pt-BR') %>)</a>
+<div class="segmented no-print" role="tablist" aria-label="Seções do financeiro">
+  <a href="/financeiro?tab=receber" role="tab" aria-selected="<%= tab === 'receber' ? 'true' : 'false' %>" class="<%= tab === 'receber' ? 'active' : '' %>">Contas a Receber (<%= receivables.length.toLocaleString('pt-BR') %>)</a>
+  <a href="/financeiro?tab=caixa" role="tab" aria-selected="<%= tab === 'caixa' ? 'true' : 'false' %>" class="<%= tab === 'caixa' ? 'active' : '' %>">Livro Caixa (<%= ledger.entries.length.toLocaleString('pt-BR') %>)</a>
 </div>
 
 <% if (tab === 'receber') { %>
   <div class="kpi-strip">
-    <a href="/financeiro?tab=receber&ccli=<%= ccli || '' %>&cfor=<%= cfor || '' %>" class="kpi <%= recFilter === 'todos' && !q && !de && !ate ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: 'todos' }) %>" class="kpi <%= recFilter === 'todos' && !q && !de && !ate ? 'active' : '' %>">
       <div class="lbl">Total Geral (Filtro)</div>
       <div class="val">R$ <%= money(recTotals.totalGeral) %></div>
-      <div class="hint"><%= receivables.length.toLocaleString('pt-BR') %> lançamento(s) · Ver todos →</div>
+      <div class="hint"><%= receivables.length.toLocaleString('pt-BR') %> lançamento(s)</div>
     </a>
-    <a href="/financeiro?tab=receber&f=abertos&ccli=<%= ccli || '' %>&cfor=<%= cfor || '' %>" class="kpi <%= recFilter === 'abertos' ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: recFilter === 'abertos' ? 'todos' : 'abertos' }) %>" class="kpi <%= recFilter === 'abertos' ? 'active' : '' %>">
       <div class="lbl">Em Aberto (<%= recTotals.countAberto %>)</div>
       <div class="val" style="color:var(--warn)">R$ <%= money(recTotals.totalAberto) %></div>
-      <div class="hint">Filtrar em aberto →</div>
+      <div class="hint"><%= recFilter === 'abertos' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
     </a>
-    <a href="/financeiro?tab=receber&f=pagos&ccli=<%= ccli || '' %>&cfor=<%= cfor || '' %>" class="kpi <%= recFilter === 'pagos' ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: recFilter === 'pagos' ? 'todos' : 'pagos' }) %>" class="kpi <%= recFilter === 'pagos' ? 'active' : '' %>">
       <div class="lbl">Total Recebido (<%= recTotals.countPago %>)</div>
       <div class="val" style="color:var(--ok)">R$ <%= money(recTotals.totalPago) %></div>
-      <div class="hint">Filtrar pagos →</div>
+      <div class="hint"><%= recFilter === 'pagos' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
     </a>
-    <a href="/financeiro?tab=receber&f=vencidos&ccli=<%= ccli || '' %>&cfor=<%= cfor || '' %>" class="kpi <%= recFilter === 'vencidos' ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: recFilter === 'vencidos' ? 'todos' : 'vencidos' }) %>" class="kpi <%= recFilter === 'vencidos' ? 'active' : '' %>">
       <div class="lbl">Vencidos (<%= recTotals.countVencido %>)</div>
       <div class="val" style="color:var(--danger)">R$ <%= money(recTotals.totalVencido) %></div>
-      <div class="hint">Filtrar vencidos →</div>
+      <div class="hint"><%= recFilter === 'vencidos' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
     </a>
   </div>
 
@@ -59,12 +58,12 @@
       <input type="hidden" name="id" value="<%= editReceivable ? editReceivable.id : '' %>">
       <div class="grid-4">
         <div>
-          <label>Data Lançamento</label>
-          <input type="date" name="data" value="<%= editReceivable && editReceivable.data ? editReceivable.data : hoje %>">
+          <label for="rec-data">Data Lançamento</label>
+          <input id="rec-data" type="date" name="data" value="<%= editReceivable && editReceivable.data ? editReceivable.data : hoje %>">
         </div>
         <div>
-          <label>Cliente / Dentista</label>
-          <select name="ccli" required>
+          <label for="rec-ccli">Cliente / Dentista</label>
+          <select id="rec-ccli" name="ccli" required>
             <option value="">Selecione...</option>
             <% for (const d of dentistas) { %>
               <option value="<%= d.id %>" <%= (editReceivable && editReceivable.ccli === d.id) || (!editReceivable && ccli === d.id) ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
@@ -72,8 +71,8 @@
           </select>
         </div>
         <div>
-          <label>Forma de Pagamento</label>
-          <select name="cfor">
+          <label for="rec-cfor">Forma de Pagamento</label>
+          <select id="rec-cfor" name="cfor">
             <option value="0">—</option>
             <% for (const f of formas) { %>
               <option value="<%= f.id %>" <%= editReceivable && editReceivable.cfor === f.id ? 'selected' : '' %>><%= f.desc %></option>
@@ -81,75 +80,87 @@
           </select>
         </div>
         <div>
-          <label>Vencimento</label>
-          <input type="date" name="venc" value="<%= editReceivable && editReceivable.venc ? editReceivable.venc : hoje %>">
+          <label for="rec-venc">Vencimento</label>
+          <input id="rec-venc" type="date" name="venc" value="<%= editReceivable && editReceivable.venc ? editReceivable.venc : hoje %>">
         </div>
       </div>
       <div class="grid-4">
         <div>
-          <label>Valor Vencimento (R$)</label>
-          <input name="valorv" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorv : '' %>" required>
+          <label for="rec-valorv">Valor Vencimento (R$)</label>
+          <input id="rec-valorv" name="valorv" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorv : '' %>" required>
         </div>
         <div>
-          <label>Juros (R$)</label>
-          <input name="valorj" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorj : '' %>">
+          <label for="rec-valorj">Juros (R$)</label>
+          <input id="rec-valorj" name="valorj" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorj : '' %>">
         </div>
         <div>
-          <label>Desconto (R$)</label>
-          <input name="valord" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valord : '' %>">
+          <label for="rec-valord">Desconto (R$)</label>
+          <input id="rec-valord" name="valord" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valord : '' %>">
         </div>
         <div>
-          <label>Data Pagamento (opcional)</label>
-          <input type="date" name="datapg" value="<%= editReceivable && editReceivable.datapg ? editReceivable.datapg : '' %>">
+          <label for="rec-datapg">Data Pagamento (opcional)</label>
+          <input id="rec-datapg" type="date" name="datapg" value="<%= editReceivable && editReceivable.datapg ? editReceivable.datapg : '' %>">
         </div>
       </div>
-      <label>Referência (Banco / Agência / Cheque / Obs)</label>
-      <input name="ref" placeholder="Nome / banco / agência / cheque..." value="<%= editReceivable ? editReceivable.ref : '' %>">
+      <label for="rec-ref">Referência (Banco / Agência / Cheque / Obs)</label>
+      <input id="rec-ref" name="ref" placeholder="Nome / banco / agência / cheque..." value="<%= editReceivable ? editReceivable.ref : '' %>">
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn"><%= editReceivable ? 'Atualizar Lançamento' : 'Salvar Lançamento' %></button>
-        <% if (editReceivable) { %><a href="/financeiro?tab=receber" class="btn btn-sec">Cancelar Edição</a><% } %>
+        <% if (editReceivable) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber' }) %>" class="btn btn-sec">Cancelar Edição</a><% } %>
       </div>
     </form>
   </div>
 
-  <% if (ccli) { %>
-    <div class="active-filter-bar no-print">
-      <span>Filtrando lançamentos do cliente código <strong class="mono">#<%= ccli %></strong></span>
-      <div style="display:flex;gap:12px;align-items:center">
-        <a href="/dentistas/<%= ccli %>/relatorio" class="link-clean">Ver Relatório do Dentista</a>
-        <a href="/financeiro?tab=receber" class="link-clean" style="color:var(--muted)">Remover filtro</a>
-      </div>
-    </div>
-  <% } %>
+  <%
+    const hasRecFilter = Boolean(q || ccli || cfor || de || ate || recFilter !== 'todos' || sort !== 'id' || dir !== 'desc');
+    const recLabels = { abertos: 'Em Aberto', pagos: 'Pagos', vencidos: 'Vencidos' };
+  %>
 
   <form method="get" action="/financeiro" class="filter-panel no-print">
     <input type="hidden" name="tab" value="receber">
+    <% if (q || ccli || cfor || de || ate || recFilter !== 'todos') { %>
+      <div class="active-chips" aria-label="Filtros aplicados">
+        <div class="chips-list">
+          <% if (q) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', q: '' }) %>" class="filter-chip">Busca: "<%= q %>" ×</a><% } %>
+          <% if (ccli) { %>
+            <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', ccli: '' }) %>" class="filter-chip">Cliente: #<%= ccli %> <%= filterCliDentist ? filterCliDentist.nome : '' %> ×</a>
+            <a href="/dentistas/<%= ccli %>/relatorio" class="filter-chip-link">Relatório do dentista</a>
+          <% } %>
+          <% if (cfor) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', cfor: '' }) %>" class="filter-chip">Forma: <%= filterForma ? filterForma.desc : '#' + cfor %> ×</a><% } %>
+          <% if (recFilter !== 'todos') { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: 'todos' }) %>" class="filter-chip">Situação: <%= recLabels[recFilter] || recFilter %> ×</a><% } %>
+          <% if (de) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', de: '' }) %>" class="filter-chip">De: <%= br(de) %> ×</a><% } %>
+          <% if (ate) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', ate: '' }) %>" class="filter-chip">Até: <%= br(ate) %> ×</a><% } %>
+        </div>
+        <a href="/financeiro?tab=receber" class="filter-chip-link">Limpar tudo</a>
+      </div>
+    <% } %>
+
     <div class="filter-grid">
       <div>
-        <label>Buscar (Nº, texto ou ref. — Ctrl+K)</label>
-        <input name="q" data-search-input value="<%= q %>" placeholder="Nº, cheque, banco, cliente...">
+        <label for="rec-f-q">Buscar (Ctrl+K)</label>
+        <input id="rec-f-q" name="q" data-search-input value="<%= q %>" placeholder="Nº, cheque, banco, cliente...">
       </div>
       <div>
-        <label>Cliente / Dentista</label>
-        <select name="ccli">
-          <option value="">Todos os clientes</option>
+        <label for="rec-f-ccli">Cliente / Dentista</label>
+        <select id="rec-f-ccli" name="ccli">
+          <option value="">Todos</option>
           <% for (const d of dentistas) { %>
             <option value="<%= d.id %>" <%= ccli === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
           <% } %>
         </select>
       </div>
       <div>
-        <label>Forma de Pagamento</label>
-        <select name="cfor">
-          <option value="">Todas as formas</option>
+        <label for="rec-f-cfor">Forma de Pagamento</label>
+        <select id="rec-f-cfor" name="cfor">
+          <option value="">Todas</option>
           <% for (const f of formas) { %>
             <option value="<%= f.id %>" <%= cfor === f.id ? 'selected' : '' %>><%= f.desc %></option>
           <% } %>
         </select>
       </div>
       <div>
-        <label>Situação</label>
-        <select name="f">
+        <label for="rec-f-status">Situação</label>
+        <select id="rec-f-status" name="f">
           <option value="todos" <%= recFilter === 'todos' ? 'selected' : '' %>>Todos</option>
           <option value="abertos" <%= recFilter === 'abertos' ? 'selected' : '' %>>Em Aberto</option>
           <option value="vencidos" <%= recFilter === 'vencidos' ? 'selected' : '' %>>Vencidos</option>
@@ -157,24 +168,34 @@
         </select>
       </div>
       <div>
-        <label>Vencimento De</label>
-        <input type="date" name="de" value="<%= de %>">
+        <label for="rec-f-de">Vencimento De</label>
+        <input id="rec-f-de" type="date" name="de" value="<%= de %>">
       </div>
       <div>
-        <label>Vencimento Até</label>
-        <input type="date" name="ate" value="<%= ate %>">
+        <label for="rec-f-ate">Vencimento Até</label>
+        <input id="rec-f-ate" type="date" name="ate" value="<%= ate %>">
       </div>
-      <div>
-        <label>Ordenar por</label>
-        <select name="ordem">
-          <option value="recentes" <%= ordem === 'recentes' ? 'selected' : '' %>>Mais recentes</option>
-          <option value="vencimento" <%= ordem === 'vencimento' ? 'selected' : '' %>>Vencimento mais próximo</option>
-          <option value="maior_valor" <%= ordem === 'maior_valor' ? 'selected' : '' %>>Maior valor</option>
-        </select>
+      <div style="grid-column:span 2">
+        <label for="rec-sort">Ordenar por</label>
+        <div class="sort-pair">
+          <select id="rec-sort" name="sort" aria-label="Campo de ordenação">
+            <option value="id" <%= sort === 'id' ? 'selected' : '' %>>Registro (Nº)</option>
+            <option value="venc" <%= sort === 'venc' ? 'selected' : '' %>>Vencimento</option>
+            <option value="cliente" <%= sort === 'cliente' ? 'selected' : '' %>>Cliente / Dentista</option>
+            <option value="forma" <%= sort === 'forma' ? 'selected' : '' %>>Forma</option>
+            <option value="ref" <%= sort === 'ref' ? 'selected' : '' %>>Referência</option>
+            <option value="valor" <%= sort === 'valor' ? 'selected' : '' %>>Valor Líquido</option>
+            <option value="status" <%= sort === 'status' ? 'selected' : '' %>>Situação</option>
+          </select>
+          <select id="rec-dir" name="dir" aria-label="Direção da ordenação">
+            <option value="desc" <%= dir === 'desc' ? 'selected' : '' %>>↓ Desc</option>
+            <option value="asc" <%= dir === 'asc' ? 'selected' : '' %>>↑ Asc</option>
+          </select>
+        </div>
       </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        <% if (q || ccli || cfor || de || ate || recFilter !== 'todos' || ordem !== 'recentes') { %><a href="/financeiro?tab=receber" class="btn btn-sec">Limpar</a><% } %>
+        <% if (hasRecFilter) { %><a href="/financeiro?tab=receber" class="btn btn-sec">Limpar</a><% } %>
       </div>
     </div>
   </form>
@@ -183,14 +204,28 @@
     <table>
       <thead>
         <tr>
-          <th>Reg.</th>
-          <th>Vencimento</th>
-          <th>Cliente / Dentista</th>
-          <th>Forma</th>
-          <th>Referência</th>
-          <th class="num">Valor Líquido</th>
-          <th>Situação</th>
-          <th class="no-print">Ações</th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('id', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'id', sort, dir, 'desc') %>" class="th-sort <%= sort === 'id' ? 'active' : '' %>">Reg. <span class="sort-ind" aria-hidden="true"><%= sortGlyph('id', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('venc', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'venc', sort, dir, 'asc') %>" class="th-sort <%= sort === 'venc' ? 'active' : '' %>">Vencimento <span class="sort-ind" aria-hidden="true"><%= sortGlyph('venc', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('cliente', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'cliente', sort, dir, 'asc') %>" class="th-sort <%= sort === 'cliente' ? 'active' : '' %>">Cliente / Dentista <span class="sort-ind" aria-hidden="true"><%= sortGlyph('cliente', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('forma', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'forma', sort, dir, 'asc') %>" class="th-sort <%= sort === 'forma' ? 'active' : '' %>">Forma <span class="sort-ind" aria-hidden="true"><%= sortGlyph('forma', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('ref', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'ref', sort, dir, 'asc') %>" class="th-sort <%= sort === 'ref' ? 'active' : '' %>">Referência <span class="sort-ind" aria-hidden="true"><%= sortGlyph('ref', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="num has-sort" aria-sort="<%= ariaSort('valor', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'valor', sort, dir, 'desc') %>" class="th-sort <%= sort === 'valor' ? 'active' : '' %>">Valor Líquido <span class="sort-ind" aria-hidden="true"><%= sortGlyph('valor', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('status', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'status', sort, dir, 'asc') %>" class="th-sort <%= sort === 'status' ? 'active' : '' %>">Situação <span class="sort-ind" aria-hidden="true"><%= sortGlyph('status', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="no-print">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -198,20 +233,19 @@
           <% const vencido = !r.datapg && r.venc && r.venc < hoje; %>
           <tr>
             <td class="mono nowrap">
-              <a href="/financeiro?tab=receber&editar_rec=<%= r.id %>" class="cell-link">#<%= r.id %></a>
+              <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', editar_rec: r.id }) %>" class="cell-link">#<%= r.id %></a>
             </td>
             <td class="mono nowrap" style="<%= vencido ? 'color:var(--danger);font-weight:600' : '' %>"><%= br(r.venc) || '—' %></td>
             <td>
               <% if (r.ccli) { %>
-                <a href="/dentistas/<%= r.ccli %>/relatorio" class="cell-link"><%= r.cliente || ('Cód. ' + r.ccli) %></a>
-                <div class="sub mono"><a href="/financeiro?tab=receber&ccli=<%= r.ccli %>" class="sub-link">Filtrar cliente</a></div>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', ccli: r.ccli }) %>" class="cell-link" title="Filtrar lançamentos deste cliente"><%= r.cliente || ('Cód. ' + r.ccli) %></a>
               <% } else { %>
                 <%= r.cliente || '—' %>
               <% } %>
             </td>
             <td>
               <% if (r.cfor && r.forma) { %>
-                <a href="/financeiro?tab=receber&cfor=<%= r.cfor %>" class="sub-link"><%= r.forma %></a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', cfor: r.cfor }) %>" class="sub-link" title="Filtrar por forma de pagamento"><%= r.forma %></a>
               <% } else { %>
                 <%= r.forma || '—' %>
               <% } %>
@@ -220,11 +254,11 @@
             <td class="num"><strong>R$ <%= money(r.valorl || r.valorv) %></strong></td>
             <td class="nowrap">
               <% if (r.datapg) { %>
-                <a href="/financeiro?tab=receber&f=pagos" class="state-ok" style="text-decoration:none">Pago em <%= br(r.datapg) %></a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: 'pagos' }) %>" class="state-ok" style="text-decoration:none">Pago em <%= br(r.datapg) %></a>
               <% } else if (vencido) { %>
-                <a href="/financeiro?tab=receber&f=vencidos" class="state-danger" style="text-decoration:none">Vencido</a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: 'vencidos' }) %>" class="state-danger" style="text-decoration:none">Vencido</a>
               <% } else { %>
-                <a href="/financeiro?tab=receber&f=abertos" class="state-warn" style="text-decoration:none">Em aberto</a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', f: 'abertos' }) %>" class="state-warn" style="text-decoration:none">Em aberto</a>
               <% } %>
             </td>
             <td class="action-links no-print">
@@ -234,7 +268,7 @@
                 </form>
                 <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <% } %>
-              <a href="/financeiro?tab=receber&editar_rec=<%= r.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+              <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'receber', editar_rec: r.id }) %>" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/financeiro/receber/<%= r.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir lançamento #<%= r.id %>?');">
                 <button type="submit" class="link-danger">Excluir</button>
@@ -251,25 +285,25 @@
 
 <% } else { %>
   <div class="kpi-strip">
-    <a href="/financeiro?tab=caixa&cod=1" class="kpi <%= codFilter === 1 ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', cod: codFilter === 1 ? '' : 1 }) %>" class="kpi <%= codFilter === 1 ? 'active' : '' %>">
       <div class="lbl">Entradas (<%= ledger.countEntradas %>)</div>
       <div class="val" style="color:var(--ok)">R$ <%= money(ledger.totalEntradas) %></div>
-      <div class="hint">Filtrar somente entradas →</div>
+      <div class="hint"><%= codFilter === 1 ? 'Filtro ativo' : 'Clique para filtrar' %></div>
     </a>
-    <a href="/financeiro?tab=caixa&cod=2" class="kpi <%= codFilter === 2 ? 'active' : '' %>">
+    <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', cod: codFilter === 2 ? '' : 2 }) %>" class="kpi <%= codFilter === 2 ? 'active' : '' %>">
       <div class="lbl">Saídas (<%= ledger.countSaidas %>)</div>
       <div class="val" style="color:var(--danger)">R$ <%= money(ledger.totalSaidas) %></div>
-      <div class="hint">Filtrar somente saídas →</div>
+      <div class="hint"><%= codFilter === 2 ? 'Filtro ativo' : 'Clique para filtrar' %></div>
     </a>
-    <a href="/financeiro?tab=caixa" class="kpi <%= !codFilter && !q && !de && !ate && ordem !== 'maior_valor' ? 'active' : '' %>">
+    <a href="/financeiro?tab=caixa" class="kpi <%= !codFilter && !q && !de && !ate && sort === 'id' && dir === 'desc' ? 'active' : '' %>">
       <div class="lbl">Saldo no Filtro</div>
       <div class="val" style="<%= ledger.saldo < 0 ? 'color:var(--danger)' : '' %>">R$ <%= money(ledger.saldo) %></div>
-      <div class="hint"><%= ledger.entries.length.toLocaleString('pt-BR') %> movimento(s) · Ver tudo →</div>
+      <div class="hint"><%= ledger.entries.length.toLocaleString('pt-BR') %> movimento(s)</div>
     </a>
-    <a href="/financeiro?tab=caixa&ordem=maior_valor" class="kpi <%= ordem === 'maior_valor' ? 'active' : '' %>">
+    <a href="<%= sortUrl('/financeiro', currentQuery, 'valor', sort, dir, 'desc') %>" class="kpi <%= sort === 'valor' ? 'active' : '' %>">
       <div class="lbl">Lançamentos Listados</div>
       <div class="val"><%= ledger.entries.length.toLocaleString('pt-BR') %></div>
-      <div class="hint">Ordenar por maior valor →</div>
+      <div class="hint">Ordenar por valor</div>
     </a>
   </div>
 
@@ -284,68 +318,90 @@
       <input type="hidden" name="id" value="<%= editLedger ? editLedger.id : '' %>">
       <div class="grid-4">
         <div>
-          <label>Data</label>
-          <input type="date" name="data" value="<%= editLedger && editLedger.data ? editLedger.data : hoje %>">
+          <label for="cx-data">Data</label>
+          <input id="cx-data" type="date" name="data" value="<%= editLedger && editLedger.data ? editLedger.data : hoje %>">
         </div>
         <div>
-          <label>Tipo</label>
-          <select name="cod">
+          <label for="cx-cod">Tipo</label>
+          <select id="cx-cod" name="cod">
             <option value="1" <%= !editLedger || editLedger.cod === 1 ? 'selected' : '' %>>1 — Entrada (Recebimento)</option>
             <option value="2" <%= editLedger && editLedger.cod === 2 ? 'selected' : '' %>>2 — Saída (Pagamento)</option>
           </select>
         </div>
         <div>
-          <label>Valor (R$)</label>
-          <input name="valor" class="mono" placeholder="0,00" value="<%= editLedger ? editLedger.valor : '' %>" required>
+          <label for="cx-valor">Valor (R$)</label>
+          <input id="cx-valor" name="valor" class="mono" placeholder="0,00" value="<%= editLedger ? editLedger.valor : '' %>" required>
         </div>
         <div>
-          <label>Descrição Principal</label>
-          <input name="desc1" required placeholder="Ex.: PAGAMENTO DR..." value="<%= editLedger ? editLedger.desc1 : '' %>">
+          <label for="cx-desc1">Descrição Principal</label>
+          <input id="cx-desc1" name="desc1" required placeholder="Ex.: PAGAMENTO DR..." value="<%= editLedger ? editLedger.desc1 : '' %>">
         </div>
       </div>
-      <label>Complemento</label>
-      <input name="desc2" placeholder="Detalhes / banco / cheque..." value="<%= editLedger ? editLedger.desc2 : '' %>">
+      <label for="cx-desc2">Complemento</label>
+      <input id="cx-desc2" name="desc2" placeholder="Detalhes / banco / cheque..." value="<%= editLedger ? editLedger.desc2 : '' %>">
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn"><%= editLedger ? 'Atualizar Lançamento' : 'Registrar no Caixa' %></button>
-        <% if (editLedger) { %><a href="/financeiro?tab=caixa" class="btn btn-sec">Cancelar Edição</a><% } %>
+        <% if (editLedger) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa' }) %>" class="btn btn-sec">Cancelar Edição</a><% } %>
       </div>
     </form>
   </div>
 
+  <% const hasCxFilter = Boolean(q || codFilter || de || ate || sort !== 'id' || dir !== 'desc'); %>
+
   <form method="get" action="/financeiro" class="filter-panel no-print">
     <input type="hidden" name="tab" value="caixa">
+    <% if (q || codFilter || de || ate) { %>
+      <div class="active-chips" aria-label="Filtros aplicados">
+        <div class="chips-list">
+          <% if (q) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', q: '' }) %>" class="filter-chip">Busca: "<%= q %>" ×</a><% } %>
+          <% if (codFilter) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', cod: '' }) %>" class="filter-chip">Tipo: <%= codFilter === 1 ? 'Entradas' : 'Saídas' %> ×</a><% } %>
+          <% if (de) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', de: '' }) %>" class="filter-chip">De: <%= br(de) %> ×</a><% } %>
+          <% if (ate) { %><a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', ate: '' }) %>" class="filter-chip">Até: <%= br(ate) %> ×</a><% } %>
+        </div>
+        <a href="/financeiro?tab=caixa" class="filter-chip-link">Limpar tudo</a>
+      </div>
+    <% } %>
+
     <div class="filter-grid">
       <div>
-        <label>Buscar Descrição (Ctrl+K)</label>
-        <input name="q" data-search-input value="<%= q %>" placeholder="Nome, banco, motivo...">
+        <label for="cx-f-q">Buscar Descrição (Ctrl+K)</label>
+        <input id="cx-f-q" name="q" data-search-input value="<%= q %>" placeholder="Nome, banco, motivo...">
       </div>
       <div>
-        <label>Tipo de Movimento</label>
-        <select name="cod">
-          <option value="0" <%= codFilter === 0 ? 'selected' : '' %>>Todos (Entradas e Saídas)</option>
+        <label for="cx-f-cod">Tipo de Movimento</label>
+        <select id="cx-f-cod" name="cod">
+          <option value="0" <%= codFilter === 0 ? 'selected' : '' %>>Todos</option>
           <option value="1" <%= codFilter === 1 ? 'selected' : '' %>>Somente Entradas</option>
           <option value="2" <%= codFilter === 2 ? 'selected' : '' %>>Somente Saídas</option>
         </select>
       </div>
       <div>
-        <label>De (Data)</label>
-        <input type="date" name="de" value="<%= de %>">
+        <label for="cx-f-de">De (Data)</label>
+        <input id="cx-f-de" type="date" name="de" value="<%= de %>">
       </div>
       <div>
-        <label>Até (Data)</label>
-        <input type="date" name="ate" value="<%= ate %>">
+        <label for="cx-f-ate">Até (Data)</label>
+        <input id="cx-f-ate" type="date" name="ate" value="<%= ate %>">
       </div>
-      <div>
-        <label>Ordenar por</label>
-        <select name="ordem">
-          <option value="recentes" <%= ordem === 'recentes' ? 'selected' : '' %>>Mais recentes</option>
-          <option value="data" <%= ordem === 'data' ? 'selected' : '' %>>Por data</option>
-          <option value="maior_valor" <%= ordem === 'maior_valor' ? 'selected' : '' %>>Maior valor</option>
-        </select>
+      <div style="grid-column:span 2">
+        <label for="cx-sort">Ordenar por</label>
+        <div class="sort-pair">
+          <select id="cx-sort" name="sort" aria-label="Campo de ordenação">
+            <option value="id" <%= sort === 'id' ? 'selected' : '' %>>Registro (Nº)</option>
+            <option value="data" <%= sort === 'data' ? 'selected' : '' %>>Data</option>
+            <option value="cod" <%= sort === 'cod' ? 'selected' : '' %>>Tipo</option>
+            <option value="desc1" <%= sort === 'desc1' ? 'selected' : '' %>>Descrição</option>
+            <option value="valor" <%= sort === 'valor' ? 'selected' : '' %>>Valor (R$)</option>
+          </select>
+          <select id="cx-dir" name="dir" aria-label="Direção da ordenação">
+            <option value="desc" <%= dir === 'desc' ? 'selected' : '' %>>↓ Desc</option>
+            <option value="asc" <%= dir === 'asc' ? 'selected' : '' %>>↑ Asc</option>
+          </select>
+        </div>
       </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        <% if (q || codFilter || de || ate || ordem !== 'recentes') { %><a href="/financeiro?tab=caixa" class="btn btn-sec">Limpar</a><% } %>
+        <% if (hasCxFilter) { %><a href="/financeiro?tab=caixa" class="btn btn-sec">Limpar</a><% } %>
       </div>
     </div>
   </form>
@@ -354,35 +410,45 @@
     <table>
       <thead>
         <tr>
-          <th>Reg.</th>
-          <th>Data</th>
-          <th>Tipo</th>
-          <th>Descrição</th>
-          <th class="num">Valor (R$)</th>
-          <th class="no-print">Ações</th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('id', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'id', sort, dir, 'desc') %>" class="th-sort <%= sort === 'id' ? 'active' : '' %>">Reg. <span class="sort-ind" aria-hidden="true"><%= sortGlyph('id', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('data', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'data', sort, dir, 'desc') %>" class="th-sort <%= sort === 'data' ? 'active' : '' %>">Data <span class="sort-ind" aria-hidden="true"><%= sortGlyph('data', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('cod', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'cod', sort, dir, 'asc') %>" class="th-sort <%= sort === 'cod' ? 'active' : '' %>">Tipo <span class="sort-ind" aria-hidden="true"><%= sortGlyph('cod', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="<%= ariaSort('desc1', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'desc1', sort, dir, 'asc') %>" class="th-sort <%= sort === 'desc1' ? 'active' : '' %>">Descrição <span class="sort-ind" aria-hidden="true"><%= sortGlyph('desc1', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="num has-sort" aria-sort="<%= ariaSort('valor', sort, dir) %>">
+            <a href="<%= sortUrl('/financeiro', currentQuery, 'valor', sort, dir, 'desc') %>" class="th-sort <%= sort === 'valor' ? 'active' : '' %>">Valor (R$) <span class="sort-ind" aria-hidden="true"><%= sortGlyph('valor', sort, dir) %></span></a>
+          </th>
+          <th scope="col" class="no-print">Ações</th>
         </tr>
       </thead>
       <tbody>
         <% for (const e of ledger.entries) { %>
           <tr>
             <td class="mono nowrap">
-              <a href="/financeiro?tab=caixa&editar_caixa=<%= e.id %>" class="cell-link">#<%= e.id %></a>
+              <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', editar_caixa: e.id }) %>" class="cell-link">#<%= e.id %></a>
             </td>
             <td class="mono nowrap"><%= br(e.data) || '—' %></td>
             <td class="nowrap">
               <% if (e.cod === 1) { %>
-                <a href="/financeiro?tab=caixa&cod=1" class="state-ok" style="text-decoration:none">Entrada</a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', cod: 1 }) %>" class="state-ok" style="text-decoration:none" title="Filtrar entradas">Entrada</a>
               <% } else { %>
-                <a href="/financeiro?tab=caixa&cod=2" class="state-danger" style="text-decoration:none">Saída</a>
+                <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', cod: 2 }) %>" class="state-danger" style="text-decoration:none" title="Filtrar saídas">Saída</a>
               <% } %>
             </td>
             <td>
-              <a href="/financeiro?tab=caixa&editar_caixa=<%= e.id %>" class="cell-link" style="font-weight:500"><%= e.desc1 %></a>
+              <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', editar_caixa: e.id }) %>" class="cell-link" style="font-weight:500"><%= e.desc1 %></a>
               <% if (e.desc2) { %><div class="sub"><%= e.desc2 %></div><% } %>
             </td>
             <td class="num"><strong>R$ <%= money(e.valor) %></strong></td>
             <td class="action-links no-print">
-              <a href="/financeiro?tab=caixa&editar_caixa=<%= e.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+              <a href="<%= withQuery('/financeiro', currentQuery, { tab: 'caixa', editar_caixa: e.id }) %>" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/financeiro/caixa/<%= e.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir movimento #<%= e.id %>?');">
                 <button type="submit" class="link-danger">Excluir</button>

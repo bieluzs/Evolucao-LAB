@@ -15,10 +15,29 @@ function toggleDrawer(id) {
   }
 }
 
+function toggleMobileSidebar(btn) {
+  const sb = document.getElementById('sidebar');
+  if (!sb) return;
+  const isOpen = sb.classList.toggle('open');
+  if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+document.addEventListener('change', (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  const form = target.closest('form.filter-panel');
+  if (!form) return;
+  if (target.matches('select, input[type="date"], input[type="checkbox"]')) {
+    form.requestSubmit ? form.requestSubmit() : form.submit();
+  }
+});
+
 document.addEventListener('click', (e) => {
   const sb = document.getElementById('sidebar');
+  const toggle = document.querySelector('.menu-toggle');
   if (sb && sb.classList.contains('open') && !sb.contains(e.target) && !e.target.closest('.menu-toggle')) {
     sb.classList.remove('open');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
   }
 });
 
@@ -39,6 +58,8 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') {
     const sb = document.getElementById('sidebar');
     if (sb) sb.classList.remove('open');
+    const toggle = document.querySelector('.menu-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
   }
 });
 </script>

@@ -1,65 +1,104 @@
 {% extends "base.html" %}
 {% block content %}
+
+{% set baseRel = '/dentistas/' ~ dentist.id ~ '/relatorio' %}
+
 <div class="page-head">
   <div>
-    <h1>Relatório de Serviços · {{ dentist.id }} · {{ dentist.nome }}</h1>
+    <h1>Relatório · {{ dentist.id }} · {{ dentist.nome }}</h1>
     <p>
-      {% set addr_parts = [dentist.end, dentist.bairro, (dentist.cid ~ '/' ~ dentist.uf if dentist.cid and dentist.uf else dentist.cid)] | select | list %}
-      {{ addr_parts | join(' · ') if addr_parts else 'Endereço não cadastrado' }}
-      {% if dentist.fone or dentist.coml %} · Fones: {{ [dentist.fone, dentist.coml] | select | join(' / ') }}{% endif %}
-      {% if dentist.data1 and dentist.data2 %} · Aniversário: {{ dentist.data1 }}/{{ dentist.data2 }}{% endif %}
+      {{ [dentist.end, dentist.bairro, (dentist.cid ~ '/' ~ dentist.uf) if dentist.cid and dentist.uf else dentist.cid] | select | join(' · ') or 'Endereço não cadastrado' }}
+      {% if dentist.fone or dentist.coml %} · {{ [dentist.fone, dentist.coml] | select | join(' / ') }}{% endif %}
     </p>
   </div>
   <div class="page-actions no-print">
-    <a href="/pedido/novo?dentista_id={{ dentist.id }}" class="btn">+ Novo Pedido</a>
-    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir Relatório</button>
+    <a href="/pedido/novo?dentista_id={{ dentist.id }}" class="btn">+ Pedido deste Dentista</a>
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir</button>
     <a href="/dentistas?editar={{ dentist.id }}" class="btn btn-sec">Editar Dentista</a>
     <a href="/dentistas" class="btn btn-sec">← Voltar</a>
   </div>
 </div>
 
 <div class="kpi-strip">
-  <a href="/dentistas/{{ dentist.id }}/relatorio?de={{ de | urlencode }}&ate={{ ate | urlencode }}&q={{ q | urlencode }}" class="kpi {{ 'active' if status == 'todos' else '' }}">
+  <a href="{{ with_query(baseRel, {'status': 'todos'}) }}" class="kpi {{ 'active' if status == 'todos' else '' }}">
     <div class="lbl">Valor Acumulado</div>
     <div class="val" style="color:var(--ok)">R$ {{ (summary.pendentesValor + summary.entreguesValor) | money }}</div>
-    <div class="hint">{{ summary.totalOrders | intfmt }} pedidos no filtro · Ver todos →</div>
+    <div class="hint">{{ summary.totalOrders | intfmt }} pedidos</div>
   </a>
-  <a href="/dentistas/{{ dentist.id }}/relatorio?de={{ de | urlencode }}&ate={{ ate | urlencode }}&q={{ q | urlencode }}&status=pendentes" class="kpi {{ 'active' if status == 'pendentes' else '' }}">
+  <a href="{{ with_query(baseRel, {'status': 'todos' if status == 'pendentes' else 'pendentes'}) }}" class="kpi {{ 'active' if status == 'pendentes' else '' }}">
     <div class="lbl">Em Aberto / Pendentes ({{ summary.pendentesCount }})</div>
     <div class="val" style="color:var(--warn)">R$ {{ summary.pendentesValor | money }}</div>
-    <div class="hint">Filtrar pendentes →</div>
+    <div class="hint">{{ 'Filtro ativo' if status == 'pendentes' else 'Clique para filtrar' }}</div>
   </a>
-  <a href="/dentistas/{{ dentist.id }}/relatorio?de={{ de | urlencode }}&ate={{ ate | urlencode }}&q={{ q | urlencode }}&status=entregues" class="kpi {{ 'active' if status == 'entregues' else '' }}">
+  <a href="{{ with_query(baseRel, {'status': 'todos' if status == 'entregues' else 'entregues'}) }}" class="kpi {{ 'active' if status == 'entregues' else '' }}">
     <div class="lbl">Entregues ({{ summary.entreguesCount }})</div>
     <div class="val" style="color:var(--ok)">R$ {{ summary.entreguesValor | money }}</div>
-    <div class="hint">Filtrar concluídos →</div>
+    <div class="hint">{{ 'Filtro ativo' if status == 'entregues' else 'Clique para filtrar' }}</div>
   </a>
   <a href="/financeiro?tab=receber&ccli={{ dentist.id }}" class="kpi">
     <div class="lbl">Financeiro do Dentista</div>
     <div class="val">Contas</div>
-    <div class="hint">Abrir Contas a Receber deste cliente →</div>
+    <div class="hint">Abrir Contas a Receber</div>
   </a>
 </div>
 
-<form method="get" action="/dentistas/{{ dentist.id }}/relatorio" class="filter-panel no-print">
+{% set hasFilter = de or ate or q or status != 'todos' or sort != 'id' or dir != 'desc' %}
+
+<form method="get" action="{{ baseRel }}" class="filter-panel no-print">
+  {% if q or status != 'todos' or de or ate %}
+    <div class="active-chips" aria-label="Filtros aplicados">
+      <div class="chips-list">
+        {% if q %}<a href="{{ with_query(baseRel, {'q': ''}) }}" class="filter-chip">Busca: "{{ q }}" ×</a>{% endif %}
+        {% if status != 'todos' %}<a href="{{ with_query(baseRel, {'status': 'todos'}) }}" class="filter-chip">Situação: {{ 'Pendentes' if status == 'pendentes' else 'Entregues' }} ×</a>{% endif %}
+        {% if de %}<a href="{{ with_query(baseRel, {'de': ''}) }}" class="filter-chip">De: {{ de | br }} ×</a>{% endif %}
+        {% if ate %}<a href="{{ with_query(baseRel, {'ate': ''}) }}" class="filter-chip">Até: {{ ate | br }} ×</a>{% endif %}
+      </div>
+      <a href="{{ baseRel }}" class="filter-chip-link">Limpar tudo</a>
+    </div>
+  {% endif %}
+
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar (Nota, Paciente, Serviço ou Obs — Ctrl+K)</label>
-      <input name="q" data-search-input value="{{ q }}" placeholder="Ex.: nome do paciente, serviço, 10914...">
+      <label for="rel-q">Buscar (Ctrl+K)</label>
+      <input id="rel-q" name="q" data-search-input value="{{ q }}" placeholder="Nota, paciente, serviço ou obs...">
     </div>
     <div>
-      <label>Situação</label>
-      <select name="status">
+      <label for="rel-status">Situação</label>
+      <select id="rel-status" name="status">
         <option value="todos" {{ 'selected' if status == 'todos' else '' }}>Todos</option>
         <option value="pendentes" {{ 'selected' if status == 'pendentes' else '' }}>Em andamento / Pendentes</option>
         <option value="entregues" {{ 'selected' if status == 'entregues' else '' }}>Entregues / Concluídos</option>
       </select>
     </div>
-    <div><label>Data Inicial</label><input type="date" name="de" value="{{ de }}"></div>
-    <div><label>Data Final</label><input type="date" name="ate" value="{{ ate }}"></div>
+    <div>
+      <label for="rel-de">Data Inicial</label>
+      <input id="rel-de" type="date" name="de" value="{{ de }}">
+    </div>
+    <div>
+      <label for="rel-ate">Data Final</label>
+      <input id="rel-ate" type="date" name="ate" value="{{ ate }}">
+    </div>
+    <div style="grid-column:span 2">
+      <label for="rel-sort">Ordenar por</label>
+      <div class="sort-pair">
+        <select id="rel-sort" name="sort" aria-label="Campo de ordenação">
+          <option value="id" {{ 'selected' if sort == 'id' else '' }}>Registro (Nº)</option>
+          <option value="datae" {{ 'selected' if sort == 'datae' else '' }}>Entrada</option>
+          <option value="paciente" {{ 'selected' if sort == 'paciente' else '' }}>Paciente</option>
+          <option value="servico" {{ 'selected' if sort == 'servico' else '' }}>Serviço</option>
+          <option value="datas" {{ 'selected' if sort == 'datas' else '' }}>Entrega</option>
+          <option value="valor" {{ 'selected' if sort == 'valor' else '' }}>Valor (R$)</option>
+          <option value="obs" {{ 'selected' if sort == 'obs' else '' }}>Situação</option>
+        </select>
+        <select id="rel-dir" name="dir" aria-label="Direção da ordenação">
+          <option value="desc" {{ 'selected' if dir == 'desc' else '' }}>↓ Desc</option>
+          <option value="asc" {{ 'selected' if dir == 'asc' else '' }}>↑ Asc</option>
+        </select>
+      </div>
+    </div>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn" style="flex:1">Filtrar</button>
-      {% if de or ate or q or status != 'todos' %}<a href="/dentistas/{{ dentist.id }}/relatorio" class="btn btn-sec">Limpar</a>{% endif %}
+      {% if hasFilter %}<a href="{{ baseRel }}" class="btn btn-sec">Limpar</a>{% endif %}
     </div>
   </div>
 </form>
@@ -68,24 +107,38 @@
   <table>
     <thead>
       <tr>
-        <th>Registro</th>
-        <th>Entrada</th>
-        <th>Paciente</th>
-        <th>Serviço</th>
-        <th>Entrega</th>
-        <th class="num">Valor (R$)</th>
-        <th>Situação</th>
-        <th class="no-print">Ações</th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('id', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'id', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'id' else '' }}">Registro <span class="sort-ind" aria-hidden="true">{{ sort_glyph('id', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('datae', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'datae', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'datae' else '' }}">Entrada <span class="sort-ind" aria-hidden="true">{{ sort_glyph('datae', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('paciente', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'paciente', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'paciente' else '' }}">Paciente <span class="sort-ind" aria-hidden="true">{{ sort_glyph('paciente', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('servico', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'servico', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'servico' else '' }}">Serviço <span class="sort-ind" aria-hidden="true">{{ sort_glyph('servico', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('datas', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'datas', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'datas' else '' }}">Entrega <span class="sort-ind" aria-hidden="true">{{ sort_glyph('datas', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="num has-sort" aria-sort="{{ aria_sort('valor', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'valor', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'valor' else '' }}">Valor (R$) <span class="sort-ind" aria-hidden="true">{{ sort_glyph('valor', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('obs', sort, dir) }}">
+          <a href="{{ sort_url(baseRel, 'obs', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'obs' else '' }}">Situação <span class="sort-ind" aria-hidden="true">{{ sort_glyph('obs', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="no-print">Ações</th>
       </tr>
     </thead>
     <tbody>
       {% for x in orders %}
         <tr>
           <td class="mono"><a href="/pedido/{{ x.id }}" class="cell-link">#{{ x.id }}</a></td>
-          <td class="mono nowrap">{{ x.datae | br or '—' }}</td>
+          <td class="mono nowrap">{{ (x.datae | br) or '—' }}</td>
           <td>
             {% if x.cpac %}
-              <a href="/?paciente_id={{ x.cpac }}" class="cell-link">{{ x.cpac }} · {{ x.paciente or '—' }}</a>
+              <a href="{{ with_query(baseRel, {'q': x.paciente or x.cpac}) }}" class="cell-link" title="Filtrar por este paciente">{{ x.cpac }} · {{ x.paciente or '—' }}</a>
             {% else %}
               {{ x.paciente or '—' }}
             {% endif %}
@@ -103,11 +156,13 @@
               </div>
             {% endif %}
           </td>
-          <td class="mono nowrap">{{ x.datas | br or '—' }}</td>
+          <td class="mono nowrap">{{ (x.datas | br) or '—' }}</td>
           <td class="num"><strong>{{ x.valor | money }}</strong></td>
           <td class="nowrap">
-            {% if x.pendente %}<span class="state-warn">{{ x.obs or 'Em andamento' }}</span>
-            {% elif x.obs %}<span class="state-ok">{{ x.obs }}</span>
+            {% if x.pendente %}
+              <a href="{{ with_query(baseRel, {'status': 'pendentes'}) }}" class="state-warn" style="text-decoration:none">{{ x.obs or 'Em andamento' }}</a>
+            {% elif x.obs %}
+              <a href="{{ with_query(baseRel, {'status': 'entregues'}) }}" class="state-ok" style="text-decoration:none">{{ x.obs }}</a>
             {% else %}—{% endif %}
           </td>
           <td class="action-links no-print">
@@ -117,10 +172,11 @@
           </td>
         </tr>
       {% endfor %}
-      {% if not orders %}
+      {% if orders|length == 0 %}
         <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este filtro.</td></tr>
       {% endif %}
     </tbody>
   </table>
 </div>
+
 {% endblock %}

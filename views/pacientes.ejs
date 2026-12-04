@@ -2,8 +2,7 @@
 
 <div class="page-head">
   <div>
-    <h1>Cadastro de Pacientes</h1>
-    <p>Total de <%= total.toLocaleString('pt-BR') %> paciente(s) listado(s) de <%= summary.totalCadastro.toLocaleString('pt-BR') %> cadastrados.</p>
+    <h1>Pacientes</h1>
   </div>
   <div class="page-actions no-print">
     <button type="button" class="btn" onclick="toggleDrawer('pacDrawer')">
@@ -13,25 +12,25 @@
 </div>
 
 <div class="kpi-strip">
-  <a href="/pacientes?q=<%= encodeURIComponent(q) %>&f=<%= filtro %>&ordem=<%= ordem === 'valor' ? 'codigo_desc' : 'valor' %>" class="kpi <%= ordem === 'valor' ? 'active' : '' %>">
+  <a href="<%= sortUrl('/pacientes', currentQuery, 'valor', sort, dir, 'desc') %>" class="kpi <%= sort === 'valor' ? 'active' : '' %>">
     <div class="lbl">Total Faturado (Filtro)</div>
     <div class="val" style="color:var(--ok)">R$ <%= money(summary.totalFaturado) %></div>
-    <div class="hint"><%= summary.totalPedidos.toLocaleString('pt-BR') %> pedidos · Ordenar por valor →</div>
+    <div class="hint"><%= summary.totalPedidos.toLocaleString('pt-BR') %> pedidos</div>
   </a>
-  <a href="/pacientes?f=com_pedidos" class="kpi <%= filtro === 'com_pedidos' ? 'active' : '' %>">
+  <a href="<%= withQuery('/pacientes', currentQuery, { f: filtro === 'com_pedidos' ? 'todos' : 'com_pedidos' }) %>" class="kpi <%= filtro === 'com_pedidos' ? 'active' : '' %>">
     <div class="lbl">Com Pedidos</div>
     <div class="val"><%= summary.comPedidos.toLocaleString('pt-BR') %></div>
-    <div class="hint">Filtrar pacientes com serviço →</div>
+    <div class="hint"><%= filtro === 'com_pedidos' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
   </a>
-  <a href="/pacientes?f=sem_pedidos" class="kpi <%= filtro === 'sem_pedidos' ? 'active' : '' %>">
+  <a href="<%= withQuery('/pacientes', currentQuery, { f: filtro === 'sem_pedidos' ? 'todos' : 'sem_pedidos' }) %>" class="kpi <%= filtro === 'sem_pedidos' ? 'active' : '' %>">
     <div class="lbl">Sem Pedidos</div>
     <div class="val" style="color:var(--muted)"><%= summary.semPedidos.toLocaleString('pt-BR') %></div>
-    <div class="hint">Filtrar sem vínculo →</div>
+    <div class="hint"><%= filtro === 'sem_pedidos' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
   </a>
-  <a href="/pacientes" class="kpi <%= !q && filtro === 'todos' && ordem === 'codigo_desc' ? 'active' : '' %>">
+  <a href="/pacientes" class="kpi <%= !q && filtro === 'todos' && sort === 'id' && dir === 'desc' ? 'active' : '' %>">
     <div class="lbl">Total no Cadastro</div>
     <div class="val"><%= summary.totalCadastro.toLocaleString('pt-BR') %></div>
-    <div class="hint">Exibir todos os pacientes →</div>
+    <div class="hint"><%= total.toLocaleString('pt-BR') %> listado(s)</div>
   </a>
 </div>
 
@@ -45,40 +44,59 @@
   <form method="post" action="/pacientes/salvar" class="filter-bar" style="margin-bottom:0">
     <input type="hidden" name="id" value="<%= editPatient ? editPatient.id : '' %>">
     <div style="flex:1;min-width:240px">
-      <label style="margin-top:0">Nome completo do paciente</label>
-      <input name="paciente" placeholder="Ex.: JOAO ALVES" value="<%= editPatient ? editPatient.paciente : '' %>" required>
+      <label for="pac-nome" style="margin-top:0">Nome completo do paciente</label>
+      <input id="pac-nome" name="paciente" placeholder="Ex.: JOAO ALVES" value="<%= editPatient ? editPatient.paciente : '' %>" required>
     </div>
     <button type="submit" class="btn"><%= editPatient ? 'Atualizar Paciente' : 'Salvar Paciente' %></button>
-    <% if (editPatient) { %><a href="/pacientes" class="btn btn-sec">Cancelar Edição</a><% } %>
+    <% if (editPatient) { %><a href="<%= withQuery('/pacientes', currentQuery) %>" class="btn btn-sec">Cancelar Edição</a><% } %>
   </form>
 </div>
 
-<form method="get" action="/pacientes" class="filter-panel">
+<% const hasFilter = Boolean(q || filtro !== 'todos' || sort !== 'id' || dir !== 'desc'); %>
+
+<form method="get" action="/pacientes" class="filter-panel no-print">
+  <% if (q || filtro !== 'todos') { %>
+    <div class="active-chips" aria-label="Filtros aplicados">
+      <div class="chips-list">
+        <% if (q) { %><a href="<%= withQuery('/pacientes', currentQuery, { q: '' }) %>" class="filter-chip">Busca: "<%= q %>" ×</a><% } %>
+        <% if (filtro !== 'todos') { %><a href="<%= withQuery('/pacientes', currentQuery, { f: 'todos' }) %>" class="filter-chip">Vínculo: <%= filtro === 'com_pedidos' ? 'Com pedidos' : 'Sem pedidos' %> ×</a><% } %>
+      </div>
+      <a href="/pacientes" class="filter-chip-link">Limpar tudo</a>
+    </div>
+  <% } %>
+
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar Paciente (Código ou Nome — Ctrl+K)</label>
-      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: JOAO ALVES, 3832...">
+      <label for="pac-q">Buscar Paciente (Ctrl+K)</label>
+      <input id="pac-q" name="q" data-search-input value="<%= q %>" placeholder="Código ou nome (ex.: JOAO ALVES, 3832)...">
     </div>
     <div>
-      <label>Filtro de Vínculo</label>
-      <select name="f">
-        <option value="todos" <%= filtro === 'todos' ? 'selected' : '' %>>Todos os pacientes</option>
+      <label for="pac-f">Vínculo com Pedidos</label>
+      <select id="pac-f" name="f">
+        <option value="todos" <%= filtro === 'todos' ? 'selected' : '' %>>Todos</option>
         <option value="com_pedidos" <%= filtro === 'com_pedidos' ? 'selected' : '' %>>Com pedidos</option>
         <option value="sem_pedidos" <%= filtro === 'sem_pedidos' ? 'selected' : '' %>>Sem pedidos</option>
       </select>
     </div>
-    <div>
-      <label>Ordenar por</label>
-      <select name="ordem">
-        <option value="codigo_desc" <%= ordem === 'codigo_desc' ? 'selected' : '' %>>Código (mais recentes)</option>
-        <option value="nome" <%= ordem === 'nome' ? 'selected' : '' %>>Nome (A–Z)</option>
-        <option value="pedidos" <%= ordem === 'pedidos' ? 'selected' : '' %>>Mais pedidos</option>
-        <option value="valor" <%= ordem === 'valor' ? 'selected' : '' %>>Maior faturamento</option>
-      </select>
+    <div style="grid-column:span 2">
+      <label for="pac-sort">Ordenar por</label>
+      <div class="sort-pair">
+        <select id="pac-sort" name="sort" aria-label="Campo de ordenação">
+          <option value="id" <%= sort === 'id' ? 'selected' : '' %>>Código</option>
+          <option value="paciente" <%= sort === 'paciente' ? 'selected' : '' %>>Nome</option>
+          <option value="pedidos" <%= sort === 'pedidos' ? 'selected' : '' %>>Pedidos</option>
+          <option value="valor" <%= sort === 'valor' ? 'selected' : '' %>>Total Faturado</option>
+          <option value="ultimo" <%= sort === 'ultimo' ? 'selected' : '' %>>Último Serviço</option>
+        </select>
+        <select id="pac-dir" name="dir" aria-label="Direção da ordenação">
+          <option value="desc" <%= dir === 'desc' ? 'selected' : '' %>>↓ Desc</option>
+          <option value="asc" <%= dir === 'asc' ? 'selected' : '' %>>↑ Asc</option>
+        </select>
+      </div>
     </div>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn" style="flex:1">Filtrar</button>
-      <% if (q || filtro !== 'todos' || ordem !== 'codigo_desc') { %><a href="/pacientes" class="btn btn-sec">Limpar</a><% } %>
+      <% if (hasFilter) { %><a href="/pacientes" class="btn btn-sec">Limpar</a><% } %>
     </div>
   </div>
 </form>
@@ -87,12 +105,22 @@
   <table>
     <thead>
       <tr>
-        <th>Código</th>
-        <th>Nome do Paciente</th>
-        <th class="num">Pedidos</th>
-        <th class="num">Total Faturado (R$)</th>
-        <th>Último Serviço</th>
-        <th>Ações</th>
+        <th scope="col" class="has-sort" aria-sort="<%= ariaSort('id', sort, dir) %>">
+          <a href="<%= sortUrl('/pacientes', currentQuery, 'id', sort, dir, 'desc') %>" class="th-sort <%= sort === 'id' ? 'active' : '' %>">Código <span class="sort-ind" aria-hidden="true"><%= sortGlyph('id', sort, dir) %></span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="<%= ariaSort('paciente', sort, dir) %>">
+          <a href="<%= sortUrl('/pacientes', currentQuery, 'paciente', sort, dir, 'asc') %>" class="th-sort <%= sort === 'paciente' ? 'active' : '' %>">Nome do Paciente <span class="sort-ind" aria-hidden="true"><%= sortGlyph('paciente', sort, dir) %></span></a>
+        </th>
+        <th scope="col" class="num has-sort" aria-sort="<%= ariaSort('pedidos', sort, dir) %>">
+          <a href="<%= sortUrl('/pacientes', currentQuery, 'pedidos', sort, dir, 'desc') %>" class="th-sort <%= sort === 'pedidos' ? 'active' : '' %>">Pedidos <span class="sort-ind" aria-hidden="true"><%= sortGlyph('pedidos', sort, dir) %></span></a>
+        </th>
+        <th scope="col" class="num has-sort" aria-sort="<%= ariaSort('valor', sort, dir) %>">
+          <a href="<%= sortUrl('/pacientes', currentQuery, 'valor', sort, dir, 'desc') %>" class="th-sort <%= sort === 'valor' ? 'active' : '' %>">Total Faturado (R$) <span class="sort-ind" aria-hidden="true"><%= sortGlyph('valor', sort, dir) %></span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="<%= ariaSort('ultimo', sort, dir) %>">
+          <a href="<%= sortUrl('/pacientes', currentQuery, 'ultimo', sort, dir, 'desc') %>" class="th-sort <%= sort === 'ultimo' ? 'active' : '' %>">Último Serviço <span class="sort-ind" aria-hidden="true"><%= sortGlyph('ultimo', sort, dir) %></span></a>
+        </th>
+        <th scope="col">Ações</th>
       </tr>
     </thead>
     <tbody>
@@ -124,7 +152,7 @@
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/novo?paciente_id=<%= p.id %>" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-            <a href="/pacientes?editar=<%= p.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="link-clean" style="color:var(--muted)">Editar</a>
+            <a href="<%= withQuery('/pacientes', currentQuery, { editar: p.id, p: pg }) %>" class="link-clean" style="color:var(--muted)">Editar</a>
             <% if (p.totalPedidos === 0) { %>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/pacientes/<%= p.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir paciente #<%= p.id %> (<%= p.paciente %>)?');">
@@ -144,9 +172,8 @@
 <div class="pager">
   <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %> · Soma no filtro: <strong class="mono">R$ <%= money(summary.totalFaturado) %></strong></div>
   <div style="display:flex;gap:8px">
-    <% const qs = `q=${encodeURIComponent(q)}&f=${filtro}&ordem=${ordem}`; %>
-    <% if (pg > 1) { %><a class="btn btn-sec btn-sm" href="/pacientes?<%= qs %>&p=<%= pg - 1 %>">← Anteriores</a><% } %>
-    <% if (mais) { %><a class="btn btn-sec btn-sm" href="/pacientes?<%= qs %>&p=<%= pg + 1 %>">Próximos →</a><% } %>
+    <% if (pg > 1) { %><a class="btn btn-sec btn-sm" href="<%= withQuery('/pacientes', currentQuery, { p: pg - 1 }) %>">← Anteriores</a><% } %>
+    <% if (mais) { %><a class="btn btn-sec btn-sm" href="<%= withQuery('/pacientes', currentQuery, { p: pg + 1 }) %>">Próximos →</a><% } %>
   </div>
 </div>
 

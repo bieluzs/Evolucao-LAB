@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
+
 <div class="page-head">
   <div>
-    <h1>Agenda, Telefones e Queima de Cerâmica</h1>
-    <p>Compromissos do laboratório, catálogo de contatos clicáveis e histórico técnico de queima de cerâmica.</p>
+    <h1>Agenda, Telefones e Cerâmica</h1>
   </div>
   <div class="page-actions no-print">
     {% if tab == 'agenda' %}
@@ -22,28 +22,28 @@
   </div>
 </div>
 
-<div class="segmented">
-  <a href="/agenda?tab=agenda" class="{{ 'active' if tab == 'agenda' else '' }}">Agenda ({{ agenda | length | intfmt }})</a>
-  <a href="/agenda?tab=telefones" class="{{ 'active' if tab == 'telefones' else '' }}">Telefones ({{ contacts | length | intfmt }})</a>
-  <a href="/agenda?tab=ceramica" class="{{ 'active' if tab == 'ceramica' else '' }}">Queima de Cerâmica ({{ ceramics | length | intfmt }})</a>
+<div class="segmented" role="tablist" aria-label="Seções da agenda">
+  <a href="/agenda?tab=agenda" role="tab" aria-selected="{{ 'true' if tab == 'agenda' else 'false' }}" class="{{ 'active' if tab == 'agenda' else '' }}">Agenda ({{ agenda|length | intfmt }})</a>
+  <a href="/agenda?tab=telefones" role="tab" aria-selected="{{ 'true' if tab == 'telefones' else 'false' }}" class="{{ 'active' if tab == 'telefones' else '' }}">Telefones ({{ contacts|length | intfmt }})</a>
+  <a href="/agenda?tab=ceramica" role="tab" aria-selected="{{ 'true' if tab == 'ceramica' else 'false' }}" class="{{ 'active' if tab == 'ceramica' else '' }}">Queima de Cerâmica ({{ ceramics|length | intfmt }})</a>
 </div>
 
 {% if tab == 'agenda' %}
   <div class="kpi-strip">
-    <a href="/agenda?tab=agenda" class="kpi {{ 'active' if not q and not de and not ate else '' }}">
+    <a href="/agenda?tab=agenda" class="kpi {{ 'active' if not q and not de and not ate and sort == 'id' and dir == 'desc' else '' }}">
       <div class="lbl">Compromissos Listados</div>
       <div class="val">{{ agendaSummary.total | intfmt }}</div>
-      <div class="hint">Exibir toda a agenda →</div>
+      <div class="hint">Exibir todos</div>
     </a>
-    <a href="/agenda?tab=agenda&de={{ hoje }}&ate={{ hoje }}" class="kpi {{ 'active' if de == hoje and ate == hoje else '' }}">
+    <a href="{{ with_query('/agenda', {'tab': 'agenda', 'de': hoje, 'ate': hoje}) }}" class="kpi {{ 'active' if de == hoje and ate == hoje else '' }}">
       <div class="lbl">Compromissos Hoje</div>
       <div class="val" style="color:var(--accent)">{{ agendaSummary.hojeCount | intfmt }}</div>
-      <div class="hint">Filtrar agenda de hoje →</div>
+      <div class="hint">Filtrar hoje</div>
     </a>
-    <a href="/agenda?tab=agenda&de={{ hoje }}" class="kpi {{ 'active' if de == hoje and not ate else '' }}">
+    <a href="{{ with_query('/agenda', {'tab': 'agenda', 'de': hoje, 'ate': ''}) }}" class="kpi {{ 'active' if de == hoje and not ate else '' }}">
       <div class="lbl">De Hoje em Diante</div>
       <div class="val" style="color:var(--ok)">{{ agendaSummary.futurosCount | intfmt }}</div>
-      <div class="hint">Filtrar próximos →</div>
+      <div class="hint">Filtrar próximos</div>
     </a>
   </div>
 
@@ -57,14 +57,26 @@
     <form method="post" action="/agenda/salvar">
       <input type="hidden" name="id" value="{{ editAgenda.id if editAgenda else '' }}">
       <div class="grid-4">
-        <div><label>Data</label><input type="date" name="data" value="{{ editAgenda.data or hoje if editAgenda else hoje }}"></div>
-        <div><label>Hora</label><input name="hora" class="mono" placeholder="14:30" value="{{ editAgenda.hora | hora if editAgenda else '' }}"></div>
-        <div style="grid-column:span 2"><label>Descrição</label><input name="desc1" required placeholder="Compromisso ou lembrete..." value="{{ editAgenda.desc1 if editAgenda else '' }}"></div>
+        <div>
+          <label for="ag-data">Data</label>
+          <input id="ag-data" type="date" name="data" value="{{ editAgenda.data if editAgenda and editAgenda.data else hoje }}">
+        </div>
+        <div>
+          <label for="ag-hora">Hora</label>
+          <input id="ag-hora" name="hora" class="mono" placeholder="14:30" value="{{ editAgenda.hora | hora if editAgenda else '' }}">
+        </div>
+        <div style="grid-column:span 2">
+          <label for="ag-desc1">Descrição</label>
+          <input id="ag-desc1" name="desc1" required placeholder="Compromisso ou lembrete..." value="{{ editAgenda.desc1 if editAgenda else '' }}">
+        </div>
       </div>
-      <div class="grid-2">
-        <div><label>Linha 2</label><input name="desc2" value="{{ editAgenda.desc2 if editAgenda else '' }}"></div>
-        <div><label>Linha 3</label><input name="desc3" value="{{ editAgenda.desc3 if editAgenda else '' }}"></div>
-      </div>
+      <details class="extra-fields" {{ 'open' if editAgenda and (editAgenda.desc2 or editAgenda.desc3) else '' }}>
+        <summary>Linhas adicionais (opcional)</summary>
+        <div class="grid-2">
+          <div><label for="ag-desc2">Linha 2</label><input id="ag-desc2" name="desc2" value="{{ editAgenda.desc2 if editAgenda else '' }}"></div>
+          <div><label for="ag-desc3">Linha 3</label><input id="ag-desc3" name="desc3" value="{{ editAgenda.desc3 if editAgenda else '' }}"></div>
+        </div>
+      </details>
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn">{{ 'Atualizar Compromisso' if editAgenda else 'Salvar Compromisso' }}</button>
         {% if editAgenda %}<a href="/agenda?tab=agenda" class="btn btn-sec">Cancelar Edição</a>{% endif %}
@@ -72,31 +84,78 @@
     </form>
   </div>
 
+  {% set hasAgFilter = q or de or ate or sort != 'id' or dir != 'desc' %}
+
   <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="agenda">
+    {% if q or de or ate %}
+      <div class="active-chips" aria-label="Filtros aplicados">
+        <div class="chips-list">
+          {% if q %}<a href="{{ with_query('/agenda', {'tab': 'agenda', 'q': ''}) }}" class="filter-chip">Busca: "{{ q }}" ×</a>{% endif %}
+          {% if de %}<a href="{{ with_query('/agenda', {'tab': 'agenda', 'de': ''}) }}" class="filter-chip">De: {{ de | br }} ×</a>{% endif %}
+          {% if ate %}<a href="{{ with_query('/agenda', {'tab': 'agenda', 'ate': ''}) }}" class="filter-chip">Até: {{ ate | br }} ×</a>{% endif %}
+        </div>
+        <a href="/agenda?tab=agenda" class="filter-chip-link">Limpar tudo</a>
+      </div>
+    {% endif %}
+
     <div class="filter-grid">
-      <div style="grid-column:span 2"><label>Buscar Compromisso (Ctrl+K)</label><input name="q" data-search-input value="{{ q }}" placeholder="Texto ou lembrete..."></div>
-      <div><label>De (Data)</label><input type="date" name="de" value="{{ de }}"></div>
-      <div><label>Até (Data)</label><input type="date" name="ate" value="{{ ate }}"></div>
+      <div style="grid-column:span 2">
+        <label for="ag-f-q">Buscar Compromisso (Ctrl+K)</label>
+        <input id="ag-f-q" name="q" data-search-input value="{{ q }}" placeholder="Texto ou lembrete...">
+      </div>
+      <div><label for="ag-f-de">De (Data)</label><input id="ag-f-de" type="date" name="de" value="{{ de }}"></div>
+      <div><label for="ag-f-ate">Até (Data)</label><input id="ag-f-ate" type="date" name="ate" value="{{ ate }}"></div>
+      <div style="grid-column:span 2">
+        <label for="ag-sort">Ordenar por</label>
+        <div class="sort-pair">
+          <select id="ag-sort" name="sort" aria-label="Campo de ordenação">
+            <option value="id" {{ 'selected' if sort == 'id' else '' }}>Registro (Nº)</option>
+            <option value="data" {{ 'selected' if sort == 'data' else '' }}>Data</option>
+            <option value="hora" {{ 'selected' if sort == 'hora' else '' }}>Hora</option>
+            <option value="desc1" {{ 'selected' if sort == 'desc1' else '' }}>Descrição</option>
+          </select>
+          <select id="ag-dir" name="dir" aria-label="Direção da ordenação">
+            <option value="desc" {{ 'selected' if dir == 'desc' else '' }}>↓ Desc</option>
+            <option value="asc" {{ 'selected' if dir == 'asc' else '' }}>↑ Asc</option>
+          </select>
+        </div>
+      </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        {% if q or de or ate %}<a href="/agenda?tab=agenda" class="btn btn-sec">Limpar</a>{% endif %}
+        {% if hasAgFilter %}<a href="/agenda?tab=agenda" class="btn btn-sec">Limpar</a>{% endif %}
       </div>
     </div>
   </form>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Reg.</th><th>Data</th><th>Hora</th><th>Descrição</th><th>Ações</th></tr></thead>
+      <thead>
+        <tr>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('id', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'id', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'id' else '' }}">Reg. <span class="sort-ind" aria-hidden="true">{{ sort_glyph('id', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('data', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'data', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'data' else '' }}">Data <span class="sort-ind" aria-hidden="true">{{ sort_glyph('data', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('hora', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'hora', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'hora' else '' }}">Hora <span class="sort-ind" aria-hidden="true">{{ sort_glyph('hora', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('desc1', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'desc1', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'desc1' else '' }}">Descrição <span class="sort-ind" aria-hidden="true">{{ sort_glyph('desc1', sort, dir) }}</span></a>
+          </th>
+          <th scope="col">Ações</th>
+        </tr>
+      </thead>
       <tbody>
         {% for a in agenda %}
           <tr>
-            <td class="mono nowrap"><a href="/agenda?tab=agenda&editar_agenda={{ a.id }}" class="cell-link">#{{ a.id }}</a></td>
-            <td class="mono nowrap">{{ a.data | br or '—' }}</td>
-            <td class="mono nowrap">{{ a.hora | hora or '—' }}</td>
-            <td><a href="/agenda?tab=agenda&editar_agenda={{ a.id }}" class="cell-link" style="font-weight:500">{{ [a.desc1, a.desc2, a.desc3] | select | join(' · ') or '—' }}</a></td>
+            <td class="mono nowrap"><a href="{{ with_query('/agenda', {'tab': 'agenda', 'editar_agenda': a.id}) }}" class="cell-link">#{{ a.id }}</a></td>
+            <td class="mono nowrap">{{ (a.data | br) or '—' }}</td>
+            <td class="mono nowrap">{{ (a.hora | hora) or '—' }}</td>
+            <td><a href="{{ with_query('/agenda', {'tab': 'agenda', 'editar_agenda': a.id}) }}" class="cell-link" style="font-weight:500">{{ [a.desc1, a.desc2, a.desc3] | select | join(' · ') or '—' }}</a></td>
             <td class="action-links">
-              <a href="/agenda?tab=agenda&editar_agenda={{ a.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+              <a href="{{ with_query('/agenda', {'tab': 'agenda', 'editar_agenda': a.id}) }}" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/agenda/{{ a.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Remover compromisso #{{ a.id }}?');">
                 <button type="submit" class="link-danger">Remover</button>
@@ -104,7 +163,7 @@
             </td>
           </tr>
         {% endfor %}
-        {% if not agenda %}
+        {% if agenda|length == 0 %}
           <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Nenhum compromisso cadastrado.</td></tr>
         {% endif %}
       </tbody>
@@ -113,21 +172,21 @@
 
 {% elif tab == 'telefones' %}
   <div class="kpi-strip">
-    <a href="/agenda?tab=telefones" class="kpi {{ 'active' if not q and not cid and not onlyCel else '' }}">
+    <a href="/agenda?tab=telefones" class="kpi {{ 'active' if not q and not cid and not onlyCel and sort == 'nome' and dir == 'asc' else '' }}">
       <div class="lbl">Contatos Listados</div>
       <div class="val">{{ contactsSummary.total | intfmt }}</div>
-      <div class="hint">Exibir catálogo completo →</div>
+      <div class="hint">Exibir catálogo</div>
     </a>
-    <a href="/agenda?tab=telefones&cel=1" class="kpi {{ 'active' if onlyCel else '' }}">
+    <a href="{{ with_query('/agenda', {'tab': 'telefones', 'cel': '' if onlyCel else '1'}) }}" class="kpi {{ 'active' if onlyCel else '' }}">
       <div class="lbl">Com Celular Cadastrado</div>
       <div class="val" style="color:var(--accent)">{{ contactsSummary.comCelularCount | intfmt }}</div>
-      <div class="hint">Filtrar com celular →</div>
+      <div class="hint">{{ 'Filtro ativo' if onlyCel else 'Clique para filtrar' }}</div>
     </a>
-    <a href="/agenda?tab=telefones" class="kpi">
+    <div class="kpi">
       <div class="lbl">Cidades Diferentes</div>
       <div class="val">{{ contactsSummary.cidadesCount | intfmt }}</div>
-      <div class="hint">Selecione a cidade no filtro →</div>
-    </a>
+      <div class="hint">Clique na cidade da tabela</div>
+    </div>
   </div>
 
   <div id="conDrawer" class="panel drawer-panel" {{ '' if editContact else 'hidden' }}>
@@ -140,24 +199,24 @@
     <form method="post" action="/agenda/contato/salvar">
       <input type="hidden" name="id" value="{{ editContact.id if editContact else '' }}">
       <div class="grid-3">
-        <div><label>Nome</label><input name="nome" required value="{{ editContact.nome if editContact else '' }}"></div>
-        <div><label>Fone Residencial</label><input name="foner" value="{{ editContact.foner if editContact else '' }}"></div>
-        <div><label>Celular</label><input name="fonece" value="{{ editContact.fonece if editContact else '' }}"></div>
+        <div><label for="con-nome">Nome</label><input id="con-nome" name="nome" required value="{{ editContact.nome if editContact else '' }}"></div>
+        <div><label for="con-foner">Fone Residencial</label><input id="con-foner" name="foner" value="{{ editContact.foner if editContact else '' }}"></div>
+        <div><label for="con-fonece">Celular</label><input id="con-fonece" name="fonece" value="{{ editContact.fonece if editContact else '' }}"></div>
       </div>
       <div class="grid-3">
-        <div><label>Fone Comercial</label><input name="fonec" value="{{ editContact.fonec if editContact else '' }}"></div>
-        <div><label>Fone Recado</label><input name="fonerc" value="{{ editContact.fonerc if editContact else '' }}"></div>
+        <div><label for="con-fonec">Fone Comercial</label><input id="con-fonec" name="fonec" value="{{ editContact.fonec if editContact else '' }}"></div>
+        <div><label for="con-fonerc">Fone Recado</label><input id="con-fonerc" name="fonerc" value="{{ editContact.fonerc if editContact else '' }}"></div>
         <div>
-          <label>Cidade / UF</label>
+          <label for="con-cid">Cidade / UF</label>
           <div style="display:flex;gap:6px">
-            <input name="cid" placeholder="Cidade" value="{{ editContact.cid if editContact else '' }}">
-            <input name="uf" placeholder="UF" maxlength="2" style="width:70px" value="{{ editContact.uf if editContact else '' }}">
+            <input id="con-cid" name="cid" placeholder="Cidade" value="{{ editContact.cid if editContact else '' }}">
+            <input name="uf" aria-label="UF" placeholder="UF" maxlength="2" style="width:70px" value="{{ editContact.uf if editContact else '' }}">
           </div>
         </div>
       </div>
       <div class="grid-2">
-        <div><label>Endereço</label><input name="end" value="{{ editContact.end if editContact else '' }}"></div>
-        <div><label>Observação</label><input name="obs" value="{{ editContact.obs if editContact else '' }}"></div>
+        <div><label for="con-end">Endereço</label><input id="con-end" name="end" value="{{ editContact.end if editContact else '' }}"></div>
+        <div><label for="con-obs">Observação</label><input id="con-obs" name="obs" value="{{ editContact.obs if editContact else '' }}"></div>
       </div>
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn">{{ 'Atualizar Contato' if editContact else 'Salvar Contato' }}</button>
@@ -166,13 +225,29 @@
     </form>
   </div>
 
+  {% set hasConFilter = q or cid or onlyCel or sort != 'nome' or dir != 'asc' %}
+
   <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="telefones">
+    {% if q or cid or onlyCel %}
+      <div class="active-chips" aria-label="Filtros aplicados">
+        <div class="chips-list">
+          {% if q %}<a href="{{ with_query('/agenda', {'tab': 'telefones', 'q': ''}) }}" class="filter-chip">Busca: "{{ q }}" ×</a>{% endif %}
+          {% if cid %}<a href="{{ with_query('/agenda', {'tab': 'telefones', 'cid': ''}) }}" class="filter-chip">Cidade: {{ cid }} ×</a>{% endif %}
+          {% if onlyCel %}<a href="{{ with_query('/agenda', {'tab': 'telefones', 'cel': ''}) }}" class="filter-chip">Com celular ×</a>{% endif %}
+        </div>
+        <a href="/agenda?tab=telefones" class="filter-chip-link">Limpar tudo</a>
+      </div>
+    {% endif %}
+
     <div class="filter-grid">
-      <div style="grid-column:span 2"><label>Buscar Contato (Nome, Telefone, Cidade, Obs — Ctrl+K)</label><input name="q" data-search-input value="{{ q }}" placeholder="Ex.: Andradas, Eduardo, 9967..."></div>
+      <div style="grid-column:span 2">
+        <label for="con-f-q">Buscar Contato (Ctrl+K)</label>
+        <input id="con-f-q" name="q" data-search-input value="{{ q }}" placeholder="Nome, telefone, cidade, obs...">
+      </div>
       <div>
-        <label>Cidade</label>
-        <select name="cid">
+        <label for="con-f-cid">Cidade</label>
+        <select id="con-f-cid" name="cid">
           <option value="">Todas as cidades</option>
           {% for c in contactCidades %}
             <option value="{{ c }}" {{ 'selected' if cid == c else '' }}>{{ c }}</option>
@@ -183,20 +258,50 @@
         <input id="chkCel" type="checkbox" name="cel" value="1" {{ 'checked' if onlyCel else '' }} style="width:auto;min-height:auto">
         <label for="chkCel" style="margin:0;cursor:pointer">Somente com celular</label>
       </div>
+      <div style="grid-column:span 2">
+        <label for="con-sort">Ordenar por</label>
+        <div class="sort-pair">
+          <select id="con-sort" name="sort" aria-label="Campo de ordenação">
+            <option value="nome" {{ 'selected' if sort == 'nome' else '' }}>Nome</option>
+            <option value="cid" {{ 'selected' if sort == 'cid' else '' }}>Cidade</option>
+            <option value="obs" {{ 'selected' if sort == 'obs' else '' }}>Observação</option>
+          </select>
+          <select id="con-dir" name="dir" aria-label="Direção da ordenação">
+            <option value="asc" {{ 'selected' if dir == 'asc' else '' }}>↑ Asc</option>
+            <option value="desc" {{ 'selected' if dir == 'desc' else '' }}>↓ Desc</option>
+          </select>
+        </div>
+      </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Buscar</button>
-        {% if q or cid or onlyCel %}<a href="/agenda?tab=telefones" class="btn btn-sec">Limpar</a>{% endif %}
+        {% if hasConFilter %}<a href="/agenda?tab=telefones" class="btn btn-sec">Limpar</a>{% endif %}
       </div>
     </div>
   </form>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Nome</th><th>Residencial</th><th>Comercial</th><th>Celular / Recado</th><th>Cidade / Endereço</th><th>Obs</th><th>Ações</th></tr></thead>
+      <thead>
+        <tr>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('nome', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'nome', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'nome' else '' }}">Nome <span class="sort-ind" aria-hidden="true">{{ sort_glyph('nome', sort, dir) }}</span></a>
+          </th>
+          <th scope="col">Residencial</th>
+          <th scope="col">Comercial</th>
+          <th scope="col">Celular / Recado</th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('cid', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'cid', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'cid' else '' }}">Cidade / Endereço <span class="sort-ind" aria-hidden="true">{{ sort_glyph('cid', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('obs', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'obs', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'obs' else '' }}">Obs <span class="sort-ind" aria-hidden="true">{{ sort_glyph('obs', sort, dir) }}</span></a>
+          </th>
+          <th scope="col">Ações</th>
+        </tr>
+      </thead>
       <tbody>
         {% for c in contacts %}
           <tr>
-            <td><a href="/agenda?tab=telefones&editar={{ c.id }}" class="cell-link">{{ c.nome }}</a></td>
+            <td><a href="{{ with_query('/agenda', {'tab': 'telefones', 'editar': c.id}) }}" class="cell-link">{{ c.nome }}</a></td>
             <td class="mono nowrap">{% if c.foner %}<a href="tel:{{ c.foner }}" class="sub-link">{{ c.foner }}</a>{% else %}—{% endif %}</td>
             <td class="mono nowrap">{% if c.fonec %}<a href="tel:{{ c.fonec }}" class="sub-link">{{ c.fonec }}</a>{% else %}—{% endif %}</td>
             <td class="mono nowrap">
@@ -207,13 +312,15 @@
             </td>
             <td>
               {% if c.cid %}
-                <div><a href="/agenda?tab=telefones&cid={{ c.cid | urlencode }}" class="cell-link" style="font-weight:500">{{ [c.cid, c.uf] | select | join('/') }}</a></div>
-              {% else %}<div>—</div>{% endif %}
+                <div><a href="{{ with_query('/agenda', {'tab': 'telefones', 'cid': c.cid}) }}" class="cell-link" style="font-weight:500" title="Filtrar por cidade">{{ c.cid }}{% if c.uf %}/{{ c.uf }}{% endif %}</a></div>
+              {% else %}
+                <div>—</div>
+              {% endif %}
               {% if c.end %}<div class="sub">{{ c.end }}</div>{% endif %}
             </td>
             <td>{{ c.obs or '—' }}</td>
             <td class="action-links">
-              <a href="/agenda?tab=telefones&editar={{ c.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+              <a href="{{ with_query('/agenda', {'tab': 'telefones', 'editar': c.id}) }}" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/agenda/contato/{{ c.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir contato {{ c.nome }}?');">
                 <button type="submit" class="link-danger">Excluir</button>
@@ -221,7 +328,7 @@
             </td>
           </tr>
         {% endfor %}
-        {% if not contacts %}
+        {% if contacts|length == 0 %}
           <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">Nenhum contato encontrado.</td></tr>
         {% endif %}
       </tbody>
@@ -230,20 +337,20 @@
 
 {% else %}
   <div class="kpi-strip">
-    <a href="/agenda?tab=ceramica" class="kpi {{ 'active' if not q and not cdent and not ccor else '' }}">
+    <a href="/agenda?tab=ceramica" class="kpi {{ 'active' if not q and not cdent and not ccor and sort == 'id' and dir == 'desc' else '' }}">
       <div class="lbl">Queimas Listadas</div>
       <div class="val">{{ ceramicsSummary.total | intfmt }}</div>
-      <div class="hint">Exibir todos os registros →</div>
+      <div class="hint">Exibir todas</div>
     </a>
-    <a href="/agenda?tab=ceramica" class="kpi">
+    <a href="{{ sort_url('/agenda', 'reg', sort, dir, 'desc') }}" class="kpi {{ 'active' if sort == 'reg' else '' }}">
       <div class="lbl">Com Nº Pedido Vinculado</div>
       <div class="val" style="color:var(--accent)">{{ ceramicsSummary.comPedidoCount | intfmt }}</div>
-      <div class="hint">Clique no nº pedido para abrir a nota →</div>
+      <div class="hint">Ordenar por nº pedido</div>
     </a>
-    <a href="/agenda?tab=ceramica" class="kpi">
+    <a href="{{ sort_url('/agenda', 'cor', sort, dir, 'asc') }}" class="kpi {{ 'active' if sort == 'cor' else '' }}">
       <div class="lbl">Com Cor Definida</div>
       <div class="val" style="color:var(--ok)">{{ ceramicsSummary.comCorCount | intfmt }}</div>
-      <div class="hint">Filtre por cor ou dentista abaixo →</div>
+      <div class="hint">Ordenar por cor</div>
     </a>
   </div>
 
@@ -257,26 +364,26 @@
     <form method="post" action="/agenda/ceramica/salvar">
       <input type="hidden" name="id" value="{{ editCeramic.id if editCeramic else '' }}">
       <div class="grid-4">
-        <div><label>Nº Registro do Pedido</label><input name="reg" class="mono" placeholder="Ex.: 10914" value="{{ editCeramic.reg if editCeramic else '' }}"></div>
+        <div><label for="cer-reg">Nº Registro do Pedido</label><input id="cer-reg" name="reg" class="mono" placeholder="Ex.: 10914" value="{{ editCeramic.reg if editCeramic else '' }}"></div>
         <div>
-          <label>Dentista</label>
-          <select name="cdent">
+          <label for="cer-cdent">Dentista</label>
+          <select id="cer-cdent" name="cdent">
             <option value="0">—</option>
             {% for d in dentistas %}<option value="{{ d.id }}" {{ 'selected' if editCeramic and editCeramic.cdent == d.id else '' }}>{{ d.nome }}</option>{% endfor %}
           </select>
         </div>
-        <div><label>Paciente (Nome ou Cód.)</label><input name="paciente" placeholder="Nome ou código do paciente" value="{{ editCeramic.paciente if editCeramic else '' }}"></div>
+        <div><label for="cer-pac">Paciente (Nome ou Cód.)</label><input id="cer-pac" name="paciente" placeholder="Nome ou código do paciente" value="{{ editCeramic.paciente if editCeramic else '' }}"></div>
         <div>
-          <label>Cor</label>
-          <select name="ccor">
+          <label for="cer-ccor">Cor</label>
+          <select id="cer-ccor" name="ccor">
             <option value="0">—</option>
             {% for c in cores %}<option value="{{ c.id }}" {{ 'selected' if editCeramic and editCeramic.ccor == c.id else '' }}>{{ c.cor }}</option>{% endfor %}
           </select>
         </div>
       </div>
       <div class="grid-2">
-        <div><label>Descrição 1</label><input name="desc1" placeholder="Ex.: COLO 3L2,5" value="{{ editCeramic.desc1 if editCeramic else '' }}"></div>
-        <div><label>Descrição 2</label><input name="desc2" value="{{ editCeramic.desc2 if editCeramic else '' }}"></div>
+        <div><label for="cer-desc1">Descrição 1</label><input id="cer-desc1" name="desc1" placeholder="Ex.: COLO 3L2,5" value="{{ editCeramic.desc1 if editCeramic else '' }}"></div>
+        <div><label for="cer-desc2">Descrição 2</label><input id="cer-desc2" name="desc2" value="{{ editCeramic.desc2 if editCeramic else '' }}"></div>
       </div>
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn">{{ 'Atualizar Queima' if editCeramic else 'Salvar Queima' }}</button>
@@ -285,49 +392,120 @@
     </form>
   </div>
 
+  {% set hasCerFilter = q or cdent or ccor or sort != 'id' or dir != 'desc' %}
+
   <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="ceramica">
+    {% if q or cdent or ccor %}
+      <div class="active-chips" aria-label="Filtros aplicados">
+        <div class="chips-list">
+          {% if q %}<a href="{{ with_query('/agenda', {'tab': 'ceramica', 'q': ''}) }}" class="filter-chip">Busca: "{{ q }}" ×</a>{% endif %}
+          {% if cdent %}<a href="{{ with_query('/agenda', {'tab': 'ceramica', 'dentista': ''}) }}" class="filter-chip">Dentista: {{ filterDentist.nome if filterDentist else '#' ~ cdent }} ×</a>{% endif %}
+          {% if ccor %}<a href="{{ with_query('/agenda', {'tab': 'ceramica', 'cor': ''}) }}" class="filter-chip">Cor: {{ filterColor.cor if filterColor else '#' ~ ccor }} ×</a>{% endif %}
+        </div>
+        <a href="/agenda?tab=ceramica" class="filter-chip-link">Limpar tudo</a>
+      </div>
+    {% endif %}
+
     <div class="filter-grid">
-      <div style="grid-column:span 2"><label>Buscar Queima (Nº Pedido, Paciente, Cor ou Descrição — Ctrl+K)</label><input name="q" data-search-input value="{{ q }}" placeholder="Ex.: 10914, A2, COLO..."></div>
+      <div style="grid-column:span 2">
+        <label for="cer-f-q">Buscar Queima (Ctrl+K)</label>
+        <input id="cer-f-q" name="q" data-search-input value="{{ q }}" placeholder="Nº Pedido, paciente, cor ou descrição...">
+      </div>
       <div>
-        <label>Dentista</label>
-        <select name="dentista">
-          <option value="">Todos os dentistas</option>
+        <label for="cer-f-dent">Dentista</label>
+        <select id="cer-f-dent" name="dentista">
+          <option value="">Todos</option>
           {% for d in dentistas %}
             <option value="{{ d.id }}" {{ 'selected' if cdent == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
           {% endfor %}
         </select>
       </div>
       <div>
-        <label>Cor</label>
-        <select name="cor">
-          <option value="">Todas as cores</option>
+        <label for="cer-f-cor">Cor</label>
+        <select id="cer-f-cor" name="cor">
+          <option value="">Todas</option>
           {% for c in cores %}
             <option value="{{ c.id }}" {{ 'selected' if ccor == c.id else '' }}>{{ c.id }} · {{ c.cor }}</option>
           {% endfor %}
         </select>
       </div>
+      <div style="grid-column:span 2">
+        <label for="cer-sort">Ordenar por</label>
+        <div class="sort-pair">
+          <select id="cer-sort" name="sort" aria-label="Campo de ordenação">
+            <option value="id" {{ 'selected' if sort == 'id' else '' }}>ID</option>
+            <option value="reg" {{ 'selected' if sort == 'reg' else '' }}>Nº Pedido</option>
+            <option value="dentista" {{ 'selected' if sort == 'dentista' else '' }}>Dentista</option>
+            <option value="paciente" {{ 'selected' if sort == 'paciente' else '' }}>Paciente</option>
+            <option value="cor" {{ 'selected' if sort == 'cor' else '' }}>Cor</option>
+            <option value="desc1" {{ 'selected' if sort == 'desc1' else '' }}>Descrição</option>
+          </select>
+          <select id="cer-dir" name="dir" aria-label="Direção da ordenação">
+            <option value="desc" {{ 'selected' if dir == 'desc' else '' }}>↓ Desc</option>
+            <option value="asc" {{ 'selected' if dir == 'asc' else '' }}>↑ Asc</option>
+          </select>
+        </div>
+      </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        {% if q or cdent or ccor %}<a href="/agenda?tab=ceramica" class="btn btn-sec">Limpar</a>{% endif %}
+        {% if hasCerFilter %}<a href="/agenda?tab=ceramica" class="btn btn-sec">Limpar</a>{% endif %}
       </div>
     </div>
   </form>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>ID</th><th>Nº Pedido</th><th>Dentista</th><th>Paciente</th><th>Cor</th><th>Descrição</th><th>Ações</th></tr></thead>
+      <thead>
+        <tr>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('id', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'id', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'id' else '' }}">ID <span class="sort-ind" aria-hidden="true">{{ sort_glyph('id', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('reg', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'reg', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'reg' else '' }}">Nº Pedido <span class="sort-ind" aria-hidden="true">{{ sort_glyph('reg', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('dentista', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'dentista', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'dentista' else '' }}">Dentista <span class="sort-ind" aria-hidden="true">{{ sort_glyph('dentista', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('paciente', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'paciente', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'paciente' else '' }}">Paciente <span class="sort-ind" aria-hidden="true">{{ sort_glyph('paciente', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('cor', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'cor', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'cor' else '' }}">Cor <span class="sort-ind" aria-hidden="true">{{ sort_glyph('cor', sort, dir) }}</span></a>
+          </th>
+          <th scope="col" class="has-sort" aria-sort="{{ aria_sort('desc1', sort, dir) }}">
+            <a href="{{ sort_url('/agenda', 'desc1', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'desc1' else '' }}">Descrição <span class="sort-ind" aria-hidden="true">{{ sort_glyph('desc1', sort, dir) }}</span></a>
+          </th>
+          <th scope="col">Ações</th>
+        </tr>
+      </thead>
       <tbody>
         {% for k in ceramics %}
           <tr>
-            <td class="mono"><a href="/agenda?tab=ceramica&editar_ceramica={{ k.id }}" class="cell-link">#{{ k.id }}</a></td>
-            <td class="mono">{% if k.reg %}<a href="/nota/{{ k.reg }}" class="cell-link">#{{ k.reg }}</a>{% else %}—{% endif %}</td>
-            <td>{% if k.cdent %}<a href="/dentistas/{{ k.cdent }}/relatorio" class="cell-link">{{ k.dentista or ('Cód. ' ~ k.cdent) }}</a>{% else %}{{ k.dentista or '—' }}{% endif %}</td>
-            <td>{% if k.cpac %}<a href="/?paciente_id={{ k.cpac }}" class="cell-link">{{ k.paciente or ('Paciente ' ~ k.cpac) }}</a>{% else %}{{ k.paciente or '—' }}{% endif %}</td>
-            <td>{% if k.ccor and k.cor %}<a href="/agenda?tab=ceramica&cor={{ k.ccor }}" class="sub-link">{{ k.cor }}</a>{% else %}{{ k.cor or '—' }}{% endif %}</td>
+            <td class="mono"><a href="{{ with_query('/agenda', {'tab': 'ceramica', 'editar_ceramica': k.id}) }}" class="cell-link">#{{ k.id }}</a></td>
+            <td class="mono">
+              {% if k.reg %}
+                <a href="/nota/{{ k.reg }}" class="cell-link">#{{ k.reg }}</a>
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if k.cdent %}
+                <a href="{{ with_query('/agenda', {'tab': 'ceramica', 'dentista': k.cdent}) }}" class="cell-link" title="Filtrar por este dentista">{{ k.dentista or ('Cód. ' ~ k.cdent) }}</a>
+              {% else %}{{ k.dentista or '—' }}{% endif %}
+            </td>
+            <td>
+              {% if k.cpac %}
+                <a href="/?paciente_id={{ k.cpac }}" class="cell-link">{{ k.paciente or ('Paciente ' ~ k.cpac) }}</a>
+              {% else %}{{ k.paciente or '—' }}{% endif %}
+            </td>
+            <td>
+              {% if k.ccor and k.cor %}
+                <a href="{{ with_query('/agenda', {'tab': 'ceramica', 'cor': k.ccor}) }}" class="sub-link" title="Filtrar por esta cor">{{ k.cor }}</a>
+              {% else %}{{ k.cor or '—' }}{% endif %}
+            </td>
             <td>{{ [k.desc1, k.desc2, k.desc3, k.desc4] | select | join(' · ') or '—' }}</td>
             <td class="action-links">
-              <a href="/agenda?tab=ceramica&editar_ceramica={{ k.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+              <a href="{{ with_query('/agenda', {'tab': 'ceramica', 'editar_ceramica': k.id}) }}" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <form method="post" action="/agenda/ceramica/{{ k.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir queima #{{ k.id }}?');">
                 <button type="submit" class="link-danger">Excluir</button>
@@ -335,11 +513,12 @@
             </td>
           </tr>
         {% endfor %}
-        {% if not ceramics %}
+        {% if ceramics|length == 0 %}
           <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">Nenhum registro de queima encontrado.</td></tr>
         {% endif %}
       </tbody>
     </table>
   </div>
 {% endif %}
+
 {% endblock %}

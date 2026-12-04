@@ -272,7 +272,27 @@ interface RuntimeChanges {
   deletedContacts?: number[];
   ceramics?: Record<string, StoredCeramic>;
   deletedCeramics?: number[];
+  labConfig?: LabConfig;
 }
+
+export interface LabConfig {
+  nome: string;
+  endereco: string;
+  cidadeUf: string;
+  telefone: string;
+}
+
+export interface LabViewConfig extends LabConfig {
+  linhaResumo: string;
+  linhaCompleta: string;
+}
+
+const DEFAULT_LAB_CONFIG: LabConfig = {
+  nome: 'EVOLUÇÃO — Laboratório de Prótese Dentária',
+  endereco: 'Rua Franca, 110 · Centro',
+  cidadeUf: 'Andradas/MG',
+  telefone: '',
+};
 
 const DEFAULT_ACTIVE_METAL_IDS = new Set([1, 2, 3, 4, 6]);
 
@@ -580,6 +600,34 @@ let maxCeramicId = Array.from(ceramicsMap.keys()).reduce((a, b) => Math.max(a, b
 // ---------------------------------------------------------------------------
 // Helpers gerais
 // ---------------------------------------------------------------------------
+export type SortDir = 'asc' | 'desc';
+
+const ptCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
+function cmpText(a: string | null | undefined, b: string | null | undefined, dir: SortDir): number {
+  const sa = (a ?? '').trim();
+  const sb = (b ?? '').trim();
+  if (!sa && !sb) return 0;
+  if (!sa) return 1;
+  if (!sb) return -1;
+  const r = ptCollator.compare(sa, sb);
+  return dir === 'asc' ? r : -r;
+}
+
+function cmpDate(a: string | null | undefined, b: string | null | undefined, dir: SortDir): number {
+  const sa = (a ?? '').trim();
+  const sb = (b ?? '').trim();
+  if (!sa && !sb) return 0;
+  if (!sa) return 1;
+  if (!sb) return -1;
+  const r = sa < sb ? -1 : sa > sb ? 1 : 0;
+  return dir === 'asc' ? r : -r;
+}
+
+function cmpNum(a: number, b: number, dir: SortDir): number {
+  return dir === 'asc' ? a - b : b - a;
+}
+
 export function parseValor(v: string | number | null | undefined): number {
   const s = String(v ?? '').trim();
   if (!s) return 0;
@@ -668,6 +716,8 @@ function toOrderView(o: OrderRecord): OrderView {
 // ---------------------------------------------------------------------------
 // Pedidos (Livro de Registro)
 // ---------------------------------------------------------------------------
+export type OrderSortKey = 'id' | 'datae' | 'dentista' | 'paciente' | 'servico' | 'datas' | 'valor' | 'obs';
+
 export interface OrderFilter {
   q?: string;
   cdent?: number;
@@ -677,9 +727,21 @@ export interface OrderFilter {
   status?: 'todos' | 'pendentes' | 'sem_entrega' | 'entregues';
   de?: string;
   ate?: string;
+  sort?: OrderSortKey;
+  dir?: SortDir;
   ordem?: 'recentes' | 'antigos' | 'maior_valor' | 'menor_valor';
   page?: number;
   pageSize?: number;
+}
+
+function resolveOrderSort(filter: OrderFilter): { sort: OrderSortKey; dir: SortDir } {
+  if (filter.sort) {
+    return { sort: filter.sort, dir: filter.dir === 'asc' ? 'asc' : 'desc' };
+  }
+  if (filter.ordem === 'antigos') return { sort: 'id', dir: 'asc' };
+  if (filter.ordem === 'maior_valor') return { sort: 'valor', dir: 'desc' };
+  if (filter.ordem === 'menor_valor') return { sort: 'valor', dir: 'asc' };
+  return { sort: 'id', dir: filter.dir === 'asc' ? 'asc' : 'desc' };
 }
 
 export function listOrders(filter: OrderFilter): {
@@ -688,6 +750,8 @@ export function listOrders(filter: OrderFilter): {
   totalValorFiltrado: number;
   mais: boolean;
   page: number;
+  sort: OrderSortKey;
+  dir: SortDir;
 } {
   const qTrim = (filter.q ?? '').trim();
   const qLower = qTrim.toLowerCase();
@@ -699,7 +763,7 @@ export function listOrders(filter: OrderFilter): {
   const status = filter.status ?? 'todos';
   const de = (filter.de ?? '').trim();
   const ate = (filter.ate ?? '').trim();
-  const ordem = filter.ordem ?? 'recentes';
+  const { sort, dir } = resolveOrderSort(filter);
   const pageSize = filter.pageSize ?? 40;
   const page = Math.max(filter.page ?? 1, 1);
   const offset = (page - 1) * pageSize;
@@ -749,12 +813,27 @@ export function listOrders(filter: OrderFilter): {
     totalValorFiltrado += parseValor(o.valor);
   }
 
-  if (ordem === 'antigos') {
-    matched.sort((a, b) => a.id - b.id);
-  } else if (ordem === 'maior_valor') {
-    matched.sort((a, b) => parseValor(b.valor) - parseValor(a.valor) || b.id - a.id);
-  } else if (ordem === 'menor_valor') {
-    matched.sort((a, b) => parseValor(a.valor) - parseValor(b.valor) || b.id - a.id);
+  if (!(sort === 'id' && dir === 'desc')) {
+    matched.sort((a, b) => {
+      let r = 0;
+      if (sort === 'id') r = cmpNum(a.id, b.id, dir);
+      else if (sort === 'datae') r = cmpDate(a.datae, b.datae, dir);
+      else if (sort === 'datas') r = cmpDate(a.datas, b.datas, dir);
+      else if (sort === 'valor') r = cmpNum(parseValor(a.valor), parseValor(b.valor), dir);
+      else if (sort === 'dentista') r = cmpText(dentistById.get(a.cdent)?.nome, dentistById.get(b.cdent)?.nome, dir);
+      else if (sort === 'paciente') r = cmpText(patientById.get(a.cpac), patientById.get(b.cpac), dir);
+      else if (sort === 'servico') {
+        const sa = getOrderService(a);
+        const sb = getOrderService(b);
+        r = cmpText(`${sa?.desc1 ?? ''} ${sa?.desc2 ?? ''}`, `${sb?.desc1 ?? ''} ${sb?.desc2 ?? ''}`, dir);
+      } else if (sort === 'obs') {
+        const pa = isOrderPending(a) ? 0 : 1;
+        const pb = isOrderPending(b) ? 0 : 1;
+        r = dir === 'asc' ? pa - pb : pb - pa;
+        if (r === 0) r = cmpText(a.obs, b.obs, dir);
+      }
+      return r || b.id - a.id;
+    });
   }
 
   const slice = matched.slice(offset, offset + pageSize);
@@ -764,6 +843,8 @@ export function listOrders(filter: OrderFilter): {
     totalValorFiltrado,
     mais: offset + pageSize < matched.length,
     page,
+    sort,
+    dir,
   };
 }
 
@@ -1065,12 +1146,15 @@ export function toggleLookupActive(type: 'cor' | 'metal' | 'forma', id: number):
 // ---------------------------------------------------------------------------
 // Catalogo de Pecas e Servicos (E3)
 // ---------------------------------------------------------------------------
+export type ServiceSortKey = 'id' | 'desc1' | 'desc2' | 'usos' | 'valor';
+
 export function listServices(
   q = '',
   page = 1,
   pageSize = 50,
   filtro: 'todos' | 'usados' | 'sem_uso' = 'todos',
-  ordem: 'codigo_desc' | 'usos' | 'valor' | 'nome' = 'codigo_desc'
+  sort: ServiceSortKey = 'id',
+  dir: SortDir = 'desc'
 ): {
   rows: ServiceSummary[];
   total: number;
@@ -1123,15 +1207,15 @@ export function listServices(
     });
   }
 
-  if (ordem === 'usos') {
-    matched.sort((a, b) => b.usosCount - a.usosCount || b.id - a.id);
-  } else if (ordem === 'valor') {
-    matched.sort((a, b) => b.totalValor - a.totalValor || b.id - a.id);
-  } else if (ordem === 'nome') {
-    matched.sort((a, b) => a.desc1.localeCompare(b.desc1, 'pt-BR') || b.id - a.id);
-  } else {
-    matched.sort((a, b) => b.id - a.id);
-  }
+  matched.sort((a, b) => {
+    let r = 0;
+    if (sort === 'usos') r = cmpNum(a.usosCount, b.usosCount, dir);
+    else if (sort === 'valor') r = cmpNum(a.totalValor, b.totalValor, dir);
+    else if (sort === 'desc1') r = cmpText(a.desc1, b.desc1, dir);
+    else if (sort === 'desc2') r = cmpText(a.desc2, b.desc2, dir);
+    else r = cmpNum(a.id, b.id, dir);
+    return r || b.id - a.id;
+  });
 
   const offset = (Math.max(page, 1) - 1) * pageSize;
   return {
@@ -1186,11 +1270,14 @@ export function getDentists(): Dentist[] {
   );
 }
 
+export type DentistSortKey = 'id' | 'nome' | 'cidade' | 'pedidos' | 'pendentes' | 'ultimo' | 'faturamento';
+
 export interface DentistFilter {
   q?: string;
   cid?: string;
-  comPendentes?: boolean;
-  ordem?: 'nome' | 'codigo' | 'pedidos' | 'faturamento';
+  status?: 'todos' | 'pendentes' | 'sem_pendentes';
+  sort?: DentistSortKey;
+  dir?: SortDir;
 }
 
 export function listDentistSummaries(filter: DentistFilter = {}): {
@@ -1231,6 +1318,9 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
   const qLower = (filter.q ?? '').trim().toLowerCase();
   const num = /^\d+$/.test((filter.q ?? '').trim()) ? Number((filter.q ?? '').trim()) : -1;
   const cidFilter = (filter.cid ?? '').trim().toUpperCase();
+  const status = filter.status ?? 'todos';
+  const sort = filter.sort ?? 'nome';
+  const dir = filter.dir ?? 'asc';
 
   const rows = getDentists()
     .map((d) => {
@@ -1245,7 +1335,8 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
     })
     .filter((d) => {
       if (cidFilter && d.cid.trim().toUpperCase() !== cidFilter) return false;
-      if (filter.comPendentes && d.pendentesCount === 0) return false;
+      if (status === 'pendentes' && d.pendentesCount === 0) return false;
+      if (status === 'sem_pendentes' && d.pendentesCount > 0) return false;
       if (!qLower) return true;
       return (
         d.id === num ||
@@ -1256,9 +1347,17 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
       );
     });
 
-  if (filter.ordem === 'codigo') rows.sort((a, b) => a.id - b.id);
-  else if (filter.ordem === 'pedidos') rows.sort((a, b) => b.totalPedidos - a.totalPedidos || b.totalValor - a.totalValor);
-  else if (filter.ordem === 'faturamento') rows.sort((a, b) => b.totalValor - a.totalValor || b.totalPedidos - a.totalPedidos);
+  rows.sort((a, b) => {
+    let r = 0;
+    if (sort === 'id') r = cmpNum(a.id, b.id, dir);
+    else if (sort === 'cidade') r = cmpText(a.cid, b.cid, dir);
+    else if (sort === 'pedidos') r = cmpNum(a.totalPedidos, b.totalPedidos, dir);
+    else if (sort === 'pendentes') r = cmpNum(a.pendentesCount, b.pendentesCount, dir);
+    else if (sort === 'ultimo') r = cmpDate(a.ultimoPedido, b.ultimoPedido, dir);
+    else if (sort === 'faturamento') r = cmpNum(a.totalValor, b.totalValor, dir);
+    else r = cmpText(a.nome, b.nome, dir);
+    return r || ptCollator.compare(a.nome, b.nome) || a.id - b.id;
+  });
 
   let totalPedidos = 0;
   let totalPendentes = 0;
@@ -1289,12 +1388,16 @@ export function getDentist(id: number): Dentist | null {
   return dentistById.get(id) ?? null;
 }
 
+export type DentistReportSortKey = 'id' | 'datae' | 'paciente' | 'servico' | 'datas' | 'valor' | 'obs';
+
 export function getDentistReport(
   id: number,
   de = '',
   ate = '',
   q = '',
-  status: 'todos' | 'pendentes' | 'entregues' = 'todos'
+  status: 'todos' | 'pendentes' | 'entregues' = 'todos',
+  sort: DentistReportSortKey = 'id',
+  dir: SortDir = 'desc'
 ): {
   dentist: Dentist | null;
   orders: OrderView[];
@@ -1357,6 +1460,26 @@ export function getDentistReport(
     list.push(view);
     totalValor += v;
   }
+
+  if (!(sort === 'id' && dir === 'desc')) {
+    list.sort((a, b) => {
+      let r = 0;
+      if (sort === 'id') r = cmpNum(a.id, b.id, dir);
+      else if (sort === 'datae') r = cmpDate(a.datae, b.datae, dir);
+      else if (sort === 'datas') r = cmpDate(a.datas, b.datas, dir);
+      else if (sort === 'paciente') r = cmpText(a.paciente, b.paciente, dir);
+      else if (sort === 'servico') r = cmpText(a.servico, b.servico, dir);
+      else if (sort === 'valor') r = cmpNum(parseValor(a.valor), parseValor(b.valor), dir);
+      else if (sort === 'obs') {
+        const pa = a.pendente ? 0 : 1;
+        const pb = b.pendente ? 0 : 1;
+        r = dir === 'asc' ? pa - pb : pb - pa;
+        if (r === 0) r = cmpText(a.obs, b.obs, dir);
+      }
+      return r || b.id - a.id;
+    });
+  }
+
   return {
     dentist,
     orders: list,
@@ -1442,12 +1565,15 @@ export function getPatient(id: number): Patient | null {
   return nome !== undefined ? { id, paciente: nome } : null;
 }
 
+export type PatientSortKey = 'id' | 'paciente' | 'pedidos' | 'valor' | 'ultimo';
+
 export function listPatients(
   q = '',
   page = 1,
   pageSize = 50,
   filtro: 'todos' | 'com_pedidos' | 'sem_pedidos' = 'todos',
-  ordem: 'codigo_desc' | 'nome' | 'pedidos' | 'valor' = 'codigo_desc'
+  sort: PatientSortKey = 'id',
+  dir: SortDir = 'desc'
 ): {
   rows: PatientSummary[];
   total: number;
@@ -1508,15 +1634,15 @@ export function listPatients(
     });
   }
 
-  if (ordem === 'nome') {
-    all.sort((a, b) => a.paciente.localeCompare(b.paciente, 'pt-BR'));
-  } else if (ordem === 'pedidos') {
-    all.sort((a, b) => b.totalPedidos - a.totalPedidos || b.totalValor - a.totalValor || b.id - a.id);
-  } else if (ordem === 'valor') {
-    all.sort((a, b) => b.totalValor - a.totalValor || b.totalPedidos - a.totalPedidos || b.id - a.id);
-  } else {
-    all.sort((a, b) => b.id - a.id);
-  }
+  all.sort((a, b) => {
+    let r = 0;
+    if (sort === 'paciente') r = cmpText(a.paciente, b.paciente, dir);
+    else if (sort === 'pedidos') r = cmpNum(a.totalPedidos, b.totalPedidos, dir);
+    else if (sort === 'valor') r = cmpNum(a.totalValor, b.totalValor, dir);
+    else if (sort === 'ultimo') r = cmpDate(a.ultimoPedido, b.ultimoPedido, dir);
+    else r = cmpNum(a.id, b.id, dir);
+    return r || b.id - a.id;
+  });
 
   const offset = (Math.max(page, 1) - 1) * pageSize;
   return {
@@ -1561,13 +1687,16 @@ export function deletePatient(id: number): void {
 // ---------------------------------------------------------------------------
 // Financeiro: Contas a Receber (E9) + Livro Caixa (E17)
 // ---------------------------------------------------------------------------
+export type ReceivableSortKey = 'id' | 'venc' | 'cliente' | 'forma' | 'ref' | 'valor' | 'status';
+
 export interface ReceivableFilter {
   status?: 'todos' | 'abertos' | 'pagos' | 'vencidos';
   ccli?: number;
   cfor?: number;
   de?: string;
   ate?: string;
-  ordem?: 'recentes' | 'vencimento' | 'maior_valor';
+  sort?: ReceivableSortKey;
+  dir?: SortDir;
   q?: string;
   hoje?: string;
 }
@@ -1579,7 +1708,8 @@ export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
   const cfor = filter.cfor || 0;
   const de = (filter.de ?? '').trim();
   const ate = (filter.ate ?? '').trim();
-  const ordem = filter.ordem ?? 'recentes';
+  const sort = filter.sort ?? 'id';
+  const dir = filter.dir ?? 'desc';
   const hoje = filter.hoje || new Date().toISOString().slice(0, 10);
 
   const list = Array.from(receivablesMap.values())
@@ -1612,13 +1742,27 @@ export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
       forma: paymentMethodsMap.get(r.cfor)?.desc ?? '',
     }));
 
-  if (ordem === 'vencimento') {
-    list.sort((a, b) => (a.venc || '9999-99-99').localeCompare(b.venc || '9999-99-99') || b.id - a.id);
-  } else if (ordem === 'maior_valor') {
-    list.sort((a, b) => parseValor(b.valorl || b.valorv) - parseValor(a.valorl || a.valorv) || b.id - a.id);
-  } else {
-    list.sort((a, b) => b.id - a.id);
-  }
+  const statusRank = (r: Receivable): number => {
+    if (r.datapg) return 2;
+    if (r.venc && r.venc < hoje) return 0;
+    return 1;
+  };
+
+  list.sort((a, b) => {
+    let r = 0;
+    if (sort === 'venc') r = cmpDate(a.venc, b.venc, dir);
+    else if (sort === 'cliente') r = cmpText(a.cliente, b.cliente, dir);
+    else if (sort === 'forma') r = cmpText(a.forma, b.forma, dir);
+    else if (sort === 'ref') r = cmpText(a.ref, b.ref, dir);
+    else if (sort === 'valor') r = cmpNum(parseValor(a.valorl || a.valorv), parseValor(b.valorl || b.valorv), dir);
+    else if (sort === 'status') {
+      r = cmpNum(statusRank(a), statusRank(b), dir);
+      if (r === 0) r = cmpDate(a.datapg || a.venc, b.datapg || b.venc, dir);
+    } else {
+      r = cmpNum(a.id, b.id, dir);
+    }
+    return r || b.id - a.id;
+  });
   return list;
 }
 
@@ -1690,12 +1834,15 @@ export function deleteReceivable(id: number): void {
   flushChanges();
 }
 
+export type LedgerSortKey = 'id' | 'data' | 'cod' | 'desc1' | 'valor';
+
 export function listLedger(
   codFilter = 0,
   q = '',
   de = '',
   ate = '',
-  ordem: 'recentes' | 'data' | 'maior_valor' = 'recentes'
+  sort: LedgerSortKey = 'id',
+  dir: SortDir = 'desc'
 ): {
   entries: LedgerEntry[];
   totalEntradas: number;
@@ -1722,13 +1869,15 @@ export function listLedger(
       return true;
     });
 
-  if (ordem === 'data') {
-    entries.sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id);
-  } else if (ordem === 'maior_valor') {
-    entries.sort((a, b) => b.valor - a.valor || b.id - a.id);
-  } else {
-    entries.sort((a, b) => b.id - a.id);
-  }
+  entries.sort((a, b) => {
+    let r = 0;
+    if (sort === 'data') r = cmpDate(a.data, b.data, dir);
+    else if (sort === 'cod') r = cmpNum(a.cod, b.cod, dir);
+    else if (sort === 'desc1') r = cmpText(a.desc1, b.desc1, dir);
+    else if (sort === 'valor') r = cmpNum(a.valor, b.valor, dir);
+    else r = cmpNum(a.id, b.id, dir);
+    return r || b.id - a.id;
+  });
 
   let totalEntradas = 0;
   let totalSaidas = 0;
@@ -1794,7 +1943,15 @@ export function deleteLedgerEntry(id: number): void {
 // ---------------------------------------------------------------------------
 // Agenda (E20), Telefones (E22) e Ceramica (E23)
 // ---------------------------------------------------------------------------
-export function listAgenda(q = '', de = '', ate = ''): AgendaItem[] {
+export type AgendaSortKey = 'id' | 'data' | 'hora' | 'desc1';
+
+export function listAgenda(
+  q = '',
+  de = '',
+  ate = '',
+  sort: AgendaSortKey = 'id',
+  dir: SortDir = 'desc'
+): AgendaItem[] {
   const qLower = q.trim().toLowerCase();
   return Array.from(agendaMap.values())
     .filter((a) => {
@@ -1806,7 +1963,14 @@ export function listAgenda(q = '', de = '', ate = ''): AgendaItem[] {
       }
       return true;
     })
-    .sort((a, b) => b.id - a.id);
+    .sort((a, b) => {
+      let r = 0;
+      if (sort === 'data') r = cmpDate(a.data, b.data, dir);
+      else if (sort === 'hora') r = cmpNum(a.hora || 0, b.hora || 0, dir);
+      else if (sort === 'desc1') r = cmpText(a.desc1, b.desc1, dir);
+      else r = cmpNum(a.id, b.id, dir);
+      return r || b.id - a.id;
+    });
 }
 
 export function getAgendaItem(id: number): AgendaItem | null {
@@ -1858,7 +2022,15 @@ export function getContactCities(): string[] {
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
-export function listContacts(q = '', cid = '', onlyCel = false): Contact[] {
+export type ContactSortKey = 'nome' | 'cid' | 'obs';
+
+export function listContacts(
+  q = '',
+  cid = '',
+  onlyCel = false,
+  sort: ContactSortKey = 'nome',
+  dir: SortDir = 'asc'
+): Contact[] {
   const qLower = q.trim().toLowerCase();
   const cidUpper = cid.trim().toUpperCase();
   return Array.from(contactsMap.values())
@@ -1876,7 +2048,13 @@ export function listContacts(q = '', cid = '', onlyCel = false): Contact[] {
         c.obs.toLowerCase().includes(qLower)
       );
     })
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    .sort((a, b) => {
+      let r = 0;
+      if (sort === 'cid') r = cmpText(a.cid, b.cid, dir);
+      else if (sort === 'obs') r = cmpText(a.obs, b.obs, dir);
+      else r = cmpText(a.nome, b.nome, dir);
+      return r || ptCollator.compare(a.nome, b.nome) || a.id - b.id;
+    });
 }
 
 export function saveContact(input: Partial<Contact> & { id?: string | number }): number {
@@ -1913,10 +2091,17 @@ export function deleteContact(id: number): void {
   flushChanges();
 }
 
-export function listCeramics(q = '', cdent = 0, ccor = 0): CeramicFiring[] {
+export type CeramicSortKey = 'id' | 'reg' | 'dentista' | 'paciente' | 'cor' | 'desc1';
+
+export function listCeramics(
+  q = '',
+  cdent = 0,
+  ccor = 0,
+  sort: CeramicSortKey = 'id',
+  dir: SortDir = 'desc'
+): CeramicFiring[] {
   const qLower = q.trim().toLowerCase();
   return Array.from(ceramicsMap.values())
-    .sort((a, b) => b.id - a.id)
     .map((e) => ({
       ...e,
       dentista: dentistById.get(e.cdent)?.nome ?? '',
@@ -1934,6 +2119,16 @@ export function listCeramics(q = '', cdent = 0, ccor = 0): CeramicFiring[] {
         e.cor.toLowerCase().includes(qLower) ||
         `${e.desc1} ${e.desc2} ${e.desc3} ${e.desc4}`.toLowerCase().includes(qLower)
       );
+    })
+    .sort((a, b) => {
+      let r = 0;
+      if (sort === 'reg') r = cmpNum(a.reg, b.reg, dir);
+      else if (sort === 'dentista') r = cmpText(a.dentista, b.dentista, dir);
+      else if (sort === 'paciente') r = cmpText(a.paciente, b.paciente, dir);
+      else if (sort === 'cor') r = cmpText(a.cor, b.cor, dir);
+      else if (sort === 'desc1') r = cmpText(a.desc1, b.desc1, dir);
+      else r = cmpNum(a.id, b.id, dir);
+      return r || b.id - a.id;
     });
 }
 
@@ -1991,4 +2186,39 @@ export function deleteCeramic(id: number): void {
   runtimeChanges.deletedCeramics = Array.from(deletedCeramicsSet);
   if (runtimeChanges.ceramics) delete runtimeChanges.ceramics[String(id)];
   flushChanges();
+}
+
+export function getLabConfig(): LabViewConfig {
+  const saved = runtimeChanges.labConfig;
+  const nome = (saved?.nome ?? '').trim() || DEFAULT_LAB_CONFIG.nome;
+  const endereco = (saved?.endereco ?? '').trim();
+  const cidadeUf = (saved?.cidadeUf ?? '').trim();
+  const telefone = (saved?.telefone ?? '').trim();
+
+  const useDefaults = !saved;
+  const effEnd = useDefaults ? DEFAULT_LAB_CONFIG.endereco : endereco;
+  const effCid = useDefaults ? DEFAULT_LAB_CONFIG.cidadeUf : cidadeUf;
+  const effTel = useDefaults ? DEFAULT_LAB_CONFIG.telefone : telefone;
+
+  const resumoParts = [effEnd, effCid].filter(Boolean);
+  const completaParts = [effEnd, effCid, effTel].filter(Boolean);
+
+  return {
+    nome,
+    endereco: effEnd,
+    cidadeUf: effCid,
+    telefone: effTel,
+    linhaResumo: resumoParts.join(' · ') || 'Endereço não configurado',
+    linhaCompleta: completaParts.join(' · '),
+  };
+}
+
+export function saveLabConfig(input: Partial<LabConfig>): LabViewConfig {
+  const nome = (input.nome ?? '').trim() || DEFAULT_LAB_CONFIG.nome;
+  const endereco = (input.endereco ?? '').trim();
+  const cidadeUf = (input.cidadeUf ?? '').trim();
+  const telefone = (input.telefone ?? '').trim();
+  runtimeChanges.labConfig = { nome, endereco, cidadeUf, telefone };
+  flushChanges();
+  return getLabConfig();
 }

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
+
 <div class="page-head">
   <div>
-    <h1>Catálogo de Peças e Serviços</h1>
-    <p>Consulte, filtre, edite descrições e veja o faturamento gerado por cada peça ou serviço cadastrado.</p>
+    <h1>Peças e Serviços</h1>
   </div>
   <div class="page-actions no-print">
     <button type="button" class="btn" onclick="toggleDrawer('svcDrawer')">
@@ -13,25 +13,25 @@
 </div>
 
 <div class="kpi-strip">
-  <a href="/servicos" class="kpi {{ 'active' if filtro == 'todos' and not q else '' }}">
+  <a href="/servicos" class="kpi {{ 'active' if filtro == 'todos' and not q and sort == 'id' and dir == 'desc' else '' }}">
     <div class="lbl">Total no Catálogo</div>
     <div class="val">{{ summary.totalCatalogo | intfmt }}</div>
-    <div class="hint">Exibir catálogo completo →</div>
+    <div class="hint">{{ total | intfmt }} no filtro</div>
   </a>
-  <a href="/servicos?f=usados" class="kpi {{ 'active' if filtro == 'usados' else '' }}">
+  <a href="{{ with_query('/servicos', {'f': 'todos' if filtro == 'usados' else 'usados'}) }}" class="kpi {{ 'active' if filtro == 'usados' else '' }}">
     <div class="lbl">Com Pedidos Vinculados</div>
     <div class="val">{{ summary.comPedidos | intfmt }}</div>
-    <div class="hint">{{ summary.totalUsos | intfmt }} usos no filtro →</div>
+    <div class="hint">{{ summary.totalUsos | intfmt }} usos</div>
   </a>
-  <a href="/servicos?ordem=valor" class="kpi {{ 'active' if ordem == 'valor' else '' }}">
+  <a href="{{ sort_url('/servicos', 'valor', sort, dir, 'desc') }}" class="kpi {{ 'active' if sort == 'valor' else '' }}">
     <div class="lbl">Faturamento no Filtro</div>
     <div class="val" style="color:var(--ok)">R$ {{ summary.totalValor | money }}</div>
-    <div class="hint">Ordenar por maior valor →</div>
+    <div class="hint">Ordenar por valor</div>
   </a>
-  <a href="/servicos?ordem=usos" class="kpi {{ 'active' if ordem == 'usos' else '' }}">
-    <div class="lbl">Mais Utilizados</div>
+  <a href="{{ sort_url('/servicos', 'usos', sort, dir, 'desc') }}" class="kpi {{ 'active' if sort == 'usos' else '' }}">
+    <div class="lbl">Total de Usos</div>
     <div class="val">{{ summary.totalUsos | intfmt }}</div>
-    <div class="hint">Ordenar por frequência →</div>
+    <div class="hint">Ordenar por frequência</div>
   </a>
 </div>
 
@@ -46,49 +46,68 @@
     <input type="hidden" name="id" value="{{ editService.id if editService else '' }}">
     <div class="grid-2">
       <div>
-        <label>Descrição — Linha 1</label>
-        <input name="desc1" maxlength="65" required placeholder="Ex.: COROA METALOCERAMICA" value="{{ editService.desc1 if editService else '' }}">
+        <label for="svc-desc1">Descrição — Linha 1</label>
+        <input id="svc-desc1" name="desc1" maxlength="65" required placeholder="Ex.: COROA METALOCERAMICA" value="{{ editService.desc1 if editService else '' }}">
       </div>
       <div>
-        <label>Complemento / Dentes — Linha 2</label>
-        <input name="desc2" maxlength="65" placeholder="Ex.: ELEMENTOS 11-21" value="{{ editService.desc2 if editService else '' }}">
+        <label for="svc-desc2">Complemento / Dentes — Linha 2</label>
+        <input id="svc-desc2" name="desc2" maxlength="65" placeholder="Ex.: ELEMENTOS 11-21" value="{{ editService.desc2 if editService else '' }}">
       </div>
     </div>
     <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
       <button type="submit" class="btn">{{ 'Atualizar Serviço' if editService else 'Salvar Serviço' }}</button>
       {% if editService %}
-        <a href="/servicos" class="btn btn-sec">Cancelar Edição</a>
+        <a href="{{ with_query('/servicos') }}" class="btn btn-sec">Cancelar Edição</a>
       {% endif %}
     </div>
   </form>
 </div>
 
-<form method="get" action="/servicos" class="filter-panel">
+{% set hasFilter = q or filtro != 'todos' or sort != 'id' or dir != 'desc' %}
+
+<form method="get" action="/servicos" class="filter-panel no-print">
+  {% if q or filtro != 'todos' %}
+    <div class="active-chips" aria-label="Filtros aplicados">
+      <div class="chips-list">
+        {% if q %}<a href="{{ with_query('/servicos', {'q': ''}) }}" class="filter-chip">Busca: "{{ q }}" ×</a>{% endif %}
+        {% if filtro != 'todos' %}<a href="{{ with_query('/servicos', {'f': 'todos'}) }}" class="filter-chip">Vínculo: {{ 'Com pedidos' if filtro == 'usados' else 'Sem pedidos' }} ×</a>{% endif %}
+      </div>
+      <a href="/servicos" class="filter-chip-link">Limpar tudo</a>
+    </div>
+  {% endif %}
+
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar Peça ou Serviço (Código ou Texto — Ctrl+K)</label>
-      <input name="q" data-search-input value="{{ q }}" placeholder="Ex.: COROA, SOLDA, PONTICO, 10914...">
+      <label for="svc-q">Buscar Peça ou Serviço (Ctrl+K)</label>
+      <input id="svc-q" name="q" data-search-input value="{{ q }}" placeholder="Ex.: COROA, SOLDA, PONTICO, 10914...">
     </div>
     <div>
-      <label>Vínculo com Pedidos</label>
-      <select name="f">
+      <label for="svc-f">Vínculo com Pedidos</label>
+      <select id="svc-f" name="f">
         <option value="todos" {{ 'selected' if filtro == 'todos' else '' }}>Todos</option>
         <option value="usados" {{ 'selected' if filtro == 'usados' else '' }}>Com pedidos</option>
         <option value="sem_uso" {{ 'selected' if filtro == 'sem_uso' else '' }}>Sem pedidos</option>
       </select>
     </div>
-    <div>
-      <label>Ordenar por</label>
-      <select name="ordem">
-        <option value="codigo_desc" {{ 'selected' if ordem == 'codigo_desc' else '' }}>Código (mais recentes)</option>
-        <option value="usos" {{ 'selected' if ordem == 'usos' else '' }}>Mais usados</option>
-        <option value="valor" {{ 'selected' if ordem == 'valor' else '' }}>Maior faturamento</option>
-        <option value="nome" {{ 'selected' if ordem == 'nome' else '' }}>Descrição (A–Z)</option>
-      </select>
+    <div style="grid-column:span 2">
+      <label for="svc-sort">Ordenar por</label>
+      <div class="sort-pair">
+        <select id="svc-sort" name="sort" aria-label="Campo de ordenação">
+          <option value="id" {{ 'selected' if sort == 'id' else '' }}>Código</option>
+          <option value="desc1" {{ 'selected' if sort == 'desc1' else '' }}>Descrição 1</option>
+          <option value="desc2" {{ 'selected' if sort == 'desc2' else '' }}>Complemento</option>
+          <option value="usos" {{ 'selected' if sort == 'usos' else '' }}>Pedidos Usando</option>
+          <option value="valor" {{ 'selected' if sort == 'valor' else '' }}>Total Faturado</option>
+        </select>
+        <select id="svc-dir" name="dir" aria-label="Direção da ordenação">
+          <option value="desc" {{ 'selected' if dir == 'desc' else '' }}>↓ Desc</option>
+          <option value="asc" {{ 'selected' if dir == 'asc' else '' }}>↑ Asc</option>
+        </select>
+      </div>
     </div>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn" style="flex:1">Filtrar</button>
-      {% if q or filtro != 'todos' or ordem != 'codigo_desc' %}<a href="/servicos" class="btn btn-sec">Limpar</a>{% endif %}
+      {% if hasFilter %}<a href="/servicos" class="btn btn-sec">Limpar</a>{% endif %}
     </div>
   </div>
 </form>
@@ -97,22 +116,32 @@
   <table>
     <thead>
       <tr>
-        <th>Código</th>
-        <th>Descrição 1</th>
-        <th>Complemento (Linha 2)</th>
-        <th class="num">Pedidos Usando</th>
-        <th class="num">Total Faturado (R$)</th>
-        <th>Ações</th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('id', sort, dir) }}">
+          <a href="{{ sort_url('/servicos', 'id', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'id' else '' }}">Código <span class="sort-ind" aria-hidden="true">{{ sort_glyph('id', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('desc1', sort, dir) }}">
+          <a href="{{ sort_url('/servicos', 'desc1', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'desc1' else '' }}">Descrição 1 <span class="sort-ind" aria-hidden="true">{{ sort_glyph('desc1', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="has-sort" aria-sort="{{ aria_sort('desc2', sort, dir) }}">
+          <a href="{{ sort_url('/servicos', 'desc2', sort, dir, 'asc') }}" class="th-sort {{ 'active' if sort == 'desc2' else '' }}">Complemento <span class="sort-ind" aria-hidden="true">{{ sort_glyph('desc2', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="num has-sort" aria-sort="{{ aria_sort('usos', sort, dir) }}">
+          <a href="{{ sort_url('/servicos', 'usos', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'usos' else '' }}">Pedidos <span class="sort-ind" aria-hidden="true">{{ sort_glyph('usos', sort, dir) }}</span></a>
+        </th>
+        <th scope="col" class="num has-sort" aria-sort="{{ aria_sort('valor', sort, dir) }}">
+          <a href="{{ sort_url('/servicos', 'valor', sort, dir, 'desc') }}" class="th-sort {{ 'active' if sort == 'valor' else '' }}">Total Faturado (R$) <span class="sort-ind" aria-hidden="true">{{ sort_glyph('valor', sort, dir) }}</span></a>
+        </th>
+        <th scope="col">Ações</th>
       </tr>
     </thead>
     <tbody>
       {% for s in rows %}
         <tr>
           <td class="mono nowrap">
-            <a href="/servicos?editar={{ s.id }}{{ '&q=' ~ (q | urlencode) if q else '' }}" class="cell-link">#{{ s.id }}</a>
+            <a href="{{ with_query('/servicos', {'editar': s.id, 'p': pg}) }}" class="cell-link">#{{ s.id }}</a>
           </td>
           <td>
-            <a href="/servicos?editar={{ s.id }}{{ '&q=' ~ (q | urlencode) if q else '' }}" class="cell-link">{{ s.desc1 or '—' }}</a>
+            <a href="{{ with_query('/servicos', {'editar': s.id, 'p': pg}) }}" class="cell-link">{{ s.desc1 or '—' }}</a>
           </td>
           <td>{{ s.desc2 or '—' }}</td>
           <td class="num">
@@ -126,7 +155,7 @@
           <td class="action-links">
             <a href="/pedido/novo?servico_id={{ s.id }}" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-            <a href="/servicos?editar={{ s.id }}{{ '&q=' ~ (q | urlencode) if q else '' }}" class="link-clean" style="color:var(--muted)">Editar</a>
+            <a href="{{ with_query('/servicos', {'editar': s.id, 'p': pg}) }}" class="link-clean" style="color:var(--muted)">Editar</a>
             {% if s.usosCount > 0 %}
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <a href="/?q={{ s.id }}" class="link-clean">Ver Pedidos</a>
@@ -139,7 +168,7 @@
           </td>
         </tr>
       {% endfor %}
-      {% if not rows %}
+      {% if rows|length == 0 %}
         <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted)">Nenhuma peça ou serviço encontrado.</td></tr>
       {% endif %}
     </tbody>
@@ -147,11 +176,11 @@
 </div>
 
 <div class="pager">
-  <div class="sub">Página {{ pg }} · Exibindo {{ rows | length }} de {{ total | intfmt }} · Total filtrado: <strong class="mono">R$ {{ summary.totalValor | money }}</strong></div>
+  <div class="sub">Página {{ pg }} · Exibindo {{ rows|length }} de {{ total | intfmt }} · Total filtrado: <strong class="mono">R$ {{ summary.totalValor | money }}</strong></div>
   <div style="display:flex;gap:8px">
-    {% set qs = 'q=' ~ (q | urlencode) ~ '&f=' ~ filtro ~ '&ordem=' ~ ordem %}
-    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/servicos?{{ qs }}&p={{ pg - 1 }}">← Anteriores</a>{% endif %}
-    {% if mais %}<a class="btn btn-sec btn-sm" href="/servicos?{{ qs }}&p={{ pg + 1 }}">Próximos →</a>{% endif %}
+    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="{{ with_query('/servicos', {'p': pg - 1}) }}">← Anteriores</a>{% endif %}
+    {% if mais %}<a class="btn btn-sec btn-sm" href="{{ with_query('/servicos', {'p': pg + 1}) }}">Próximos →</a>{% endif %}
   </div>
 </div>
+
 {% endblock %}

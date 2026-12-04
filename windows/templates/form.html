@@ -3,7 +3,6 @@
 <div class="page-head">
   <div>
     <h1>{{ 'Registro nº ' ~ o.id if o else 'Novo Pedido' }}</h1>
-    <p>{{ 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' if o else 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota em 2 vias.' }}</p>
   </div>
   <div class="page-actions">
     <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
@@ -27,19 +26,19 @@
 
   <div class="grid-4">
     <div>
-      <label>Data de Entrada</label>
-      <input type="date" name="datae" value="{{ o.datae or '' if o else hoje }}">
+      <label for="datae">Data de Entrada</label>
+      <input id="datae" type="date" name="datae" value="{{ o.datae or '' if o else hoje }}">
     </div>
     <div>
-      <label>Data de Entrega</label>
-      <input type="date" id="datas" name="datas" value="{{ o.datas or '' if o else '' }}">
+      <label for="datas">Data de Entrega</label>
+      <input id="datas" type="date" name="datas" value="{{ o.datas or '' if o else '' }}">
     </div>
     <div>
-      <label>Valor do Serviço (R$)</label>
+      <label for="valorInput">Valor do Serviço (R$)</label>
       <input id="valorInput" name="valor" class="mono" placeholder="Ex.: 200,00" value="{{ o.valor if o else '' }}">
     </div>
     <div>
-      <label>Observação / Situação</label>
+      <label for="obs">Observação / Situação</label>
       <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="{{ o.obs if o else 'EM ANDAMENTO' }}">
       <datalist id="obs-list">
         <option value="OK">
@@ -52,9 +51,9 @@
 
   <div class="grid-2" style="margin-top:4px">
     <div>
-      <label>Dentista (Cliente)</label>
+      <label for="dentSelect">Dentista (Cliente)</label>
       <div style="display:grid;grid-template-columns:150px 1fr;gap:8px">
-        <input id="dentFilter" type="text" placeholder="Filtrar cód/nome..." title="Digite o código ou parte do nome para localizar rápido">
+        <input id="dentFilter" type="text" aria-label="Filtrar dentista por código ou nome" placeholder="Filtrar cód/nome...">
         <select id="dentSelect" name="cdent" required>
           <option value="">Selecione o dentista...</option>
           {% for d in dentistas %}
@@ -62,11 +61,10 @@
           {% endfor %}
         </select>
       </div>
-      <div class="sub">Dica: digite o código (ex.: <span class="mono">148</span>) ou nome à esquerda para localizar na hora.</div>
     </div>
 
     <div>
-      <label>
+      <label for="pacSearch">
         Paciente
         <span id="pacBadge" class="sub mono" style="margin-left:6px">
           {% if init_pac_id %}(Cód. selecionado: {{ init_pac_id }}){% else %}(Digite o código ex.: 3832 ou nome){% endif %}
@@ -77,28 +75,27 @@
         <input id="pacSearch" name="paciente" autocomplete="off" placeholder="Digite código (ex: 3832) ou nome do paciente..." value="{{ init_pac_name }}" required>
         <div id="pacList" class="combo-list" role="listbox" aria-label="Pacientes encontrados"></div>
       </div>
-      <div class="sub">Se o código ou nome ainda não existir, um novo paciente será cadastrado automaticamente.</div>
     </div>
   </div>
 
   <div class="grid-2">
     <div>
-      <label>Serviço — Linha 1</label>
-      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="{{ o.desc1 if o else (presetService.desc1 if presetService else '') }}">
+      <label for="desc1">Serviço — Linha 1</label>
+      <input id="desc1" name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="{{ o.desc1 if o else (presetService.desc1 if presetService else '') }}">
     </div>
     <div>
-      <label>Serviço — Linha 2 (complemento / elementos)</label>
-      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="{{ o.desc2 if o else (presetService.desc2 if presetService else '') }}">
+      <label for="desc2">Serviço — Linha 2 (complemento / elementos)</label>
+      <input id="desc2" name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="{{ o.desc2 if o else (presetService.desc2 if presetService else '') }}">
     </div>
   </div>
 
   <div class="grid-3" style="align-items:end">
     <div>
-      <label>Peso da Grama (R$ ou g)</label>
+      <label for="pesoGramaInput">Peso da Grama (R$ ou g)</label>
       <input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="{{ o.pesoGrama if o else '' }}">
     </div>
     <div>
-      <label>Peso da Peça (g)</label>
+      <label for="pesoPecaInput">Peso da Peça (g)</label>
       <input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="{{ o.pesoPeca if o else '' }}">
     </div>
     <div>
@@ -108,8 +105,8 @@
 
   <div class="grid-4">
     <div>
-      <label>Cor</label>
-      <select name="scor">
+      <label for="scor">Cor</label>
+      <select id="scor" name="scor">
         <option value="0">— Não informada —</option>
         {% if o and o.scor > 0 and not has_active_cor %}
           <option value="{{ o.scor }}" selected>{{ o.scor }} · {{ o.cor or 'Histórica' }} (Oculta)</option>
@@ -120,8 +117,8 @@
       </select>
     </div>
     <div>
-      <label>Antagônico</label>
-      <select name="canta">
+      <label for="canta">Antagônico</label>
+      <select id="canta" name="canta">
         <option value="0">— Não informado —</option>
         {% for a in antagonicos %}
           <option value="{{ a.id }}" {{ 'selected' if o and o.canta == a.id else '' }}>{{ a.anta }}</option>
@@ -129,8 +126,8 @@
       </select>
     </div>
     <div>
-      <label>Relação em Cera</label>
-      <select name="ccera">
+      <label for="ccera">Relação em Cera</label>
+      <select id="ccera" name="ccera">
         <option value="0">— Não informado —</option>
         {% for w in ceras %}
           <option value="{{ w.id }}" {{ 'selected' if o and o.ccera == w.id else '' }}>{{ w.cera }}</option>
@@ -138,8 +135,8 @@
       </select>
     </div>
     <div>
-      <label>Metal</label>
-      <select name="cmetal">
+      <label for="cmetal">Metal</label>
+      <select id="cmetal" name="cmetal">
         <option value="0">— Não informado —</option>
         {% if o and o.cmetal > 0 and not has_active_metal %}
           <option value="{{ o.cmetal }}" selected>{{ o.cmetal }} · {{ o.metal or 'Histórico' }} (Inativo)</option>

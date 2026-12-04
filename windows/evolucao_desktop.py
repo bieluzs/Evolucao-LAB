@@ -22,6 +22,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import unicodedata
 import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -113,6 +114,69 @@ def rows(sql: str, params: tuple = ()) -> list[dict]:
         return [dict(r) for r in c.execute(sql, params).fetchall()]
     finally:
         c.close()
+
+
+DEFAULT_LAB_CONFIG = {
+    "nome": "EVOLUÇÃO — Laboratório de Prótese Dentária",
+    "endereco": "Rua Franca, 110 · Centro",
+    "cidadeUf": "Andradas/MG",
+    "telefone": "",
+}
+
+
+def get_lab_config() -> dict:
+    meta: dict[str, str] = {}
+    if DB_PATH.exists():
+        c = conn()
+        try:
+            c.execute("CREATE TABLE IF NOT EXISTS evolucao_meta (chave TEXT PRIMARY KEY, valor TEXT)")
+            for r in c.execute("SELECT chave, valor FROM evolucao_meta WHERE chave LIKE 'lab_%'").fetchall():
+                meta[r["chave"]] = r["valor"] or ""
+        finally:
+            c.close()
+
+    configured = meta.get("lab_configured") == "1"
+    nome = (meta.get("lab_nome") or "").strip() or DEFAULT_LAB_CONFIG["nome"]
+    endereco = (meta.get("lab_endereco") or "").strip() if configured else DEFAULT_LAB_CONFIG["endereco"]
+    cidade_uf = (meta.get("lab_cidade") or "").strip() if configured else DEFAULT_LAB_CONFIG["cidadeUf"]
+    telefone = (meta.get("lab_telefone") or "").strip() if configured else DEFAULT_LAB_CONFIG["telefone"]
+
+    resumo_parts = [p for p in (endereco, cidade_uf) if p]
+    completa_parts = [p for p in (endereco, cidade_uf, telefone) if p]
+    return {
+        "nome": nome,
+        "endereco": endereco,
+        "cidadeUf": cidade_uf,
+        "telefone": telefone,
+        "linhaResumo": " · ".join(resumo_parts) or "Endereço não configurado",
+        "linhaCompleta": " · ".join(completa_parts),
+    }
+
+
+def save_lab_config(nome: str, endereco: str, cidade_uf: str, telefone: str) -> None:
+    nome_clean = (nome or "").strip() or DEFAULT_LAB_CONFIG["nome"]
+    end_clean = (endereco or "").strip()
+    cid_clean = (cidade_uf or "").strip()
+    tel_clean = (telefone or "").strip()
+    c = conn()
+    try:
+        c.execute("CREATE TABLE IF NOT EXISTS evolucao_meta (chave TEXT PRIMARY KEY, valor TEXT)")
+        for k, v in (
+            ("lab_configured", "1"),
+            ("lab_nome", nome_clean),
+            ("lab_endereco", end_clean),
+            ("lab_cidade", cid_clean),
+            ("lab_telefone", tel_clean),
+        ):
+            c.execute("INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES(?, ?)", (k, v))
+        c.commit()
+    finally:
+        c.close()
+
+
+@app.context_processor
+def inject_lab_config() -> dict:
+    return {"lab": get_lab_config()}
 
 
 def parse_valor(v) -> float:
@@ -217,6 +281,125 @@ def append_ok_param(target: str, ok_key: str) -> str:
     return urlunsplit(("", "", parsed.path, urlencode(qs), ""))
 
 
+TRANSIENT_PARAMS = {
+    "ok",
+    "editar",
+    "editar_rec",
+    "editar_caixa",
+    "editar_agenda",
+    "editar_ceramica",
+    "editar_lab",
+}
+
+
+def with_query(base_path: str, overrides: dict | None = None, remove_keys: list[str] | tuple[str, ...] = ()) -> str:
+    overrides = overrides or {}
+    remove_set = set(remove_keys or ())
+    reset_page = "p" not in overrides
+    params: dict[str, str] = {}
+
+    for k, raw in request.args.items():
+        if k in TRANSIENT_PARAMS or k in remove_set:
+            continue
+        if reset_page and k == "p":
+            continue
+        if raw != "":
+            params[k] = raw
+
+    if "sort" in overrides or "dir" in overrides:
+        params.pop("ordem", None)
+
+    for k, raw in overrides.items():
+        if raw is None or raw == "" or raw is False:
+            params.pop(k, None)
+        elif raw is True:
+            params[k] = "1"
+        else:
+            params[k] = str(raw)
+
+    qs = urlencode(params)
+    return f"{base_path}?{qs}" if qs else base_path
+
+
+def sort_url(base_path: str, col: str, active_sort: str, active_dir: str, default_dir: str = "asc") -> str:
+    next_dir = ("desc" if active_dir == "asc" else "asc") if active_sort == col else default_dir
+    return with_query(base_path, {"sort": col, "dir": next_dir})
+
+
+def aria_sort(col: str, active_sort: str, active_dir: str) -> str:
+    if col != active_sort:
+        return "none"
+    return "ascending" if active_dir == "asc" else "descending"
+
+
+def sort_glyph(col: str, active_sort: str, active_dir: str) -> str:
+    if col != active_sort:
+        return "↕"
+    return "↑" if active_dir == "asc" else "↓"
+
+
+app.jinja_env.globals.update(
+    with_query=with_query,
+    sort_url=sort_url,
+    aria_sort=aria_sort,
+    sort_glyph=sort_glyph,
+)
+
+
+def strip_accents(text: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
+
+
+def natural_text_key(val) -> tuple:
+    s = strip_accents(str(val or "").strip()).casefold()
+    if not s:
+        return ()
+    parts = re.split(r"(\d+)", s)
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts if p)
+
+
+def resolve_sort(
+    allowed: tuple[str, ...],
+    default_sort: str,
+    default_dir: str,
+    legacy_map: dict[str, tuple[str, str]] | None = None,
+) -> tuple[str, str]:
+    raw_sort = request.args.get("sort", "").strip()
+    raw_dir = request.args.get("dir", "").strip()
+    if raw_sort in allowed:
+        return raw_sort, (raw_dir if raw_dir in ("asc", "desc") else default_dir)
+    raw_ordem = request.args.get("ordem", "").strip()
+    if legacy_map and raw_ordem in legacy_map:
+        return legacy_map[raw_ordem]
+    return default_sort, (raw_dir if raw_dir in ("asc", "desc") else default_dir)
+
+
+def sort_records(items: list[dict], direction: str, kind: str, extractor) -> None:
+    """Ordena registros em duas vias mantendo valores vazios/nulos sempre ao final."""
+    reverse = direction == "desc"
+    if kind == "num":
+        items.sort(key=lambda x: (float(extractor(x) or 0), -int(x.get("id") or 0) if reverse else int(x.get("id") or 0)), reverse=reverse)
+        return
+
+    non_empty = []
+    empty = []
+    for item in items:
+        v = extractor(item)
+        if v is None or str(v).strip() == "":
+            empty.append(item)
+        else:
+            non_empty.append(item)
+
+    if kind == "date":
+        non_empty.sort(key=lambda x: (str(extractor(x)).strip(), -int(x.get("id") or 0) if reverse else int(x.get("id") or 0)), reverse=reverse)
+    else:
+        non_empty.sort(key=lambda x: (natural_text_key(extractor(x)), -int(x.get("id") or 0) if reverse else int(x.get("id") or 0)), reverse=reverse)
+
+    empty.sort(key=lambda x: int(x.get("id") or 0), reverse=True)
+    items[:] = non_empty + empty
+
+
 # Query principal do Livro de Registro.
 SEL_ORDER = """
 SELECT
@@ -277,9 +460,17 @@ def lista():
     status = request.args.get("status", "todos")
     if status not in ("todos", "pendentes", "sem_entrega", "entregues"):
         status = "todos"
-    ordem = request.args.get("ordem", "recentes")
-    if ordem not in ("recentes", "antigos", "maior_valor", "menor_valor"):
-        ordem = "recentes"
+    sort, direction = resolve_sort(
+        ("id", "datae", "dentista", "paciente", "servico", "datas", "valor", "obs"),
+        "id",
+        "desc",
+        {
+            "recentes": ("id", "desc"),
+            "antigos": ("id", "asc"),
+            "maior_valor": ("valor", "desc"),
+            "menor_valor": ("valor", "asc"),
+        },
+    )
 
     pg = max(request.args.get("p", 1, type=int), 1)
     page_size = 40
@@ -330,14 +521,6 @@ def lista():
         params.extend([num, num, num, num, like, like, like, like, like, like, like])
 
     where_sql = " WHERE " + " AND ".join(where)
-    base_joins = (
-        "FROM orders o "
-        "LEFT JOIN dentists d ON d.id = CAST(o.cdent AS INT) "
-        "LEFT JOIN patients p ON p.id = CAST(o.cpac AS INT) "
-        "LEFT JOIN order_services s ON s.id = COALESCE(NULLIF(CAST(o.codser AS INT), 0), o.id) "
-        "LEFT JOIN colors c4 ON c4.id = CAST(o.scor AS INT) "
-        "LEFT JOIN metals c7 ON c7.id = CAST(o.cmetal AS INT) "
-    )
 
     c = conn()
     try:
@@ -348,12 +531,26 @@ def lista():
         total = len(all_matched)
         total_valor_filtrado = sum(parse_valor(x.get("valor")) for x in all_matched)
 
-        if ordem == "antigos":
-            all_matched.sort(key=lambda x: x["id"])
-        elif ordem == "maior_valor":
-            all_matched.sort(key=lambda x: (parse_valor(x.get("valor")), x["id"]), reverse=True)
-        elif ordem == "menor_valor":
-            all_matched.sort(key=lambda x: (parse_valor(x.get("valor")), -x["id"]))
+        if sort == "id":
+            if direction == "asc":
+                all_matched.reverse()
+        elif sort == "datae":
+            sort_records(all_matched, direction, "date", lambda x: x.get("datae"))
+        elif sort == "datas":
+            sort_records(all_matched, direction, "date", lambda x: x.get("datas"))
+        elif sort == "valor":
+            sort_records(all_matched, direction, "num", lambda x: parse_valor(x.get("valor")))
+        elif sort == "dentista":
+            sort_records(all_matched, direction, "text", lambda x: x.get("dentista"))
+        elif sort == "paciente":
+            sort_records(all_matched, direction, "text", lambda x: x.get("paciente"))
+        elif sort == "servico":
+            sort_records(all_matched, direction, "text", lambda x: x.get("servico"))
+        elif sort == "obs":
+            all_matched.sort(
+                key=lambda x: (0 if x.get("pendente") else 1, natural_text_key(x.get("obs")), -int(x["id"])),
+                reverse=(direction == "desc"),
+            )
 
         page_items = all_matched[offset : offset + page_size]
         mais = (offset + page_size) < total
@@ -380,14 +577,10 @@ def lista():
         dentistas = [dict(r) for r in c.execute("SELECT id, nome FROM dentists ORDER BY nome").fetchall()]
         cores = [dict(r) for r in c.execute("SELECT id, cor FROM colors WHERE COALESCE(ativo, 1) = 1 ORDER BY id").fetchall()]
         metais = [dict(r) for r in c.execute("SELECT id, desc FROM metals WHERE COALESCE(ativo, 1) = 1 ORDER BY id").fetchall()]
-        filter_patient = None
-        if cpac:
-            fp = c.execute("SELECT id, paciente FROM patients WHERE id = ?", (cpac,)).fetchone()
-            filter_patient = dict(fp) if fp else None
-        filter_dentist = None
-        if cdent:
-            fd = c.execute("SELECT id, nome FROM dentists WHERE id = ?", (cdent,)).fetchone()
-            filter_dentist = dict(fd) if fd else None
+        filter_patient = dict(c.execute("SELECT id, paciente FROM patients WHERE id = ?", (cpac,)).fetchone() or {}) if cpac else None
+        filter_dentist = dict(c.execute("SELECT id, nome FROM dentists WHERE id = ?", (cdent,)).fetchone() or {}) if cdent else None
+        filter_color = dict(c.execute("SELECT id, cor FROM colors WHERE id = ?", (scor,)).fetchone() or {}) if scor else None
+        filter_metal = dict(c.execute("SELECT id, desc FROM metals WHERE id = ?", (cmetal,)).fetchone() or {}) if cmetal else None
     finally:
         c.close()
 
@@ -404,14 +597,17 @@ def lista():
         q=q,
         cdent=cdent,
         cpac=cpac,
-        filterPatient=filter_patient,
-        filterDentist=filter_dentist,
+        filterPatient=filter_patient or None,
+        filterDentist=filter_dentist or None,
+        filterColor=filter_color or None,
+        filterMetal=filter_metal or None,
         scor=scor,
         cmetal=cmetal,
         de=de,
         ate=ate,
         status=status,
-        ordem=ordem,
+        sort=sort,
+        dir=direction,
         pg=pg,
         stats=stats,
         dentistas=dentistas,
@@ -666,6 +862,7 @@ def nota_pdf(oid: int):
     if formato not in ("2vias", "a5", "a4"):
         formato = "2vias"
 
+    lab = get_lab_config()
     page_size = A5 if formato == "a5" else A4
     w, h = page_size
 
@@ -689,10 +886,11 @@ def nota_pdf(oid: int):
 
         y = top_y - (7 * mm if compact else 9 * mm)
         pdf.setFont("Helvetica-Bold", 11.5 if compact else 13)
-        pdf.drawCentredString(w / 2, y, "EVOLUÇÃO - Laboratório de Prótese Dentária")
-        y -= 4 * mm
-        pdf.setFont("Helvetica", 8)
-        pdf.drawCentredString(w / 2, y, "Rua Franca, 110 - Centro - Andradas/MG")
+        pdf.drawCentredString(w / 2, y, lab["nome"])
+        if lab["linhaCompleta"]:
+            y -= 4 * mm
+            pdf.setFont("Helvetica", 8)
+            pdf.drawCentredString(w / 2, y, lab["linhaCompleta"])
         y -= 5 * mm
         pdf.setFont("Helvetica-Bold", 10 if compact else 11)
         pdf.drawCentredString(w / 2, y, f"NOTA DE SERVIÇOS - Nº {oid}")
@@ -803,9 +1001,17 @@ def servicos():
     filtro = request.args.get("f", "todos")
     if filtro not in ("todos", "usados", "sem_uso"):
         filtro = "todos"
-    ordem = request.args.get("ordem", "codigo_desc")
-    if ordem not in ("codigo_desc", "usos", "valor", "nome"):
-        ordem = "codigo_desc"
+    sort, direction = resolve_sort(
+        ("id", "desc1", "desc2", "usos", "valor"),
+        "id",
+        "desc",
+        {
+            "codigo_desc": ("id", "desc"),
+            "usos": ("usos", "desc"),
+            "valor": ("valor", "desc"),
+            "nome": ("desc1", "asc"),
+        },
+    )
     editar = request.args.get("editar", type=int) or 0
     edit_service = None
     if editar:
@@ -847,14 +1053,16 @@ def servicos():
                 continue
         matched.append(s)
 
-    if ordem == "usos":
-        matched.sort(key=lambda x: (x["usosCount"], x["id"]), reverse=True)
-    elif ordem == "valor":
-        matched.sort(key=lambda x: (x["totalValor"], x["id"]), reverse=True)
-    elif ordem == "nome":
-        matched.sort(key=lambda x: (x["desc1"].upper(), x["id"]))
+    if sort == "desc1":
+        sort_records(matched, direction, "text", lambda x: x.get("desc1"))
+    elif sort == "desc2":
+        sort_records(matched, direction, "text", lambda x: x.get("desc2"))
+    elif sort == "usos":
+        sort_records(matched, direction, "num", lambda x: x.get("usosCount") or 0)
+    elif sort == "valor":
+        sort_records(matched, direction, "num", lambda x: x.get("totalValor") or 0)
     else:
-        matched.sort(key=lambda x: x["id"], reverse=True)
+        sort_records(matched, direction, "num", lambda x: x.get("id") or 0)
 
     summary = {
         "totalCatalogo": total_catalogo,
@@ -873,7 +1081,8 @@ def servicos():
         notice=get_notice(),
         q=q,
         filtro=filtro,
-        ordem=ordem,
+        sort=sort,
+        dir=direction,
         pg=pg,
         rows=items,
         total=total,
@@ -917,10 +1126,25 @@ def excluir_servico(sid: int):
 def dentistas():
     q = request.args.get("q", "").strip()
     cid = request.args.get("cid", "").strip()
-    com_pendentes = request.args.get("pendentes") == "1"
-    ordem = request.args.get("ordem", "nome")
-    if ordem not in ("nome", "codigo", "pedidos", "faturamento"):
-        ordem = "nome"
+    raw_status = request.args.get("status", "")
+    if raw_status in ("pendentes", "sem_pendentes"):
+        status = raw_status
+    elif request.args.get("pendentes") == "1":
+        status = "pendentes"
+    else:
+        status = "todos"
+
+    sort, direction = resolve_sort(
+        ("id", "nome", "cidade", "pedidos", "pendentes", "ultimo", "faturamento"),
+        "nome",
+        "asc",
+        {
+            "nome": ("nome", "asc"),
+            "codigo": ("id", "asc"),
+            "pedidos": ("pedidos", "desc"),
+            "faturamento": ("faturamento", "desc"),
+        },
+    )
 
     editar = request.args.get("editar", type=int) or 0
     edit_dentist = None
@@ -961,15 +1185,25 @@ def dentistas():
         item["totalValor"] = totals_map.get(item["id"], 0.0)
         item["pendentesCount"] = int(item.get("pendentesCount") or 0)
 
-    if com_pendentes:
+    if status == "pendentes":
         items = [x for x in items if x["pendentesCount"] > 0]
+    elif status == "sem_pendentes":
+        items = [x for x in items if x["pendentesCount"] == 0]
 
-    if ordem == "codigo":
-        items.sort(key=lambda x: x["id"])
-    elif ordem == "pedidos":
-        items.sort(key=lambda x: x["totalPedidos"], reverse=True)
-    elif ordem == "faturamento":
-        items.sort(key=lambda x: x["totalValor"], reverse=True)
+    if sort == "id":
+        sort_records(items, direction, "num", lambda x: x.get("id") or 0)
+    elif sort == "cidade":
+        sort_records(items, direction, "text", lambda x: x.get("cid"))
+    elif sort == "pedidos":
+        sort_records(items, direction, "num", lambda x: x.get("totalPedidos") or 0)
+    elif sort == "pendentes":
+        sort_records(items, direction, "num", lambda x: x.get("pendentesCount") or 0)
+    elif sort == "ultimo":
+        sort_records(items, direction, "date", lambda x: x.get("ultimoPedido"))
+    elif sort == "faturamento":
+        sort_records(items, direction, "num", lambda x: x.get("totalValor") or 0)
+    else:
+        sort_records(items, direction, "text", lambda x: x.get("nome"))
 
     total_dentistas = rows("SELECT COUNT(*) AS cnt FROM dentists")[0]["cnt"]
     summary = {
@@ -989,8 +1223,9 @@ def dentistas():
         notice=get_notice(),
         q=q,
         cid=cid,
-        comPendentes=com_pendentes,
-        ordem=ordem,
+        status=status,
+        sort=sort,
+        dir=direction,
         cidades=cidades,
         dentistas=items,
         summary=summary,
@@ -1047,6 +1282,11 @@ def dentista_relatorio(did: int):
     status = request.args.get("status", "todos")
     if status not in ("todos", "pendentes", "entregues"):
         status = "todos"
+    sort, direction = resolve_sort(
+        ("id", "datae", "paciente", "servico", "datas", "valor", "obs"),
+        "id",
+        "desc",
+    )
 
     sql = SEL_ORDER + " WHERE CAST(o.cdent AS INT) = ?"
     params: list = [did]
@@ -1068,6 +1308,25 @@ def dentista_relatorio(did: int):
     sql += " ORDER BY o.id DESC"
 
     orders = [enrich_order(x) for x in rows(sql, tuple(params))]
+    if sort == "id":
+        if direction == "asc":
+            orders.reverse()
+    elif sort == "datae":
+        sort_records(orders, direction, "date", lambda x: x.get("datae"))
+    elif sort == "datas":
+        sort_records(orders, direction, "date", lambda x: x.get("datas"))
+    elif sort == "valor":
+        sort_records(orders, direction, "num", lambda x: parse_valor(x.get("valor")))
+    elif sort == "paciente":
+        sort_records(orders, direction, "text", lambda x: x.get("paciente"))
+    elif sort == "servico":
+        sort_records(orders, direction, "text", lambda x: x.get("servico"))
+    elif sort == "obs":
+        orders.sort(
+            key=lambda x: (0 if x.get("pendente") else 1, natural_text_key(x.get("obs")), -int(x["id"])),
+            reverse=(direction == "desc"),
+        )
+
     total_valor = sum(parse_valor(o.get("valor")) for o in orders)
     pendentes_valor = sum(parse_valor(o.get("valor")) for o in orders if o["pendente"])
     entregues_valor = sum(parse_valor(o.get("valor")) for o in orders if not o["pendente"])
@@ -1094,6 +1353,8 @@ def dentista_relatorio(did: int):
         ate=ate,
         q=q,
         status=status,
+        sort=sort,
+        dir=direction,
     )
 
 
@@ -1106,9 +1367,17 @@ def pacientes():
     filtro = request.args.get("f", "todos")
     if filtro not in ("todos", "com_pedidos", "sem_pedidos"):
         filtro = "todos"
-    ordem = request.args.get("ordem", "codigo_desc")
-    if ordem not in ("codigo_desc", "nome", "pedidos", "valor"):
-        ordem = "codigo_desc"
+    sort, direction = resolve_sort(
+        ("id", "paciente", "pedidos", "valor", "ultimo"),
+        "id",
+        "desc",
+        {
+            "codigo_desc": ("id", "desc"),
+            "nome": ("paciente", "asc"),
+            "pedidos": ("pedidos", "desc"),
+            "valor": ("valor", "desc"),
+        },
+    )
 
     editar = request.args.get("editar", type=int) or 0
     edit_patient = None
@@ -1158,14 +1427,16 @@ def pacientes():
                 continue
         matched.append(p)
 
-    if ordem == "nome":
-        matched.sort(key=lambda x: ((x["paciente"] or "").upper(), x["id"]))
-    elif ordem == "pedidos":
-        matched.sort(key=lambda x: (x["totalPedidos"], x["id"]), reverse=True)
-    elif ordem == "valor":
-        matched.sort(key=lambda x: (x["totalValor"], x["id"]), reverse=True)
+    if sort == "paciente":
+        sort_records(matched, direction, "text", lambda x: x.get("paciente"))
+    elif sort == "pedidos":
+        sort_records(matched, direction, "num", lambda x: x.get("totalPedidos") or 0)
+    elif sort == "valor":
+        sort_records(matched, direction, "num", lambda x: x.get("totalValor") or 0)
+    elif sort == "ultimo":
+        sort_records(matched, direction, "date", lambda x: x.get("ultimoPedido"))
     else:
-        matched.sort(key=lambda x: x["id"], reverse=True)
+        sort_records(matched, direction, "num", lambda x: x.get("id") or 0)
 
     summary = {
         "totalCadastro": total_cadastro,
@@ -1185,7 +1456,8 @@ def pacientes():
         notice=get_notice(),
         q=q,
         filtro=filtro,
-        ordem=ordem,
+        sort=sort,
+        dir=direction,
         pg=pg,
         rows=items,
         total=total,
@@ -1230,13 +1502,15 @@ def excluir_paciente(pid: int):
 # ---------------------------------------------------------------------------
 @app.route("/tabelas")
 def tabelas():
-    q = request.args.get("q", "").strip().lower()
+    q = request.args.get("q", "").strip()
+    q_lower = q.lower()
     status = request.args.get("status", "todos")
     if status not in ("todos", "ativos", "ocultos"):
         status = "todos"
     secao = request.args.get("secao", "todas")
     if secao not in ("todas", "cor", "metal", "forma", "anta", "cera"):
         secao = "todas"
+    sort, direction = resolve_sort(("id", "nome", "ativo"), "id", "asc")
 
     all_colors = rows("SELECT id, cor, COALESCE(ativo, 1) AS ativo FROM colors ORDER BY id")
     all_metals = rows("SELECT id, desc, COALESCE(ativo, 1) AS ativo FROM metals ORDER BY id")
@@ -1248,12 +1522,24 @@ def tabelas():
         b = bool(ativo_val)
         return True if status == "todos" else (b if status == "ativos" else not b)
 
+    def sort_lookup_list(items: list[dict], name_field: str, has_ativo: bool = True) -> list[dict]:
+        if sort == "nome":
+            sort_records(items, direction, "text", lambda x: x.get(name_field))
+        elif sort == "ativo" and has_ativo:
+            items.sort(
+                key=lambda x: (0 if bool(x.get("ativo", 1)) else 1, int(x.get("id") or 0)),
+                reverse=(direction == "desc"),
+            )
+        else:
+            sort_records(items, direction, "num", lambda x: x.get("id") or 0)
+        return items
+
     lookups = {
-        "colors": [c for c in all_colors if match_status(c["ativo"]) and (not q or q in (c["cor"] or "").lower() or str(c["id"]) == q)],
-        "metals": [m for m in all_metals if match_status(m["ativo"]) and (not q or q in (m["desc"] or "").lower() or str(m["id"]) == q)],
-        "paymentMethods": [f for f in all_forms if match_status(f["ativo"]) and (not q or q in (f["desc"] or "").lower() or str(f["id"]) == q)],
-        "antagonists": [a for a in all_antagonists if status != "ocultos" and (not q or q in (a["anta"] or "").lower() or str(a["id"]) == q)],
-        "waxes": [w for w in all_waxes if status != "ocultos" and (not q or q in (w["cera"] or "").lower() or str(w["id"]) == q)],
+        "colors": sort_lookup_list([c for c in all_colors if match_status(c["ativo"]) and (not q_lower or q_lower in (c["cor"] or "").lower() or str(c["id"]) == q_lower)], "cor"),
+        "metals": sort_lookup_list([m for m in all_metals if match_status(m["ativo"]) and (not q_lower or q_lower in (m["desc"] or "").lower() or str(m["id"]) == q_lower)], "desc"),
+        "paymentMethods": sort_lookup_list([f for f in all_forms if match_status(f["ativo"]) and (not q_lower or q_lower in (f["desc"] or "").lower() or str(f["id"]) == q_lower)], "desc"),
+        "antagonists": sort_lookup_list([a for a in all_antagonists if status != "ocultos" and (not q_lower or q_lower in (a["anta"] or "").lower() or str(a["id"]) == q_lower)], "anta", False),
+        "waxes": sort_lookup_list([w for w in all_waxes if status != "ocultos" and (not q_lower or q_lower in (w["cera"] or "").lower() or str(w["id"]) == q_lower)], "cera", False),
     }
     tab_summary = {
         "totalCores": len(all_colors),
@@ -1277,9 +1563,28 @@ def tabelas():
         q=q,
         status=status,
         secao=secao,
+        sort=sort,
+        dir=direction,
+        editarLab=request.args.get("editar_lab") == "1",
         tabSummary=tab_summary,
         lookups=lookups,
     )
+
+
+@app.post("/lab/salvar")
+def salvar_lab():
+    save_lab_config(
+        request.form.get("nome", ""),
+        request.form.get("endereco", ""),
+        request.form.get("cidadeUf", ""),
+        request.form.get("telefone", ""),
+    )
+    target = safe_referer("/tabelas")
+    parsed = urlsplit(target)
+    qs = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "editar_lab"]
+    qs_dict = dict(qs)
+    qs_dict["ok"] = "salvo"
+    return redirect(urlunsplit(("", "", parsed.path, urlencode(qs_dict), "")))
 
 
 @app.post("/tabelas/salvar")
@@ -1348,8 +1653,28 @@ def financeiro():
     cod_filter = request.args.get("cod", 0, type=int) or 0
     de = request.args.get("de", "").strip()
     ate = request.args.get("ate", "").strip()
-    raw_ordem = request.args.get("ordem", "recentes")
     hoje = dt.date.today().isoformat()
+
+    rec_sort, rec_dir = resolve_sort(
+        ("id", "venc", "cliente", "forma", "ref", "valor", "status"),
+        "id",
+        "desc",
+        {
+            "recentes": ("id", "desc"),
+            "vencimento": ("venc", "asc"),
+            "maior_valor": ("valor", "desc"),
+        },
+    )
+    led_sort, led_dir = resolve_sort(
+        ("id", "data", "cod", "desc1", "valor"),
+        "id",
+        "desc",
+        {
+            "recentes": ("id", "desc"),
+            "data": ("data", "desc"),
+            "maior_valor": ("valor", "desc"),
+        },
+    )
 
     edit_rec_id = request.args.get("editar_rec", 0, type=int) or 0
     edit_caixa_id = request.args.get("editar_caixa", 0, type=int) or 0
@@ -1390,10 +1715,31 @@ def financeiro():
         "WHERE " + " AND ".join(rec_where) + " ORDER BY r.id DESC"
     )
     receivables = rows(rec_sql, tuple(rec_params))
-    if raw_ordem == "vencimento":
-        receivables.sort(key=lambda x: ((x.get("venc") or "9999-12-31"), -int(x["id"])))
-    elif raw_ordem == "maior_valor":
-        receivables.sort(key=lambda x: (parse_valor(x.get("valorl") or x.get("valorv")), int(x["id"])), reverse=True)
+
+    def rec_status_rank(r: dict) -> int:
+        if r.get("datapg"):
+            return 2
+        if r.get("venc") and str(r.get("venc")) < hoje:
+            return 0
+        return 1
+
+    if rec_sort == "venc":
+        sort_records(receivables, rec_dir, "date", lambda x: x.get("venc"))
+    elif rec_sort == "cliente":
+        sort_records(receivables, rec_dir, "text", lambda x: x.get("cliente"))
+    elif rec_sort == "forma":
+        sort_records(receivables, rec_dir, "text", lambda x: x.get("forma"))
+    elif rec_sort == "ref":
+        sort_records(receivables, rec_dir, "text", lambda x: x.get("ref"))
+    elif rec_sort == "valor":
+        sort_records(receivables, rec_dir, "num", lambda x: parse_valor(x.get("valorl") or x.get("valorv")))
+    elif rec_sort == "status":
+        receivables.sort(
+            key=lambda x: (rec_status_rank(x), str(x.get("datapg") or x.get("venc") or ""), -int(x["id"])),
+            reverse=(rec_dir == "desc"),
+        )
+    elif rec_dir == "asc":
+        receivables.reverse()
 
     total_aberto = 0.0
     count_aberto = 0
@@ -1426,14 +1772,20 @@ def financeiro():
         led_params.append(ate)
     if q and tab == "caixa":
         like = f"%{q}%"
-        led_where.append("(desc1 LIKE ? OR desc2 LIKE ?)")
-        led_params.extend([like, like])
+        led_where.append("(CAST(id AS TEXT) LIKE ? OR desc1 LIKE ? OR desc2 LIKE ?)")
+        led_params.extend([like, like, like])
 
     entries = rows("SELECT * FROM ledger WHERE " + " AND ".join(led_where) + " ORDER BY id DESC", tuple(led_params))
-    if raw_ordem == "data":
-        entries.sort(key=lambda x: ((x.get("data") or ""), int(x["id"])), reverse=True)
-    elif raw_ordem == "maior_valor":
-        entries.sort(key=lambda x: (float(x.get("valor") or 0), int(x["id"])), reverse=True)
+    if led_sort == "data":
+        sort_records(entries, led_dir, "date", lambda x: x.get("data"))
+    elif led_sort == "cod":
+        sort_records(entries, led_dir, "num", lambda x: int(x.get("cod") or 1))
+    elif led_sort == "desc1":
+        sort_records(entries, led_dir, "text", lambda x: x.get("desc1"))
+    elif led_sort == "valor":
+        sort_records(entries, led_dir, "num", lambda x: float(x.get("valor") or 0))
+    elif led_dir == "asc":
+        entries.reverse()
 
     total_entradas = sum(float(x.get("valor") or 0) for x in entries if int(x.get("cod") or 1) == 1)
     total_saidas = sum(float(x.get("valor") or 0) for x in entries if int(x.get("cod") or 1) == 2)
@@ -1450,21 +1802,37 @@ def financeiro():
         l = rows("SELECT * FROM ledger WHERE id = ?", (edit_caixa_id,))
         edit_ledger = l[0] if l else None
 
+    filter_cli_dentist = None
+    if ccli:
+        fc = rows("SELECT id, nome FROM dentists WHERE id = ?", (ccli,))
+        filter_cli_dentist = fc[0] if fc else None
+
+    filter_forma = None
+    if cfor:
+        ff = rows("SELECT id, desc FROM e10_misc WHERE id = ?", (cfor,))
+        filter_forma = ff[0] if ff else None
+
+    active_sort = led_sort if tab == "caixa" else rec_sort
+    active_dir = led_dir if tab == "caixa" else rec_dir
+
     return render_template(
         "financeiro.html",
         nav="financeiro",
         breadcrumb="Financeiro / Livro Caixa" if tab == "caixa" else "Financeiro / Contas a Receber",
-        page_title="Financeiro — Evolução Lab",
+        page_title="Financeiro e Livro Caixa — Evolução Lab",
         notice=get_notice(),
         tab=tab,
         q=q,
         recFilter=rec_filter,
         ccli=ccli,
         cfor=cfor,
+        filterCliDentist=filter_cli_dentist,
+        filterForma=filter_forma,
         codFilter=cod_filter,
         de=de,
         ate=ate,
-        ordem=raw_ordem,
+        sort=active_sort,
+        dir=active_dir,
         hoje=hoje,
         receivables=receivables,
         recTotals={
@@ -1610,6 +1978,10 @@ def agenda():
         tab = "agenda"
     hoje = dt.date.today().isoformat()
 
+    ag_sort, ag_dir = resolve_sort(("id", "data", "hora", "desc1"), "id", "desc")
+    con_sort, con_dir = resolve_sort(("nome", "cid", "obs"), "nome", "asc")
+    cer_sort, cer_dir = resolve_sort(("id", "reg", "dentista", "paciente", "cor", "desc1"), "id", "desc")
+
     edit_agenda_id = request.args.get("editar_agenda", type=int) or 0
     edit_contact_id = request.args.get("editar", type=int) or 0
     edit_ceramic_id = request.args.get("editar_ceramica", type=int) or 0
@@ -1637,6 +2009,14 @@ def agenda():
         ag_where.append("(desc1 LIKE ? OR desc2 LIKE ? OR desc3 LIKE ?)")
         ag_params.extend([like, like, like])
     agenda_items = rows("SELECT * FROM agenda WHERE " + " AND ".join(ag_where) + " ORDER BY id DESC", tuple(ag_params))
+    if ag_sort == "data":
+        sort_records(agenda_items, ag_dir, "date", lambda x: x.get("data"))
+    elif ag_sort == "hora":
+        sort_records(agenda_items, ag_dir, "num", lambda x: float(x.get("hora") or 0))
+    elif ag_sort == "desc1":
+        sort_records(agenda_items, ag_dir, "text", lambda x: x.get("desc1"))
+    elif ag_dir == "asc":
+        agenda_items.reverse()
 
     c_where = ["1=1"]
     c_params: list = []
@@ -1650,6 +2030,12 @@ def agenda():
         c_where.append("(nome LIKE ? OR cid LIKE ? OR foner LIKE ? OR fonec LIKE ? OR fonece LIKE ? OR obs LIKE ?)")
         c_params.extend([like, like, like, like, like, like])
     contacts = rows("SELECT * FROM contacts WHERE " + " AND ".join(c_where) + " ORDER BY nome", tuple(c_params))
+    if con_sort == "cid":
+        sort_records(contacts, con_dir, "text", lambda x: x.get("cid"))
+    elif con_sort == "obs":
+        sort_records(contacts, con_dir, "text", lambda x: x.get("obs"))
+    else:
+        sort_records(contacts, con_dir, "text", lambda x: x.get("nome"))
 
     cer_where = ["1=1"]
     cer_params: list = []
@@ -1673,6 +2059,18 @@ def agenda():
         "WHERE " + " AND ".join(cer_where) + " ORDER BY e.id DESC",
         tuple(cer_params),
     )
+    if cer_sort == "reg":
+        sort_records(ceramics, cer_dir, "num", lambda x: int(x.get("reg") or 0))
+    elif cer_sort == "dentista":
+        sort_records(ceramics, cer_dir, "text", lambda x: x.get("dentista"))
+    elif cer_sort == "paciente":
+        sort_records(ceramics, cer_dir, "text", lambda x: x.get("paciente"))
+    elif cer_sort == "cor":
+        sort_records(ceramics, cer_dir, "text", lambda x: x.get("cor"))
+    elif cer_sort == "desc1":
+        sort_records(ceramics, cer_dir, "text", lambda x: x.get("desc1"))
+    elif cer_dir == "asc":
+        ceramics.reverse()
 
     contact_cidades = [r["cid"] for r in rows("SELECT DISTINCT TRIM(cid) AS cid FROM contacts WHERE TRIM(COALESCE(cid,'')) != '' ORDER BY cid")]
 
@@ -1692,6 +2090,18 @@ def agenda():
         "comCorCount": sum(1 for k in ceramics if bool(k.get("cor"))),
     }
 
+    filter_dentist = None
+    if cdent:
+        fd = rows("SELECT id, nome FROM dentists WHERE id = ?", (cdent,))
+        filter_dentist = fd[0] if fd else None
+    filter_color = None
+    if ccor:
+        fc = rows("SELECT id, cor FROM colors WHERE id = ?", (ccor,))
+        filter_color = fc[0] if fc else None
+
+    active_sort = con_sort if tab == "telefones" else cer_sort if tab == "ceramica" else ag_sort
+    active_dir = con_dir if tab == "telefones" else cer_dir if tab == "ceramica" else ag_dir
+
     return render_template(
         "agenda.html",
         nav="agenda",
@@ -1700,7 +2110,7 @@ def agenda():
             "telefones": "Agenda e Fones / Telefones",
             "ceramica": "Agenda e Fones / Queima de Cerâmica",
         }[tab],
-        page_title="Agenda e Telefones — Evolução Lab",
+        page_title="Agenda, Telefones e Cerâmica — Evolução Lab",
         notice=get_notice(),
         tab=tab,
         q=q,
@@ -1708,8 +2118,12 @@ def agenda():
         onlyCel=only_cel,
         cdent=cdent,
         ccor=ccor,
+        filterDentist=filter_dentist,
+        filterColor=filter_color,
         de=de,
         ate=ate,
+        sort=active_sort,
+        dir=active_dir,
         hoje=hoje,
         agenda=agenda_items,
         agendaSummary=agenda_summary,

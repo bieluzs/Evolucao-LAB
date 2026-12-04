@@ -230,8 +230,8 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
     <div id="via<%= viaNum %>" class="nota">
       <div class="via-tag mono"><%= viaNum === 1 ? '1ª VIA — DENTISTA' : '2ª VIA — LABORATÓRIO' %></div>
       <div class="nota-header">
-        <h1>EVOLUÇÃO — Laboratório de Prótese Dentária</h1>
-        <div class="sub">Rua Franca, 110 · Centro · Andradas/MG</div>
+        <h1><%= lab.nome %></h1>
+        <% if (lab.linhaCompleta) { %><div class="sub"><%= lab.linhaCompleta %></div><% } %>
         <div class="num-nota mono">NOTA DE SERVIÇOS — Nº <%= o.id %></div>
       </div>
 

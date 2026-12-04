@@ -181,8 +181,8 @@ body{margin:0;font:13.5px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--b
     <div id="via{{ via_num }}" class="nota">
       <div class="via-tag mono">{{ '1ª VIA — DENTISTA' if via_num == 1 else '2ª VIA — LABORATÓRIO' }}</div>
       <div class="nota-header">
-        <h1>EVOLUÇÃO — Laboratório de Prótese Dentária</h1>
-        <div class="sub">Rua Franca, 110 · Centro · Andradas/MG</div>
+        <h1>{{ lab.nome }}</h1>
+        {% if lab.linhaCompleta %}<div class="sub">{{ lab.linhaCompleta }}</div>{% endif %}
         <div class="num-nota mono">NOTA DE SERVIÇOS — Nº {{ o.id }}</div>
       </div>
 

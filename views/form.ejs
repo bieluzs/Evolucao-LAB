@@ -3,7 +3,6 @@
 <div class="page-head">
   <div>
     <h1><%= o ? `Registro nº ${o.id}` : 'Novo Pedido' %></h1>
-    <p><%= o ? 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' : 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota em 2 vias.' %></p>
   </div>
   <div class="page-actions">
     <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
@@ -29,19 +28,19 @@
 
   <div class="grid-4">
     <div>
-      <label>Data de Entrada</label>
-      <input type="date" name="datae" value="<%= o ? (o.datae || '') : hoje %>">
+      <label for="datae">Data de Entrada</label>
+      <input id="datae" type="date" name="datae" value="<%= o ? (o.datae || '') : hoje %>">
     </div>
     <div>
-      <label>Data de Entrega</label>
-      <input type="date" id="datas" name="datas" value="<%= o ? (o.datas || '') : '' %>">
+      <label for="datas">Data de Entrega</label>
+      <input id="datas" type="date" name="datas" value="<%= o ? (o.datas || '') : '' %>">
     </div>
     <div>
-      <label>Valor do Serviço (R$)</label>
+      <label for="valorInput">Valor do Serviço (R$)</label>
       <input id="valorInput" name="valor" class="mono" placeholder="Ex.: 200,00" value="<%= o ? o.valor : '' %>">
     </div>
     <div>
-      <label>Observação / Situação</label>
+      <label for="obs">Observação / Situação</label>
       <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="<%= o ? o.obs : 'EM ANDAMENTO' %>">
       <datalist id="obs-list">
         <option value="OK">
@@ -54,9 +53,9 @@
 
   <div class="grid-2" style="margin-top:4px">
     <div>
-      <label>Dentista (Cliente)</label>
+      <label for="dentSelect">Dentista (Cliente)</label>
       <div style="display:grid;grid-template-columns:150px 1fr;gap:8px">
-        <input id="dentFilter" type="text" placeholder="Filtrar cód/nome..." title="Digite o código ou parte do nome para localizar rápido">
+        <input id="dentFilter" type="text" aria-label="Filtrar dentista por código ou nome" placeholder="Filtrar cód/nome...">
         <select id="dentSelect" name="cdent" required>
           <option value="">Selecione o dentista...</option>
           <% for (const d of dentistas) { %>
@@ -64,11 +63,10 @@
           <% } %>
         </select>
       </div>
-      <div class="sub">Dica: digite o código (ex.: <span class="mono">148</span>) ou nome à esquerda para localizar na hora.</div>
     </div>
 
     <div>
-      <label>
+      <label for="pacSearch">
         Paciente
         <span id="pacBadge" class="sub mono" style="margin-left:6px">
           <% if (initPacId) { %>(Cód. selecionado: <%= initPacId %>)<% } else { %>(Digite o código ex.: 3832 ou nome)<% } %>
@@ -79,28 +77,27 @@
         <input id="pacSearch" name="paciente" autocomplete="off" placeholder="Digite código (ex: 3832) ou nome do paciente..." value="<%= initPacName %>" required>
         <div id="pacList" class="combo-list" role="listbox" aria-label="Pacientes encontrados"></div>
       </div>
-      <div class="sub">Se o código ou nome ainda não existir, um novo paciente será cadastrado automaticamente.</div>
     </div>
   </div>
 
   <div class="grid-2">
     <div>
-      <label>Serviço — Linha 1</label>
-      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="<%= o ? o.desc1 : (presetService ? presetService.desc1 : '') %>">
+      <label for="desc1">Serviço — Linha 1</label>
+      <input id="desc1" name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="<%= o ? o.desc1 : (presetService ? presetService.desc1 : '') %>">
     </div>
     <div>
-      <label>Serviço — Linha 2 (complemento / elementos)</label>
-      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="<%= o ? o.desc2 : (presetService ? presetService.desc2 : '') %>">
+      <label for="desc2">Serviço — Linha 2 (complemento / elementos)</label>
+      <input id="desc2" name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="<%= o ? o.desc2 : (presetService ? presetService.desc2 : '') %>">
     </div>
   </div>
 
   <div class="grid-3" style="align-items:end">
     <div>
-      <label>Peso da Grama (R$ ou g)</label>
+      <label for="pesoGramaInput">Peso da Grama (R$ ou g)</label>
       <input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="<%= o ? o.pesoGrama : '' %>">
     </div>
     <div>
-      <label>Peso da Peça (g)</label>
+      <label for="pesoPecaInput">Peso da Peça (g)</label>
       <input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="<%= o ? o.pesoPeca : '' %>">
     </div>
     <div>
@@ -110,8 +107,8 @@
 
   <div class="grid-4">
     <div>
-      <label>Cor</label>
-      <select name="scor">
+      <label for="scor">Cor</label>
+      <select id="scor" name="scor">
         <option value="0">— Não informada —</option>
         <% if (o && o.scor > 0 && !hasActiveCor) { %>
           <option value="<%= o.scor %>" selected><%= o.scor %> · <%= o.cor || 'Histórica' %> (Oculta)</option>
@@ -122,8 +119,8 @@
       </select>
     </div>
     <div>
-      <label>Antagônico</label>
-      <select name="canta">
+      <label for="canta">Antagônico</label>
+      <select id="canta" name="canta">
         <option value="0">— Não informado —</option>
         <% for (const a of antagonicos) { %>
           <option value="<%= a.id %>" <%= o && o.canta === a.id ? 'selected' : '' %>><%= a.anta %></option>
@@ -131,8 +128,8 @@
       </select>
     </div>
     <div>
-      <label>Relação em Cera</label>
-      <select name="ccera">
+      <label for="ccera">Relação em Cera</label>
+      <select id="ccera" name="ccera">
         <option value="0">— Não informado —</option>
         <% for (const w of ceras) { %>
           <option value="<%= w.id %>" <%= o && o.ccera === w.id ? 'selected' : '' %>><%= w.cera %></option>
@@ -140,8 +137,8 @@
       </select>
     </div>
     <div>
-      <label>Metal</label>
-      <select name="cmetal">
+      <label for="cmetal">Metal</label>
+      <select id="cmetal" name="cmetal">
         <option value="0">— Não informado —</option>
         <% if (o && o.cmetal > 0 && !hasActiveMetal) { %>
           <option value="<%= o.cmetal %>" selected><%= o.cmetal %> · <%= o.metal || 'Histórico' %> (Inativo)</option>
