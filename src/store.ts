@@ -297,6 +297,47 @@ const DEFAULT_LAB_CONFIG: LabConfig = {
 const DEFAULT_ACTIVE_METAL_IDS = new Set([1, 2, 3, 4, 6]);
 
 const dataDir = path.resolve(process.cwd(), 'data');
+
+/* ----- Cidades: padroniza grafia para nao aparecer a mesma cidade varias vezes ----- */
+const UF_CODES = new Set(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']);
+const CITY_FIXES: Record<string, string> = {
+  'POCOS DE CLADAS': 'POCOS DE CALDAS',
+  'SAO APULO': 'SAO PAULO',
+  'SAO PAO PAULO': 'SAO PAULO',
+  '55O DE JANEIRO': 'RIO DE JANEIRO',
+};
+const KNOWN_CITY_UF: Record<string, string> = {
+  'SAO PAULO': 'SP',
+  'RIO DE JANEIRO': 'RJ',
+  'POCOS DE CALDAS': 'MG',
+  'ANDRADAS': 'MG',
+  'SAO JOSE DOS CAMPOS': 'SP',
+  'CAMPINAS': 'SP',
+  'BELO HORIZONTE': 'MG',
+};
+
+function normText(s: string | undefined | null): string {
+  return String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+export function canonCity(rawCity: string | undefined | null, rawUf?: string | null): { cid: string; uf: string } {
+  let city = normText(rawCity);
+  let uf = normText(rawUf);
+  const idx = city.lastIndexOf(' ');
+  if (idx > 0) {
+    const tail = city.slice(idx + 1);
+    if (UF_CODES.has(tail) && tail === uf) city = city.slice(0, idx);
+  }
+  city = CITY_FIXES[city] ?? city;
+  if (KNOWN_CITY_UF[city]) uf = KNOWN_CITY_UF[city];
+  return { cid: city, uf };
+}
+
 const seedPath = path.join(dataDir, 'seed.json');
 const runtimePath = path.join(dataDir, 'runtime_changes.json');
 
@@ -1342,13 +1383,14 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
 
   const cidadesSet = new Set<string>();
   for (const d of dentistById.values()) {
-    if (d.cid.trim()) cidadesSet.add(d.cid.trim());
+    const cc = canonCity(d.cid).cid;
+    if (cc) cidadesSet.add(cc);
   }
   const cidades = Array.from(cidadesSet).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   const qLower = (filter.q ?? '').trim().toLowerCase();
   const num = /^\d+$/.test((filter.q ?? '').trim()) ? Number((filter.q ?? '').trim()) : -1;
-  const cidFilter = (filter.cid ?? '').trim().toUpperCase();
+  const cidFilter = canonCity(filter.cid).cid;
   const status = filter.status ?? 'todos';
   const sort = filter.sort ?? 'nome';
   const dir = filter.dir ?? 'asc';
@@ -1365,7 +1407,7 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
       };
     })
     .filter((d) => {
-      if (cidFilter && d.cid.trim().toUpperCase() !== cidFilter) return false;
+      if (cidFilter && canonCity(d.cid).cid !== cidFilter) return false;
       if (status === 'pendentes' && d.pendentesCount === 0) return false;
       if (status === 'sem_pendentes' && d.pendentesCount > 0) return false;
       if (!qLower) return true;
@@ -1535,8 +1577,8 @@ export function saveDentist(input: Partial<Dentist> & { id?: string | number }):
     bairro: (input.bairro ?? '').trim().toUpperCase(),
     cep1: (input.cep1 ?? '').trim(),
     cep2: (input.cep2 ?? '').trim(),
-    cid: (input.cid ?? '').trim().toUpperCase(),
-    uf: (input.uf ?? '').trim().toUpperCase(),
+    cid: canonCity(input.cid, input.uf).cid,
+    uf: canonCity(input.cid, input.uf).uf,
     fone: (input.fone ?? '').trim(),
     coml: (input.coml ?? '').trim(),
     endcob: (input.endcob ?? '').trim().toUpperCase(),
@@ -2048,7 +2090,8 @@ export function getContact(id: number): Contact | null {
 export function getContactCities(): string[] {
   const set = new Set<string>();
   for (const c of contactsMap.values()) {
-    if (c.cid.trim()) set.add(c.cid.trim());
+    const cc = canonCity(c.cid).cid;
+    if (cc) set.add(cc);
   }
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
@@ -2063,10 +2106,10 @@ export function listContacts(
   dir: SortDir = 'asc'
 ): Contact[] {
   const qLower = q.trim().toLowerCase();
-  const cidUpper = cid.trim().toUpperCase();
+  const cidUpper = canonCity(cid).cid;
   return Array.from(contactsMap.values())
     .filter((c) => {
-      if (cidUpper && c.cid.trim().toUpperCase() !== cidUpper) return false;
+      if (cidUpper && canonCity(c.cid).cid !== cidUpper) return false;
       if (onlyCel && !c.fonece.trim()) return false;
       if (!qLower) return true;
       return (
@@ -2099,8 +2142,8 @@ export function saveContact(input: Partial<Contact> & { id?: string | number }):
     bairro: (input.bairro !== undefined ? input.bairro : (existing?.bairro ?? '')).trim().toUpperCase(),
     cep1: (input.cep1 !== undefined ? input.cep1 : (existing?.cep1 ?? '')).trim(),
     cep2: (input.cep2 !== undefined ? input.cep2 : (existing?.cep2 ?? '')).trim(),
-    cid: (input.cid !== undefined ? input.cid : (existing?.cid ?? '')).trim().toUpperCase(),
-    uf: (input.uf !== undefined ? input.uf : (existing?.uf ?? '')).trim().toUpperCase(),
+    cid: canonCity(input.cid !== undefined ? input.cid : existing?.cid, input.uf !== undefined ? input.uf : existing?.uf).cid,
+    uf: canonCity(input.cid !== undefined ? input.cid : existing?.cid, input.uf !== undefined ? input.uf : existing?.uf).uf,
     foner: (input.foner !== undefined ? input.foner : (existing?.foner ?? '')).trim(),
     fonec: (input.fonec !== undefined ? input.fonec : (existing?.fonec ?? '')).trim(),
     fonece: (input.fonece !== undefined ? input.fonece : (existing?.fonece ?? '')).trim(),

@@ -701,14 +701,20 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Auto-shutdown do processo Python quando a janela do aplicativo for fechada
+// Auto-shutdown do processo Python quando a janela do aplicativo for fechada.
+// O aviso de saida acontece tambem a cada navegacao; o servidor so encerra se
+// nenhuma pagina nova enviar sinal de vida logo depois (ver /api/janela-fechada).
 (function() {
   function pingHeartbeat() {
     fetch('/api/heartbeat', { method: 'POST', keepalive: true }).catch(function() {});
   }
   pingHeartbeat();
   setInterval(pingHeartbeat, 3000);
-  window.addEventListener('beforeunload', function() {
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) pingHeartbeat();
+  });
+  window.addEventListener('pageshow', pingHeartbeat);
+  window.addEventListener('pagehide', function() {
     if (navigator.sendBeacon) {
       navigator.sendBeacon('/api/janela-fechada');
     }

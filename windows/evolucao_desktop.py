@@ -30,6 +30,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file
 
+import consolidacao
+
 # ---------------------------------------------------------------------------
 # Caminhos: quando compilado pelo PyInstaller, `sys.executable` aponta para
 # o `.exe` e `sys._MEIPASS` guarda os templates embutidos.
@@ -103,6 +105,24 @@ def ensure_schema() -> None:
             c.execute(
                 "INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES('metals_default_filtered_v1', '1')"
             )
+
+        # Junta duplicados e padroniza cidades (uma unica vez por banco).
+        # Faz uma copia de seguranca antes e, se algo falhar, desfaz tudo.
+        already = c.execute(
+            "SELECT 1 FROM evolucao_meta WHERE chave = ?", (consolidacao.META_FLAG,)
+        ).fetchone()
+        if not already:
+            c.commit()
+            try:
+                BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(DB_PATH, BACKUP_DIR / "evolucao-antes-da-consolidacao.db")
+            except OSError:
+                pass
+            try:
+                consolidacao.consolidar_uma_vez(c)
+                c.commit()
+            except Exception:
+                c.rollback()
 
         # Limpar pedidos passados (garantir data de entrega e obs OK)
         c.execute("""
@@ -299,6 +319,27 @@ def append_ok_param(target: str, ok_key: str) -> str:
     qs = dict(parse_qsl(parsed.query, keep_blank_values=True))
     qs["ok"] = ok_key
     return urlunsplit(("", "", parsed.path, urlencode(qs), ""))
+
+
+def city_options(table: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Cidades unicas (sem repetir por acento/maiuscula/espaco/UF colada) e as
+    grafias cruas do banco que pertencem a cada uma."""
+    variants: dict[str, set[str]] = {}
+    for r in rows(f"SELECT DISTINCT TRIM(COALESCE(cid,'')) AS cid FROM {table}"):
+        raw = r["cid"]
+        if not raw:
+            continue
+        canon = consolidacao.canon_city(raw, "")[0]
+        variants.setdefault(canon, set()).add(raw.upper())
+    cities = sorted(variants, key=lambda x: x)
+    return cities, {k: sorted(v) for k, v in variants.items()}
+
+
+def city_filter_values(table: str, selected: str) -> list[str]:
+    """Todas as grafias do banco equivalentes a cidade escolhida no filtro."""
+    _, variants = city_options(table)
+    canon = consolidacao.canon_city(selected, "")[0]
+    return variants.get(canon) or [selected.upper()]
 
 
 TRANSIENT_PARAMS = {
@@ -1183,7 +1224,7 @@ def dentistas():
         res = rows("SELECT * FROM dentists WHERE id = ?", (editar,))
         edit_dentist = res[0] if res else None
 
-    cidades = [r["cid"] for r in rows("SELECT DISTINCT TRIM(cid) AS cid FROM dentists WHERE TRIM(COALESCE(cid,'')) != '' ORDER BY cid")]
+    cidades, _ = city_options("dentists")
 
     sql = """
     SELECT d.*,
@@ -1196,8 +1237,9 @@ def dentistas():
     """
     params: list = []
     if cid:
-        sql += " AND UPPER(TRIM(COALESCE(d.cid,''))) = ?"
-        params.append(cid.upper())
+        _vals = city_filter_values("dentists", cid)
+        sql += " AND UPPER(TRIM(COALESCE(d.cid,''))) IN (" + ",".join("?" for _ in _vals) + ")"
+        params.extend(_vals)
     if q:
         num = int(q) if q.isdigit() else -1
         like = f"%{q}%"
@@ -1279,8 +1321,8 @@ def salvar_dentista():
             (f.get("bairro") or "").strip().upper(),
             (f.get("cep1") or "").strip(),
             (f.get("cep2") or "").strip(),
-            (f.get("cid") or "").strip().upper(),
-            (f.get("uf") or "").strip().upper(),
+            consolidacao.canon_city(f.get("cid"), f.get("uf"))[0],
+            consolidacao.canon_city(f.get("cid"), f.get("uf"))[1],
             (f.get("fone") or "").strip(),
             (f.get("coml") or "").strip(),
             (f.get("endcob") or "").strip().upper(),
@@ -2052,8 +2094,9 @@ def agenda():
     c_where = ["1=1"]
     c_params: list = []
     if cid and tab == "telefones":
-        c_where.append("UPPER(TRIM(COALESCE(cid,''))) = ?")
-        c_params.append(cid.upper())
+        _vals = city_filter_values("contacts", cid)
+        c_where.append("UPPER(TRIM(COALESCE(cid,''))) IN (" + ",".join("?" for _ in _vals) + ")")
+        c_params.extend(_vals)
     if only_cel and tab == "telefones":
         c_where.append("TRIM(COALESCE(fonece,'')) != ''")
     if q and tab == "telefones":
@@ -2103,7 +2146,7 @@ def agenda():
     elif cer_dir == "asc":
         ceramics.reverse()
 
-    contact_cidades = [r["cid"] for r in rows("SELECT DISTINCT TRIM(cid) AS cid FROM contacts WHERE TRIM(COALESCE(cid,'')) != '' ORDER BY cid")]
+    contact_cidades, _ = city_options("contacts")
 
     agenda_summary = {
         "total": len(agenda_items),
@@ -2236,8 +2279,8 @@ def salvar_contato():
             field("bairro", True),
             field("cep1", False),
             field("cep2", False),
-            field("cid", True),
-            field("uf", True),
+            consolidacao.canon_city(field("cid"), field("uf"))[0],
+            consolidacao.canon_city(field("cid"), field("uf"))[1],
             field("foner", False),
             field("fonec", False),
             field("fonece", False),
@@ -2355,24 +2398,42 @@ def api_pacientes():
     return jsonify({"r": [{"id": x["id"], "paciente": x["paciente"]} for x in items]})
 
 
+_START_TIME = time.time()
 _last_heartbeat = time.time()
+_heartbeat_seen = False
+_last_beacon = 0.0
 _browser_proc: subprocess.Popen | None = None
+
+# Tempos (segundos). Generosos de proposito: navegadores atrasam timers de
+# abas em segundo plano/minimizadas, e paginas pesadas podem demorar a abrir.
+CLOSE_GRACE_SECONDS = 25      # espera apos o aviso de "janela fechada"
+IDLE_SHUTDOWN_SECONDS = 300   # sem nenhum sinal de vida da janela
+NEVER_OPENED_SECONDS = 180    # janela nunca abriu
 
 
 @app.route("/api/heartbeat", methods=["GET", "POST"])
 def api_heartbeat():
-    global _last_heartbeat
+    global _last_heartbeat, _heartbeat_seen
     _last_heartbeat = time.time()
+    _heartbeat_seen = True
     return jsonify({"ok": True})
 
 
 @app.route("/api/janela-fechada", methods=["POST"])
 def api_janela_fechada():
-    """Recebe beacon quando a janela for fechada pelo usuário."""
+    """Aviso de que uma pagina foi descarregada.
+
+    Isso acontece a CADA clique/navegacao, nao so ao fechar a janela. Por isso
+    o servidor NUNCA encerra na hora: espera e so encerra se nenhuma pagina
+    nova mandar sinal de vida depois do aviso.
+    """
+    global _last_beacon
+    beacon_time = time.time()
+    _last_beacon = beacon_time
+
     def delayed_exit():
-        time.sleep(1.8)
-        # Se nenhuma outra página da aplicação enviou ping recente, encerra o processo
-        if time.time() - _last_heartbeat >= 1.5:
+        time.sleep(CLOSE_GRACE_SECONDS)
+        if _last_heartbeat < beacon_time:
             os._exit(0)
 
     threading.Thread(target=delayed_exit, daemon=True).start()
@@ -2417,17 +2478,20 @@ def open_app_window(url: str) -> None:
 
 
 def start_window_watchdog() -> None:
-    """Monitora a atividade da janela e encerra evolucao.exe se todas as janelas forem fechadas."""
+    """Encerra o programa quando a janela some de vez (sem sinal de vida).
+
+    Nao depende do processo do Edge/Chrome: quando ja existe um navegador
+    aberto, o `msedge --app` entrega a janela ao processo existente e termina
+    na hora, o que antes derrubava o servidor depois de alguns segundos.
+    """
     def watchdog_loop():
-        # Tolerância inicial de 16 segundos para inicialização do navegador
-        time.sleep(16)
         while True:
-            time.sleep(3)
-            # Se o processo da janela Edge/Chrome fechou
-            if _browser_proc and _browser_proc.poll() is not None:
-                os._exit(0)
-            # Se não recebeu heartbeat há mais de 9 segundos (janela fechada sem beacon ou kill)
-            if time.time() - _last_heartbeat > 9:
+            time.sleep(5)
+            now = time.time()
+            if _heartbeat_seen:
+                if now - _last_heartbeat > IDLE_SHUTDOWN_SECONDS:
+                    os._exit(0)
+            elif now - _START_TIME > NEVER_OPENED_SECONDS:
                 os._exit(0)
 
     threading.Thread(target=watchdog_loop, daemon=True).start()
