@@ -3,11 +3,12 @@
 <div class="page-head">
   <div>
     <h1><%= o ? `Registro nº ${o.id}` : 'Novo Pedido' %></h1>
-    <p><%= o ? 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' : 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota.' %></p>
+    <p><%= o ? 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' : 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota em 2 vias.' %></p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div class="page-actions">
     <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
     <% if (o) { %>
+      <a href="/nota/<%= o.id %>" class="btn btn-sec">Abrir Nota Atual</a>
       <form method="post" action="/pedido/<%= o.id %>/excluir" style="margin:0" onsubmit="return confirm('Confirma excluir o registro nº <%= o.id %>? Esta ação não pode ser desfeita.');">
         <button type="submit" class="btn btn-danger">Excluir Registro</button>
       </form>
@@ -16,8 +17,11 @@
 </div>
 
 <%
-  const initPacId = o ? (o.cpac || 0) : (presetPatient ? presetPatient.id : 0);
-  const initPacName = o ? (o.paciente || '') : (presetPatient ? presetPatient.paciente : '');
+  const initPacId = o ? o.cpac : (presetPatient ? presetPatient.id : 0);
+  const initPacName = o ? o.paciente : (presetPatient ? presetPatient.paciente : '');
+  const initDentId = o ? o.cdent : (presetDentist ? presetDentist.id : 0);
+  const hasActiveCor = o && cores.some((c) => c.id === o.scor);
+  const hasActiveMetal = o && metais.some((m) => m.id === o.cmetal);
 %>
 
 <form method="post" action="/pedido/salvar" class="panel" id="orderForm">
@@ -30,7 +34,7 @@
     </div>
     <div>
       <label>Data de Entrega</label>
-      <input type="date" id="datas" name="datas" value="<%= o && o.datas ? o.datas : '' %>">
+      <input type="date" id="datas" name="datas" value="<%= o ? (o.datas || '') : '' %>">
     </div>
     <div>
       <label>Valor do Serviço (R$)</label>
@@ -56,11 +60,11 @@
         <select id="dentSelect" name="cdent" required>
           <option value="">Selecione o dentista...</option>
           <% for (const d of dentistas) { %>
-            <option value="<%= d.id %>" data-nome="<%= d.nome.toLowerCase() %>" <%= o && o.cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+            <option value="<%= d.id %>" data-nome="<%= d.nome.toLowerCase() %>" <%= initDentId === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
           <% } %>
         </select>
       </div>
-      <div class="sub">Dica: digite o número (ex.: <span class="mono">148</span>) ou nome no campo à esquerda para selecionar na hora.</div>
+      <div class="sub">Dica: digite o código (ex.: <span class="mono">148</span>) ou nome à esquerda para localizar na hora.</div>
     </div>
 
     <div>
@@ -82,11 +86,11 @@
   <div class="grid-2">
     <div>
       <label>Serviço — Linha 1</label>
-      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="<%= o ? o.desc1 : '' %>">
+      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="<%= o ? o.desc1 : (presetService ? presetService.desc1 : '') %>">
     </div>
     <div>
       <label>Serviço — Linha 2 (complemento / elementos)</label>
-      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="<%= o ? o.desc2 : '' %>">
+      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="<%= o ? o.desc2 : (presetService ? presetService.desc2 : '') %>">
     </div>
   </div>
 
@@ -109,13 +113,13 @@
       <label>Cor</label>
       <select name="scor">
         <option value="0">— Não informada —</option>
+        <% if (o && o.scor > 0 && !hasActiveCor) { %>
+          <option value="<%= o.scor %>" selected><%= o.scor %> · <%= o.cor || 'Histórica' %> (Oculta)</option>
+        <% } %>
         <% for (const c of cores) { %>
           <option value="<%= c.id %>" <%= o && o.scor === c.id ? 'selected' : '' %>><%= c.id %> · <%= c.cor %></option>
         <% } %>
       </select>
-      <% if (o && o.scor > 0 && !cores.some((c) => c.id === o.scor)) { %>
-        <div class="sub">Registro histórico: <%= o.scor %> · <%= o.cor %></div>
-      <% } %>
     </div>
     <div>
       <label>Antagônico</label>
@@ -139,13 +143,13 @@
       <label>Metal</label>
       <select name="cmetal">
         <option value="0">— Não informado —</option>
+        <% if (o && o.cmetal > 0 && !hasActiveMetal) { %>
+          <option value="<%= o.cmetal %>" selected><%= o.cmetal %> · <%= o.metal || 'Histórico' %> (Inativo)</option>
+        <% } %>
         <% for (const m of metais) { %>
           <option value="<%= m.id %>" <%= o && o.cmetal === m.id ? 'selected' : '' %>><%= m.id %> · <%= m.desc %></option>
         <% } %>
       </select>
-      <% if (o && o.cmetal > 0 && !metais.some((m) => m.id === o.cmetal)) { %>
-        <div class="sub">Metal histórico (inativo): <%= o.cmetal %> · <%= o.metal %></div>
-      <% } %>
     </div>
   </div>
 
@@ -153,15 +157,11 @@
     <button type="submit" name="acao" value="nota" class="btn">Salvar e Emitir Nota (2 Vias)</button>
     <button type="submit" name="acao" value="lista" class="btn btn-sec">Salvar e Voltar ao Livro</button>
     <button type="button" class="btn btn-sec" onclick="marcarEntregue()">Marcar Entregue Hoje</button>
-    <% if (o) { %>
-      <a href="/nota/<%= o.id %>" class="link-clean" style="margin-left:8px">Abrir Nota Atual →</a>
-    <% } %>
   </div>
 </form>
 
 <script>
 (function(){
-  // Filtro rapido de dentista por codigo ou nome
   const dentFilter = document.getElementById('dentFilter');
   const dentSelect = document.getElementById('dentSelect');
   const allDentOpts = Array.from(dentSelect.options).slice(1).map((opt) => ({
@@ -193,7 +193,6 @@
     }
   });
 
-  // Combobox de paciente (busca por codigo ex: 3832 OU por nome)
   const pacInput = document.getElementById('pacSearch');
   const cpacInput = document.getElementById('cpacInput');
   const pacBadge = document.getElementById('pacBadge');
@@ -287,9 +286,9 @@
       e.preventDefault();
       activeIdx = Math.max(activeIdx - 1, 0);
       renderList(items);
-    } else if (e.key === 'Enter' && activeIdx >= 0) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      selectPatient(items[activeIdx]);
+      selectPatient(items[activeIdx >= 0 ? activeIdx : 0]);
     } else if (e.key === 'Escape') {
       closeList();
     }
@@ -303,8 +302,11 @@
 function parseLocalNum(s) {
   let clean = String(s || '').replace(/[^\d,.-]/g, '').trim();
   if (!clean) return NaN;
-  if (clean.includes(',') && clean.includes('.')) clean = clean.replace(/\./g, '').replace(',', '.');
-  else if (clean.includes(',')) clean = clean.replace(',', '.');
+  if (clean.includes(',') && clean.includes('.')) {
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (clean.includes(',')) {
+    clean = clean.replace(',', '.');
+  }
   return Number(clean);
 }
 
@@ -312,8 +314,7 @@ function calcularValorPorPeso() {
   const g = parseLocalNum(document.getElementById('pesoGramaInput').value);
   const p = parseLocalNum(document.getElementById('pesoPecaInput').value);
   if (Number.isFinite(g) && Number.isFinite(p) && g > 0 && p > 0) {
-    const total = g * p;
-    document.getElementById('valorInput').value = total.toLocaleString('pt-BR', {
+    document.getElementById('valorInput').value = (g * p).toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });

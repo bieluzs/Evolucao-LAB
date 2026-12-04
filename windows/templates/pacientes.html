@@ -3,12 +3,45 @@
 <div class="page-head">
   <div>
     <h1>Cadastro de Pacientes</h1>
-    <p>Total de {{ total | intfmt }} pacientes encontrados.</p>
+    <p>Total de {{ total | intfmt }} paciente(s) listado(s) de {{ summary.totalCadastro | intfmt }} cadastrados.</p>
+  </div>
+  <div class="page-actions no-print">
+    <button type="button" class="btn" onclick="toggleDrawer('pacDrawer')">
+      {{ 'Editando #' ~ editPatient.id if editPatient else '+ Cadastrar Paciente' }}
+    </button>
   </div>
 </div>
 
-<div class="panel">
-  <div class="panel-head"><h2>{{ 'Editar Paciente nº ' ~ editPatient.id if editPatient else 'Cadastrar Novo Paciente' }}</h2></div>
+<div class="kpi-strip">
+  <a href="/pacientes?q={{ q | urlencode }}&f={{ filtro }}&ordem={{ 'codigo_desc' if ordem == 'valor' else 'valor' }}" class="kpi {{ 'active' if ordem == 'valor' else '' }}">
+    <div class="lbl">Total Faturado (Filtro)</div>
+    <div class="val" style="color:var(--ok)">R$ {{ summary.totalFaturado | money }}</div>
+    <div class="hint">{{ summary.totalPedidos | intfmt }} pedidos · Ordenar por valor →</div>
+  </a>
+  <a href="/pacientes?f=com_pedidos" class="kpi {{ 'active' if filtro == 'com_pedidos' else '' }}">
+    <div class="lbl">Com Pedidos</div>
+    <div class="val">{{ summary.comPedidos | intfmt }}</div>
+    <div class="hint">Filtrar pacientes com serviço →</div>
+  </a>
+  <a href="/pacientes?f=sem_pedidos" class="kpi {{ 'active' if filtro == 'sem_pedidos' else '' }}">
+    <div class="lbl">Sem Pedidos</div>
+    <div class="val" style="color:var(--muted)">{{ summary.semPedidos | intfmt }}</div>
+    <div class="hint">Filtrar sem vínculo →</div>
+  </a>
+  <a href="/pacientes" class="kpi {{ 'active' if not q and filtro == 'todos' and ordem == 'codigo_desc' else '' }}">
+    <div class="lbl">Total no Cadastro</div>
+    <div class="val">{{ summary.totalCadastro | intfmt }}</div>
+    <div class="hint">Exibir todos os pacientes →</div>
+  </a>
+</div>
+
+<div id="pacDrawer" class="panel drawer-panel" {{ '' if editPatient else 'hidden' }}>
+  <div class="panel-head">
+    <h2>{{ 'Editar Paciente nº ' ~ editPatient.id if editPatient else 'Cadastrar Novo Paciente' }}</h2>
+    {% if not editPatient %}
+      <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('pacDrawer')">Fechar</button>
+    {% endif %}
+  </div>
   <form method="post" action="/pacientes/salvar" class="filter-bar" style="margin-bottom:0">
     <input type="hidden" name="id" value="{{ editPatient.id if editPatient else '' }}">
     <div style="flex:1;min-width:240px">
@@ -16,15 +49,15 @@
       <input name="paciente" placeholder="Ex.: JOAO ALVES" value="{{ editPatient.paciente if editPatient else '' }}" required>
     </div>
     <button type="submit" class="btn">{{ 'Atualizar Paciente' if editPatient else 'Salvar Paciente' }}</button>
-    {% if editPatient %}<a href="/pacientes" class="btn btn-sec">Cancelar</a>{% endif %}
+    {% if editPatient %}<a href="/pacientes" class="btn btn-sec">Cancelar Edição</a>{% endif %}
   </form>
 </div>
 
 <form method="get" action="/pacientes" class="filter-panel">
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar Paciente (Código ou Nome)</label>
-      <input name="q" value="{{ q }}" placeholder="Ex.: JOAO ALVES, 3832...">
+      <label>Buscar Paciente (Código ou Nome — Ctrl+K)</label>
+      <input name="q" data-search-input value="{{ q }}" placeholder="Ex.: JOAO ALVES, 3832...">
     </div>
     <div>
       <label>Filtro de Vínculo</label>
@@ -40,6 +73,7 @@
         <option value="codigo_desc" {{ 'selected' if ordem == 'codigo_desc' else '' }}>Código (mais recentes)</option>
         <option value="nome" {{ 'selected' if ordem == 'nome' else '' }}>Nome (A–Z)</option>
         <option value="pedidos" {{ 'selected' if ordem == 'pedidos' else '' }}>Mais pedidos</option>
+        <option value="valor" {{ 'selected' if ordem == 'valor' else '' }}>Maior faturamento</option>
       </select>
     </div>
     <div style="display:flex;gap:8px">
@@ -51,34 +85,60 @@
 
 <div class="table-wrap">
   <table>
-    <thead><tr><th>Código</th><th>Nome do Paciente</th><th class="num">Pedidos</th><th>Último Serviço</th><th>Ações</th></tr></thead>
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Nome do Paciente</th>
+        <th class="num">Pedidos</th>
+        <th class="num">Total Faturado (R$)</th>
+        <th>Último Serviço</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
     <tbody>
       {% for p in rows %}
         <tr>
-          <td class="mono"><strong>{{ p.id }}</strong></td>
-          <td><strong>{{ p.paciente }}</strong></td>
-          <td class="num">{{ p.totalPedidos }}</td>
-          <td class="mono">{{ p.ultimoPedido | br or '—' }}</td>
+          <td class="mono nowrap"><a href="/?paciente_id={{ p.id }}" class="cell-link">#{{ p.id }}</a></td>
+          <td><a href="/?paciente_id={{ p.id }}" class="cell-link">{{ p.paciente }}</a></td>
+          <td class="num">
+            {% if p.totalPedidos > 0 %}
+              <a href="/?paciente_id={{ p.id }}" class="cell-link">{{ p.totalPedidos | intfmt }}</a>
+            {% else %}0{% endif %}
+          </td>
+          <td class="num">
+            {% if p.totalValor > 0 %}
+              <a href="/?paciente_id={{ p.id }}" class="cell-link">R$ {{ p.totalValor | money }}</a>
+            {% else %}R$ 0,00{% endif %}
+          </td>
+          <td class="mono nowrap">{{ p.ultimoPedido | br or '—' }}</td>
           <td class="action-links">
             <a href="/?paciente_id={{ p.id }}" class="link-clean">Ver Pedidos</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/novo?paciente_id={{ p.id }}" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-            <a href="/pacientes?editar={{ p.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
+            <a href="/pacientes?editar={{ p.id }}{{ '&q=' ~ (q | urlencode) if q else '' }}" class="link-clean" style="color:var(--muted)">Editar</a>
+            {% if p.totalPedidos == 0 %}
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/pacientes/{{ p.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir paciente #{{ p.id }} ({{ p.paciente }})?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
+            {% endif %}
           </td>
         </tr>
-      {% else %}
-        <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Nenhum paciente encontrado.</td></tr>
       {% endfor %}
+      {% if not rows %}
+        <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhum paciente encontrado.</td></tr>
+      {% endif %}
     </tbody>
   </table>
 </div>
 
 <div class="pager">
-  <div class="sub">Página {{ pg }} · Exibindo {{ rows | length }} de {{ total | intfmt }}</div>
+  <div class="sub">Página {{ pg }} · Exibindo {{ rows | length }} de {{ total | intfmt }} · Soma no filtro: <strong class="mono">R$ {{ summary.totalFaturado | money }}</strong></div>
   <div style="display:flex;gap:8px">
-    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/pacientes?q={{ q | urlencode }}&f={{ filtro }}&ordem={{ ordem }}&p={{ pg - 1 }}">← Anteriores</a>{% endif %}
-    {% if mais %}<a class="btn btn-sec btn-sm" href="/pacientes?q={{ q | urlencode }}&f={{ filtro }}&ordem={{ ordem }}&p={{ pg + 1 }}">Próximos →</a>{% endif %}
+    {% set qs = 'q=' ~ (q | urlencode) ~ '&f=' ~ filtro ~ '&ordem=' ~ ordem %}
+    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/pacientes?{{ qs }}&p={{ pg - 1 }}">← Anteriores</a>{% endif %}
+    {% if mais %}<a class="btn btn-sec btn-sm" href="/pacientes?{{ qs }}&p={{ pg + 1 }}">Próximos →</a>{% endif %}
   </div>
 </div>
 {% endblock %}

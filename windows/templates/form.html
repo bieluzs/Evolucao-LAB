@@ -3,11 +3,12 @@
 <div class="page-head">
   <div>
     <h1>{{ 'Registro nº ' ~ o.id if o else 'Novo Pedido' }}</h1>
-    <p>{{ 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' if o else 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota.' }}</p>
+    <p>{{ 'Atualize datas, especificações técnicas, peso, valor ou emita a nota em 2 vias.' if o else 'Preencha os dados do pedido para salvar no livro de registro e gerar a nota em 2 vias.' }}</p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div class="page-actions">
     <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
     {% if o %}
+      <a href="/nota/{{ o.id }}" class="btn btn-sec">Abrir Nota Atual</a>
       <form method="post" action="/pedido/{{ o.id }}/excluir" style="margin:0" onsubmit="return confirm('Confirma excluir o registro nº {{ o.id }}? Esta ação não pode ser desfeita.');">
         <button type="submit" class="btn btn-danger">Excluir Registro</button>
       </form>
@@ -15,20 +16,37 @@
   </div>
 </div>
 
-{% set init_pac_id = o.cpac if o and o.cpac else (presetPatient.id if presetPatient else 0) %}
-{% set init_pac_name = o.paciente if o and o.paciente else (presetPatient.paciente if presetPatient else '') %}
+{% set init_pac_id = o.cpac if o else (presetPatient.id if presetPatient else 0) %}
+{% set init_pac_name = o.paciente if o else (presetPatient.paciente if presetPatient else '') %}
+{% set init_dent_id = o.cdent if o else (presetDentist.id if presetDentist else 0) %}
+{% set has_active_cor = o and (cores | selectattr('id', 'equalto', o.scor) | list | length) > 0 %}
+{% set has_active_metal = o and (metais | selectattr('id', 'equalto', o.cmetal) | list | length) > 0 %}
 
 <form method="post" action="/pedido/salvar" class="panel" id="orderForm">
   <input type="hidden" name="id" value="{{ o.id if o else '' }}">
 
   <div class="grid-4">
-    <div><label>Data de Entrada</label><input type="date" name="datae" value="{{ o.datae or '' if o else hoje }}"></div>
-    <div><label>Data de Entrega</label><input type="date" id="datas" name="datas" value="{{ o.datas or '' if o else '' }}"></div>
-    <div><label>Valor do Serviço (R$)</label><input id="valorInput" name="valor" class="mono" placeholder="Ex.: 200,00" value="{{ o.valor if o else '' }}"></div>
+    <div>
+      <label>Data de Entrada</label>
+      <input type="date" name="datae" value="{{ o.datae or '' if o else hoje }}">
+    </div>
+    <div>
+      <label>Data de Entrega</label>
+      <input type="date" id="datas" name="datas" value="{{ o.datas or '' if o else '' }}">
+    </div>
+    <div>
+      <label>Valor do Serviço (R$)</label>
+      <input id="valorInput" name="valor" class="mono" placeholder="Ex.: 200,00" value="{{ o.valor if o else '' }}">
+    </div>
     <div>
       <label>Observação / Situação</label>
       <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="{{ o.obs if o else 'EM ANDAMENTO' }}">
-      <datalist id="obs-list"><option value="OK"><option value="EM ANDAMENTO"><option value="PAGO"><option value="FOI PAGO"></datalist>
+      <datalist id="obs-list">
+        <option value="OK">
+        <option value="EM ANDAMENTO">
+        <option value="PAGO">
+        <option value="FOI PAGO">
+      </datalist>
     </div>
   </div>
 
@@ -40,11 +58,11 @@
         <select id="dentSelect" name="cdent" required>
           <option value="">Selecione o dentista...</option>
           {% for d in dentistas %}
-            <option value="{{ d.id }}" data-nome="{{ d.nome | lower }}" {{ 'selected' if o and o.cdent == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
+            <option value="{{ d.id }}" data-nome="{{ d.nome | lower }}" {{ 'selected' if init_dent_id == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
           {% endfor %}
         </select>
       </div>
-      <div class="sub">Dica: digite o número (ex.: <span class="mono">148</span>) ou nome no campo à esquerda para selecionar na hora.</div>
+      <div class="sub">Dica: digite o código (ex.: <span class="mono">148</span>) ou nome à esquerda para localizar na hora.</div>
     </div>
 
     <div>
@@ -64,14 +82,28 @@
   </div>
 
   <div class="grid-2">
-    <div><label>Serviço — Linha 1</label><input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="{{ o.desc1 if o else '' }}"></div>
-    <div><label>Serviço — Linha 2 (complemento / elementos)</label><input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="{{ o.desc2 if o else '' }}"></div>
+    <div>
+      <label>Serviço — Linha 1</label>
+      <input name="desc1" maxlength="65" placeholder="Ex.: 2 PONTOS DE SOLDA" value="{{ o.desc1 if o else (presetService.desc1 if presetService else '') }}">
+    </div>
+    <div>
+      <label>Serviço — Linha 2 (complemento / elementos)</label>
+      <input name="desc2" maxlength="65" placeholder="Ex.: NOS DENTES 35-36-37" value="{{ o.desc2 if o else (presetService.desc2 if presetService else '') }}">
+    </div>
   </div>
 
   <div class="grid-3" style="align-items:end">
-    <div><label>Peso da Grama (R$ ou g)</label><input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="{{ o.pesoGrama if o else '' }}"></div>
-    <div><label>Peso da Peça (g)</label><input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="{{ o.pesoPeca if o else '' }}"></div>
-    <div><button type="button" class="btn btn-sec" style="width:100%" onclick="calcularValorPorPeso()">Calcular Valor (Grama × Peça)</button></div>
+    <div>
+      <label>Peso da Grama (R$ ou g)</label>
+      <input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="{{ o.pesoGrama if o else '' }}">
+    </div>
+    <div>
+      <label>Peso da Peça (g)</label>
+      <input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="{{ o.pesoPeca if o else '' }}">
+    </div>
+    <div>
+      <button type="button" class="btn btn-sec" style="width:100%" onclick="calcularValorPorPeso()">Calcular Valor (Grama × Peça)</button>
+    </div>
   </div>
 
   <div class="grid-4">
@@ -79,32 +111,43 @@
       <label>Cor</label>
       <select name="scor">
         <option value="0">— Não informada —</option>
-        {% for c in cores %}<option value="{{ c.id }}" {{ 'selected' if o and o.scor == c.id else '' }}>{{ c.id }} · {{ c.cor }}</option>{% endfor %}
+        {% if o and o.scor > 0 and not has_active_cor %}
+          <option value="{{ o.scor }}" selected>{{ o.scor }} · {{ o.cor or 'Histórica' }} (Oculta)</option>
+        {% endif %}
+        {% for c in cores %}
+          <option value="{{ c.id }}" {{ 'selected' if o and o.scor == c.id else '' }}>{{ c.id }} · {{ c.cor }}</option>
+        {% endfor %}
       </select>
     </div>
     <div>
       <label>Antagônico</label>
       <select name="canta">
         <option value="0">— Não informado —</option>
-        {% for a in antagonicos %}<option value="{{ a.id }}" {{ 'selected' if o and o.canta == a.id else '' }}>{{ a.anta }}</option>{% endfor %}
+        {% for a in antagonicos %}
+          <option value="{{ a.id }}" {{ 'selected' if o and o.canta == a.id else '' }}>{{ a.anta }}</option>
+        {% endfor %}
       </select>
     </div>
     <div>
       <label>Relação em Cera</label>
       <select name="ccera">
         <option value="0">— Não informado —</option>
-        {% for w in ceras %}<option value="{{ w.id }}" {{ 'selected' if o and o.ccera == w.id else '' }}>{{ w.cera }}</option>{% endfor %}
+        {% for w in ceras %}
+          <option value="{{ w.id }}" {{ 'selected' if o and o.ccera == w.id else '' }}>{{ w.cera }}</option>
+        {% endfor %}
       </select>
     </div>
     <div>
       <label>Metal</label>
       <select name="cmetal">
         <option value="0">— Não informado —</option>
-        {% for m in metais %}<option value="{{ m.id }}" {{ 'selected' if o and o.cmetal == m.id else '' }}>{{ m.id }} · {{ m.desc }}</option>{% endfor %}
+        {% if o and o.cmetal > 0 and not has_active_metal %}
+          <option value="{{ o.cmetal }}" selected>{{ o.cmetal }} · {{ o.metal or 'Histórico' }} (Inativo)</option>
+        {% endif %}
+        {% for m in metais %}
+          <option value="{{ m.id }}" {{ 'selected' if o and o.cmetal == m.id else '' }}>{{ m.id }} · {{ m.desc }}</option>
+        {% endfor %}
       </select>
-      {% if o and o.cmetal > 0 and o.cmetal not in (metais | map(attribute='id') | list) %}
-        <div class="sub">Metal histórico (inativo): {{ o.cmetal }} · {{ o.metal }}</div>
-      {% endif %}
     </div>
   </div>
 
@@ -112,7 +155,6 @@
     <button type="submit" name="acao" value="nota" class="btn">Salvar e Emitir Nota (2 Vias)</button>
     <button type="submit" name="acao" value="lista" class="btn btn-sec">Salvar e Voltar ao Livro</button>
     <button type="button" class="btn btn-sec" onclick="marcarEntregue()">Marcar Entregue Hoje</button>
-    {% if o %}<a href="/nota/{{ o.id }}" class="link-clean" style="margin-left:8px">Abrir Nota Atual →</a>{% endif %}
   </div>
 </form>
 
@@ -121,8 +163,11 @@
   const dentFilter = document.getElementById('dentFilter');
   const dentSelect = document.getElementById('dentSelect');
   const allDentOpts = Array.from(dentSelect.options).slice(1).map((opt) => ({
-    value: opt.value, text: opt.text, nome: opt.dataset.nome || ''
+    value: opt.value,
+    text: opt.text,
+    nome: opt.dataset.nome || ''
   }));
+
   dentFilter.addEventListener('input', () => {
     const q = dentFilter.value.trim().toLowerCase();
     const current = dentSelect.value;
@@ -139,27 +184,40 @@
         dentSelect.appendChild(opt);
       }
     }
-    if (exactMatch) dentSelect.value = exactMatch;
-    else if (q && dentSelect.options.length === 2) dentSelect.selectedIndex = 1;
+    if (exactMatch) {
+      dentSelect.value = exactMatch;
+    } else if (q && dentSelect.options.length === 2) {
+      dentSelect.selectedIndex = 1;
+    }
   });
 
   const pacInput = document.getElementById('pacSearch');
   const cpacInput = document.getElementById('cpacInput');
   const pacBadge = document.getElementById('pacBadge');
   const pacList = document.getElementById('pacList');
-  let activeIdx = -1, items = [], fetchSeq = 0;
+  let activeIdx = -1;
+  let items = [];
+  let fetchSeq = 0;
 
-  function closeList() { pacList.classList.remove('open'); activeIdx = -1; }
+  function closeList() {
+    pacList.classList.remove('open');
+    activeIdx = -1;
+  }
+
   function selectPatient(item) {
     pacInput.value = item.paciente;
     cpacInput.value = String(item.id);
     pacBadge.textContent = '(Cód. selecionado: ' + item.id + ')';
     closeList();
   }
+
   function renderList(list) {
     items = list;
     pacList.innerHTML = '';
-    if (!list.length) { closeList(); return; }
+    if (!list.length) {
+      closeList();
+      return;
+    }
     list.forEach((item, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -171,7 +229,10 @@
       nameSpan.textContent = item.paciente;
       btn.appendChild(cidSpan);
       btn.appendChild(nameSpan);
-      btn.addEventListener('mousedown', (e) => { e.preventDefault(); selectPatient(item); });
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        selectPatient(item);
+      });
       pacList.appendChild(btn);
     });
     pacList.classList.add('open');
@@ -180,9 +241,16 @@
   pacInput.addEventListener('input', async () => {
     const val = pacInput.value.trim();
     cpacInput.value = '';
-    if (!val) { pacBadge.textContent = '(Digite o código ex.: 3832 ou nome)'; closeList(); return; }
+    if (!val) {
+      pacBadge.textContent = '(Digite o código ex.: 3832 ou nome)';
+      closeList();
+      return;
+    }
     const isDigits = /^\d+$/.test(val);
-    if (!isDigits && val.length < 2) { closeList(); return; }
+    if (!isDigits && val.length < 2) {
+      closeList();
+      return;
+    }
     pacBadge.textContent = isDigits ? '(Buscando código ' + val + '...)' : '(Buscando...)';
     const seq = ++fetchSeq;
     try {
@@ -191,44 +259,72 @@
       if (seq !== fetchSeq) return;
       const found = Array.isArray(data.r) ? data.r : [];
       if (found.length) {
-        if (isDigits && String(found[0].id) === val) pacBadge.textContent = '(Código ' + found[0].id + ' encontrado: ' + found[0].paciente + ')';
-        else pacBadge.textContent = '(' + found.length + ' encontrado(s))';
+        if (isDigits && String(found[0].id) === val) {
+          pacBadge.textContent = '(Código ' + found[0].id + ' encontrado: ' + found[0].paciente + ')';
+        } else {
+          pacBadge.textContent = '(' + found.length + ' encontrado(s) — clique ou use ↑↓ + Enter)';
+        }
         renderList(found);
       } else {
         pacBadge.textContent = isDigits ? '(Código não localizado — será criado novo)' : '(Novo paciente será cadastrado ao salvar)';
         closeList();
       }
-    } catch { closeList(); }
+    } catch {
+      closeList();
+    }
   });
 
   pacInput.addEventListener('keydown', (e) => {
     if (!pacList.classList.contains('open') || !items.length) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1); renderList(items); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0); renderList(items); }
-    else if (e.key === 'Enter' && activeIdx >= 0) { e.preventDefault(); selectPatient(items[activeIdx]); }
-    else if (e.key === 'Escape') { closeList(); }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeIdx = Math.min(activeIdx + 1, items.length - 1);
+      renderList(items);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIdx = Math.max(activeIdx - 1, 0);
+      renderList(items);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      selectPatient(items[activeIdx >= 0 ? activeIdx : 0]);
+    } else if (e.key === 'Escape') {
+      closeList();
+    }
   });
-  document.addEventListener('click', (e) => { if (!e.target.closest('.combo-wrap')) closeList(); });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.combo-wrap')) closeList();
+  });
 })();
 
 function parseLocalNum(s) {
   let clean = String(s || '').replace(/[^\d,.-]/g, '').trim();
   if (!clean) return NaN;
-  if (clean.includes(',') && clean.includes('.')) clean = clean.replace(/\./g, '').replace(',', '.');
-  else if (clean.includes(',')) clean = clean.replace(',', '.');
+  if (clean.includes(',') && clean.includes('.')) {
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (clean.includes(',')) {
+    clean = clean.replace(',', '.');
+  }
   return Number(clean);
 }
+
 function calcularValorPorPeso() {
   const g = parseLocalNum(document.getElementById('pesoGramaInput').value);
   const p = parseLocalNum(document.getElementById('pesoPecaInput').value);
   if (Number.isFinite(g) && Number.isFinite(p) && g > 0 && p > 0) {
-    document.getElementById('valorInput').value = (g * p).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('valorInput').value = (g * p).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   }
 }
+
 function marcarEntregue() {
   document.getElementById('datas').value = '{{ hoje }}';
   const obs = document.getElementById('obs');
-  if (!obs.value || obs.value.toUpperCase() === 'EM ANDAMENTO') obs.value = 'OK';
+  if (!obs.value || obs.value.toUpperCase() === 'EM ANDAMENTO') {
+    obs.value = 'OK';
+  }
 }
 </script>
 {% endblock %}

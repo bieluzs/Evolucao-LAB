@@ -3,20 +3,56 @@
 <div class="page-head">
   <div>
     <h1>Agenda, Telefones e Queima de Cerâmica</h1>
-    <p>Compromissos do laboratório, catálogo de telefones e registro de queima de cerâmica com edição e filtros.</p>
+    <p>Compromissos do laboratório, catálogo de contatos clicáveis e histórico técnico de queima de cerâmica.</p>
+  </div>
+  <div class="page-actions no-print">
+    <% if (tab === 'agenda') { %>
+      <button type="button" class="btn" onclick="toggleDrawer('agDrawer')">
+        <%= editAgenda ? `Editando #${editAgenda.id}` : '+ Novo Compromisso' %>
+      </button>
+    <% } else if (tab === 'telefones') { %>
+      <button type="button" class="btn" onclick="toggleDrawer('conDrawer')">
+        <%= editContact ? `Editando #${editContact.id}` : '+ Adicionar Contato' %>
+      </button>
+    <% } else { %>
+      <button type="button" class="btn" onclick="toggleDrawer('cerDrawer')">
+        <%= editCeramic ? `Editando #${editCeramic.id}` : '+ Registrar Queima' %>
+      </button>
+    <% } %>
   </div>
 </div>
 
 <div class="segmented">
-  <a href="/agenda?tab=agenda" class="<%= tab === 'agenda' ? 'active' : '' %>">Agenda (<%= agenda.length %>)</a>
-  <a href="/agenda?tab=telefones" class="<%= tab === 'telefones' ? 'active' : '' %>">Telefones (<%= contacts.length %>)</a>
-  <a href="/agenda?tab=ceramica" class="<%= tab === 'ceramica' ? 'active' : '' %>">Queima de Cerâmica (<%= ceramics.length %>)</a>
+  <a href="/agenda?tab=agenda" class="<%= tab === 'agenda' ? 'active' : '' %>">Agenda (<%= agenda.length.toLocaleString('pt-BR') %>)</a>
+  <a href="/agenda?tab=telefones" class="<%= tab === 'telefones' ? 'active' : '' %>">Telefones (<%= contacts.length.toLocaleString('pt-BR') %>)</a>
+  <a href="/agenda?tab=ceramica" class="<%= tab === 'ceramica' ? 'active' : '' %>">Queima de Cerâmica (<%= ceramics.length.toLocaleString('pt-BR') %>)</a>
 </div>
 
 <% if (tab === 'agenda') { %>
-  <div class="panel">
+  <div class="kpi-strip">
+    <a href="/agenda?tab=agenda" class="kpi <%= !q && !de && !ate ? 'active' : '' %>">
+      <div class="lbl">Compromissos Listados</div>
+      <div class="val"><%= agendaSummary.total.toLocaleString('pt-BR') %></div>
+      <div class="hint">Exibir toda a agenda →</div>
+    </a>
+    <a href="/agenda?tab=agenda&de=<%= hoje %>&ate=<%= hoje %>" class="kpi <%= de === hoje && ate === hoje ? 'active' : '' %>">
+      <div class="lbl">Compromissos Hoje</div>
+      <div class="val" style="color:var(--accent)"><%= agendaSummary.hojeCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Filtrar agenda de hoje →</div>
+    </a>
+    <a href="/agenda?tab=agenda&de=<%= hoje %>" class="kpi <%= de === hoje && !ate ? 'active' : '' %>">
+      <div class="lbl">De Hoje em Diante</div>
+      <div class="val" style="color:var(--ok)"><%= agendaSummary.futurosCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Filtrar próximos →</div>
+    </a>
+  </div>
+
+  <div id="agDrawer" class="panel drawer-panel" <%= editAgenda ? '' : 'hidden' %>>
     <div class="panel-head">
       <h2><%= editAgenda ? `Editar Compromisso nº ${editAgenda.id}` : 'Novo Compromisso' %></h2>
+      <% if (!editAgenda) { %>
+        <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('agDrawer')">Fechar</button>
+      <% } %>
     </div>
     <form method="post" action="/agenda/salvar">
       <input type="hidden" name="id" value="<%= editAgenda ? editAgenda.id : '' %>">
@@ -45,12 +81,12 @@
     </form>
   </div>
 
-  <form method="get" action="/agenda" class="filter-panel" style="margin-top:16px">
+  <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="agenda">
     <div class="filter-grid">
       <div style="grid-column:span 2">
-        <label>Buscar Compromisso</label>
-        <input name="q" value="<%= q %>" placeholder="Texto ou lembrete...">
+        <label>Buscar Compromisso (Ctrl+K)</label>
+        <input name="q" data-search-input value="<%= q %>" placeholder="Texto ou lembrete...">
       </div>
       <div><label>De (Data)</label><input type="date" name="de" value="<%= de %>"></div>
       <div><label>Até (Data)</label><input type="date" name="ate" value="<%= ate %>"></div>
@@ -67,10 +103,10 @@
       <tbody>
         <% for (const a of agenda) { %>
           <tr>
-            <td class="mono"><strong>#<%= a.id %></strong></td>
+            <td class="mono nowrap"><a href="/agenda?tab=agenda&editar_agenda=<%= a.id %>" class="cell-link">#<%= a.id %></a></td>
             <td class="mono nowrap"><%= br(a.data) || '—' %></td>
             <td class="mono nowrap"><%= formatHora(a.hora) || '—' %></td>
-            <td><%= [a.desc1, a.desc2, a.desc3].filter(Boolean).join(' · ') %></td>
+            <td><a href="/agenda?tab=agenda&editar_agenda=<%= a.id %>" class="cell-link" style="font-weight:500"><%= [a.desc1, a.desc2, a.desc3].filter(Boolean).join(' · ') || '—' %></a></td>
             <td class="action-links">
               <a href="/agenda?tab=agenda&editar_agenda=<%= a.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
@@ -88,9 +124,30 @@
   </div>
 
 <% } else if (tab === 'telefones') { %>
-  <div class="panel">
+  <div class="kpi-strip">
+    <a href="/agenda?tab=telefones" class="kpi <%= !q && !cid && !onlyCel ? 'active' : '' %>">
+      <div class="lbl">Contatos Listados</div>
+      <div class="val"><%= contactsSummary.total.toLocaleString('pt-BR') %></div>
+      <div class="hint">Exibir catálogo completo →</div>
+    </a>
+    <a href="/agenda?tab=telefones&cel=1" class="kpi <%= onlyCel ? 'active' : '' %>">
+      <div class="lbl">Com Celular Cadastrado</div>
+      <div class="val" style="color:var(--accent)"><%= contactsSummary.comCelularCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Filtrar com celular →</div>
+    </a>
+    <a href="/agenda?tab=telefones" class="kpi">
+      <div class="lbl">Cidades Diferentes</div>
+      <div class="val"><%= contactsSummary.cidadesCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Selecione a cidade no filtro →</div>
+    </a>
+  </div>
+
+  <div id="conDrawer" class="panel drawer-panel" <%= editContact ? '' : 'hidden' %>>
     <div class="panel-head">
       <h2><%= editContact ? `Editar Contato nº ${editContact.id}` : 'Adicionar Contato' %></h2>
+      <% if (!editContact) { %>
+        <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('conDrawer')">Fechar</button>
+      <% } %>
     </div>
     <form method="post" action="/agenda/contato/salvar">
       <input type="hidden" name="id" value="<%= editContact ? editContact.id : '' %>">
@@ -101,6 +158,7 @@
       </div>
       <div class="grid-3">
         <div><label>Fone Comercial</label><input name="fonec" value="<%= editContact ? editContact.fonec : '' %>"></div>
+        <div><label>Fone Recado</label><input name="fonerc" value="<%= editContact ? editContact.fonerc : '' %>"></div>
         <div>
           <label>Cidade / UF</label>
           <div style="display:flex;gap:6px">
@@ -108,6 +166,9 @@
             <input name="uf" placeholder="UF" maxlength="2" style="width:70px" value="<%= editContact ? editContact.uf : '' %>">
           </div>
         </div>
+      </div>
+      <div class="grid-2">
+        <div><label>Endereço</label><input name="end" value="<%= editContact ? editContact.end : '' %>"></div>
         <div><label>Observação</label><input name="obs" value="<%= editContact ? editContact.obs : '' %>"></div>
       </div>
       <div style="margin-top:16px;display:flex;gap:8px">
@@ -117,20 +178,29 @@
     </form>
   </div>
 
-  <form method="get" action="/agenda" class="filter-panel" style="margin-top:16px">
+  <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="telefones">
     <div class="filter-grid">
       <div style="grid-column:span 2">
-        <label>Buscar Contato (Nome, Telefone, Cidade, Obs)</label>
-        <input name="q" value="<%= q %>" placeholder="Ex.: Andradas, Eduardo, 9967...">
+        <label>Buscar Contato (Nome, Telefone, Cidade, Obs — Ctrl+K)</label>
+        <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: Andradas, Eduardo, 9967...">
       </div>
       <div>
-        <label>Cidade exata</label>
-        <input name="cid" value="<%= cid %>" placeholder="Ex.: ANDRADAS">
+        <label>Cidade</label>
+        <select name="cid">
+          <option value="">Todas as cidades</option>
+          <% for (const c of contactCidades) { %>
+            <option value="<%= c %>" <%= cid === c ? 'selected' : '' %>><%= c %></option>
+          <% } %>
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;min-height:40px">
+        <input id="chkCel" type="checkbox" name="cel" value="1" <%= onlyCel ? 'checked' : '' %> style="width:auto;min-height:auto">
+        <label for="chkCel" style="margin:0;cursor:pointer">Somente com celular</label>
       </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Buscar</button>
-        <% if (q || cid) { %><a href="/agenda?tab=telefones" class="btn btn-sec">Limpar</a><% } %>
+        <% if (q || cid || onlyCel) { %><a href="/agenda?tab=telefones" class="btn btn-sec">Limpar</a><% } %>
       </div>
     </div>
   </form>
@@ -141,12 +211,21 @@
       <tbody>
         <% for (const c of contacts) { %>
           <tr>
-            <td><strong><%= c.nome %></strong></td>
-            <td class="mono nowrap"><%= c.foner || '—' %></td>
-            <td class="mono nowrap"><%= c.fonec || '—' %></td>
-            <td class="mono nowrap"><%= [c.fonece, c.fonerc].filter(Boolean).join(' / ') || '—' %></td>
+            <td><a href="/agenda?tab=telefones&editar=<%= c.id %>" class="cell-link"><%= c.nome %></a></td>
+            <td class="mono nowrap"><% if (c.foner) { %><a href="tel:<%= c.foner %>" class="sub-link"><%= c.foner %></a><% } else { %>—<% } %></td>
+            <td class="mono nowrap"><% if (c.fonec) { %><a href="tel:<%= c.fonec %>" class="sub-link"><%= c.fonec %></a><% } else { %>—<% } %></td>
+            <td class="mono nowrap">
+              <% if (c.fonece) { %><a href="tel:<%= c.fonece %>" class="cell-link" style="font-weight:500"><%= c.fonece %></a><% } %>
+              <% if (c.fonece && c.fonerc) { %> / <% } %>
+              <% if (c.fonerc) { %><a href="tel:<%= c.fonerc %>" class="sub-link"><%= c.fonerc %></a><% } %>
+              <% if (!c.fonece && !c.fonerc) { %>—<% } %>
+            </td>
             <td>
-              <div><%= [c.cid, c.uf].filter(Boolean).join('/') || '—' %></div>
+              <% if (c.cid) { %>
+                <div><a href="/agenda?tab=telefones&cid=<%= encodeURIComponent(c.cid) %>" class="cell-link" style="font-weight:500"><%= [c.cid, c.uf].filter(Boolean).join('/') %></a></div>
+              <% } else { %>
+                <div>—</div>
+              <% } %>
               <% if (c.end) { %><div class="sub"><%= c.end %></div><% } %>
             </td>
             <td><%= c.obs || '—' %></td>
@@ -167,9 +246,30 @@
   </div>
 
 <% } else { %>
-  <div class="panel">
+  <div class="kpi-strip">
+    <a href="/agenda?tab=ceramica" class="kpi <%= !q && !cdent && !ccor ? 'active' : '' %>">
+      <div class="lbl">Queimas Listadas</div>
+      <div class="val"><%= ceramicsSummary.total.toLocaleString('pt-BR') %></div>
+      <div class="hint">Exibir todos os registros →</div>
+    </a>
+    <a href="/agenda?tab=ceramica" class="kpi">
+      <div class="lbl">Com Nº Pedido Vinculado</div>
+      <div class="val" style="color:var(--accent)"><%= ceramicsSummary.comPedidoCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Clique no nº pedido para abrir a nota →</div>
+    </a>
+    <a href="/agenda?tab=ceramica" class="kpi">
+      <div class="lbl">Com Cor Definida</div>
+      <div class="val" style="color:var(--ok)"><%= ceramicsSummary.comCorCount.toLocaleString('pt-BR') %></div>
+      <div class="hint">Filtre por cor ou dentista abaixo →</div>
+    </a>
+  </div>
+
+  <div id="cerDrawer" class="panel drawer-panel" <%= editCeramic ? '' : 'hidden' %>>
     <div class="panel-head">
       <h2><%= editCeramic ? `Editar Queima nº ${editCeramic.id}` : 'Registrar Queima de Cerâmica' %></h2>
+      <% if (!editCeramic) { %>
+        <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('cerDrawer')">Fechar</button>
+      <% } %>
     </div>
     <form method="post" action="/agenda/ceramica/salvar">
       <input type="hidden" name="id" value="<%= editCeramic ? editCeramic.id : '' %>">
@@ -202,16 +302,34 @@
     </form>
   </div>
 
-  <form method="get" action="/agenda" class="filter-panel" style="margin-top:16px">
+  <form method="get" action="/agenda" class="filter-panel">
     <input type="hidden" name="tab" value="ceramica">
     <div class="filter-grid">
       <div style="grid-column:span 2">
-        <label>Buscar Queima (Nº Pedido, Dentista, Paciente, Cor ou Descrição)</label>
-        <input name="q" value="<%= q %>" placeholder="Ex.: 10914, A2, COLO...">
+        <label>Buscar Queima (Nº Pedido, Paciente, Cor ou Descrição — Ctrl+K)</label>
+        <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: 10914, A2, COLO...">
+      </div>
+      <div>
+        <label>Dentista</label>
+        <select name="dentista">
+          <option value="">Todos os dentistas</option>
+          <% for (const d of dentistas) { %>
+            <option value="<%= d.id %>" <%= cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+          <% } %>
+        </select>
+      </div>
+      <div>
+        <label>Cor</label>
+        <select name="cor">
+          <option value="">Todas as cores</option>
+          <% for (const c of cores) { %>
+            <option value="<%= c.id %>" <%= ccor === c.id ? 'selected' : '' %>><%= c.id %> · <%= c.cor %></option>
+          <% } %>
+        </select>
       </div>
       <div style="display:flex;gap:8px">
-        <button type="submit" class="btn">Filtrar</button>
-        <% if (q) { %><a href="/agenda?tab=ceramica" class="btn btn-sec">Limpar</a><% } %>
+        <button type="submit" class="btn" style="flex:1">Filtrar</button>
+        <% if (q || cdent || ccor) { %><a href="/agenda?tab=ceramica" class="btn btn-sec">Limpar</a><% } %>
       </div>
     </div>
   </form>
@@ -222,12 +340,28 @@
       <tbody>
         <% for (const k of ceramics) { %>
           <tr>
-            <td class="mono"><strong>#<%= k.id %></strong></td>
-            <td class="mono"><%= k.reg || '—' %></td>
-            <td><%= k.dentista || '—' %></td>
-            <td><%= k.paciente || '—' %></td>
-            <td><%= k.cor || '—' %></td>
-            <td><%= [k.desc1, k.desc2, k.desc3, k.desc4].filter(Boolean).join(' · ') %></td>
+            <td class="mono"><a href="/agenda?tab=ceramica&editar_ceramica=<%= k.id %>" class="cell-link">#<%= k.id %></a></td>
+            <td class="mono">
+              <% if (k.reg) { %>
+                <a href="/nota/<%= k.reg %>" class="cell-link">#<%= k.reg %></a>
+              <% } else { %>—<% } %>
+            </td>
+            <td>
+              <% if (k.cdent) { %>
+                <a href="/dentistas/<%= k.cdent %>/relatorio" class="cell-link"><%= k.dentista || ('Cód. ' + k.cdent) %></a>
+              <% } else { %><%= k.dentista || '—' %><% } %>
+            </td>
+            <td>
+              <% if (k.cpac) { %>
+                <a href="/?paciente_id=<%= k.cpac %>" class="cell-link"><%= k.paciente || ('Paciente ' + k.cpac) %></a>
+              <% } else { %><%= k.paciente || '—' %><% } %>
+            </td>
+            <td>
+              <% if (k.ccor && k.cor) { %>
+                <a href="/agenda?tab=ceramica&cor=<%= k.ccor %>" class="sub-link"><%= k.cor %></a>
+              <% } else { %><%= k.cor || '—' %><% } %>
+            </td>
+            <td><%= [k.desc1, k.desc2, k.desc3, k.desc4].filter(Boolean).join(' · ') || '—' %></td>
             <td class="action-links">
               <a href="/agenda?tab=ceramica&editar_ceramica=<%= k.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>

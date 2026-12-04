@@ -39,6 +39,7 @@ export interface Patient {
 
 export interface PatientSummary extends Patient {
   totalPedidos: number;
+  totalValor: number;
   ultimoPedido: string | null;
 }
 
@@ -50,6 +51,7 @@ export interface OrderService {
 
 export interface ServiceSummary extends OrderService {
   usosCount: number;
+  totalValor: number;
 }
 
 export interface Color {
@@ -250,7 +252,9 @@ interface RawSeed {
 interface RuntimeChanges {
   dentists?: Record<string, Dentist>;
   patients?: Record<string, string>;
+  deletedPatients?: number[];
   services?: Record<string, OrderService>;
+  deletedServices?: number[];
   orders?: Record<string, OrderRecord>;
   deletedOrders?: number[];
   colors?: Record<string, Color>;
@@ -323,11 +327,13 @@ for (const d of Object.values(runtimeChanges.dentists ?? {})) {
 }
 
 // --- Pacientes ---
+const deletedPatientsSet = new Set<number>(runtimeChanges.deletedPatients ?? []);
 const patientById = new Map<number, string>();
 const patientIdByName = new Map<string, number>();
 let maxPatientId = 0;
 for (const p of rawSeed.patients ?? []) {
   const id = Number(p.id);
+  if (deletedPatientsSet.has(id)) continue;
   const nome = (p.paciente ?? '').trim();
   patientById.set(id, nome);
   if (nome && !patientIdByName.has(nome.toUpperCase())) {
@@ -337,16 +343,19 @@ for (const p of rawSeed.patients ?? []) {
 }
 for (const [k, nome] of Object.entries(runtimeChanges.patients ?? {})) {
   const id = Number(k);
+  if (deletedPatientsSet.has(id)) continue;
   patientById.set(id, nome);
   if (nome) patientIdByName.set(nome.toUpperCase(), id);
   if (id > maxPatientId) maxPatientId = id;
 }
 
 // --- Pecas e Servicos (E3) ---
+const deletedServicesSet = new Set<number>(runtimeChanges.deletedServices ?? []);
 const servicesById = new Map<number, OrderService>();
 let maxServiceId = 0;
 for (const s of rawSeed.order_services ?? []) {
   const id = Number(s.id);
+  if (deletedServicesSet.has(id)) continue;
   servicesById.set(id, {
     id,
     desc1: s.desc1 ?? '',
@@ -355,6 +364,7 @@ for (const s of rawSeed.order_services ?? []) {
   if (id > maxServiceId) maxServiceId = id;
 }
 for (const s of Object.values(runtimeChanges.services ?? {})) {
+  if (deletedServicesSet.has(s.id)) continue;
   servicesById.set(s.id, s);
   if (s.id > maxServiceId) maxServiceId = s.id;
 }
@@ -760,6 +770,8 @@ export function listOrders(filter: OrderFilter): {
 export function getDashboardStats() {
   let semEntrega = 0;
   let emAndamento = 0;
+  let totalPendentes = 0;
+  let faturamentoTotal = 0;
   const anoAtual = String(new Date().getFullYear());
   let pedidosAno = 0;
   let faturamentoAno = 0;
@@ -767,10 +779,13 @@ export function getDashboardStats() {
   for (const o of ordersDesc) {
     if (!o.datas) semEntrega++;
     if ((o.obs || '').toUpperCase().includes('ANDAMENTO')) emAndamento++;
+    if (isOrderPending(o)) totalPendentes++;
+    const v = parseValor(o.valor);
+    faturamentoTotal += v;
     const refDate = o.datae || o.datas || '';
     if (refDate.startsWith(anoAtual)) {
       pedidosAno++;
-      faturamentoAno += parseValor(o.valor);
+      faturamentoAno += v;
     }
   }
 
@@ -781,6 +796,9 @@ export function getDashboardStats() {
     pacientesTotal: patientById.size,
     pendentesEntrega: semEntrega,
     emAndamento,
+    totalPendentes,
+    totalEntregues: Math.max(ordersDesc.length - totalPendentes, 0),
+    faturamentoTotal,
     pedidosAno,
     faturamentoAno,
   };
@@ -1047,22 +1065,46 @@ export function toggleLookupActive(type: 'cor' | 'metal' | 'forma', id: number):
 // ---------------------------------------------------------------------------
 // Catalogo de Pecas e Servicos (E3)
 // ---------------------------------------------------------------------------
-export function listServices(q = '', page = 1, pageSize = 50): {
+export function listServices(
+  q = '',
+  page = 1,
+  pageSize = 50,
+  filtro: 'todos' | 'usados' | 'sem_uso' = 'todos',
+  ordem: 'codigo_desc' | 'usos' | 'valor' | 'nome' = 'codigo_desc'
+): {
   rows: ServiceSummary[];
   total: number;
   mais: boolean;
+  summary: {
+    totalCatalogo: number;
+    comPedidos: number;
+    totalUsos: number;
+    totalValor: number;
+  };
 } {
-  const counts = new Map<number, number>();
+  const statsMap = new Map<number, { count: number; valor: number }>();
   for (const o of ordersDesc) {
     const sid = o.codser > 0 ? o.codser : o.id;
-    counts.set(sid, (counts.get(sid) ?? 0) + 1);
+    const cur = statsMap.get(sid) ?? { count: 0, valor: 0 };
+    cur.count += 1;
+    cur.valor += parseValor(o.valor);
+    statsMap.set(sid, cur);
   }
 
   const qLower = q.trim().toLowerCase();
   const num = /^\d+$/.test(q.trim()) ? Number(q.trim()) : -1;
 
   const matched: ServiceSummary[] = [];
+  let comPedidos = 0;
+  let totalUsos = 0;
+  let totalValor = 0;
+
   for (const s of servicesById.values()) {
+    const st = statsMap.get(s.id);
+    const usosCount = st?.count ?? 0;
+    const svcValor = st?.valor ?? 0;
+    if (filtro === 'usados' && usosCount === 0) continue;
+    if (filtro === 'sem_uso' && usosCount > 0) continue;
     if (
       qLower &&
       s.id !== num &&
@@ -1071,18 +1113,37 @@ export function listServices(q = '', page = 1, pageSize = 50): {
     ) {
       continue;
     }
+    if (usosCount > 0) comPedidos++;
+    totalUsos += usosCount;
+    totalValor += svcValor;
     matched.push({
       ...s,
-      usosCount: counts.get(s.id) ?? 0,
+      usosCount,
+      totalValor: svcValor,
     });
   }
-  matched.sort((a, b) => b.id - a.id);
+
+  if (ordem === 'usos') {
+    matched.sort((a, b) => b.usosCount - a.usosCount || b.id - a.id);
+  } else if (ordem === 'valor') {
+    matched.sort((a, b) => b.totalValor - a.totalValor || b.id - a.id);
+  } else if (ordem === 'nome') {
+    matched.sort((a, b) => a.desc1.localeCompare(b.desc1, 'pt-BR') || b.id - a.id);
+  } else {
+    matched.sort((a, b) => b.id - a.id);
+  }
 
   const offset = (Math.max(page, 1) - 1) * pageSize;
   return {
     rows: matched.slice(offset, offset + pageSize),
     total: matched.length,
     mais: offset + pageSize < matched.length,
+    summary: {
+      totalCatalogo: servicesById.size,
+      comPedidos,
+      totalUsos,
+      totalValor,
+    },
   };
 }
 
@@ -1100,10 +1161,20 @@ export function saveService(idInput: string | number | undefined, desc1: string,
     desc2: desc2.trim().toUpperCase(),
   };
   servicesById.set(id, svc);
+  deletedServicesSet.delete(id);
+  runtimeChanges.deletedServices = Array.from(deletedServicesSet);
   runtimeChanges.services = runtimeChanges.services ?? {};
   runtimeChanges.services[String(id)] = svc;
   flushChanges();
   return id;
+}
+
+export function deleteService(id: number): void {
+  servicesById.delete(id);
+  deletedServicesSet.add(id);
+  runtimeChanges.deletedServices = Array.from(deletedServicesSet);
+  if (runtimeChanges.services) delete runtimeChanges.services[String(id)];
+  flushChanges();
 }
 
 // ---------------------------------------------------------------------------
@@ -1125,16 +1196,27 @@ export interface DentistFilter {
 export function listDentistSummaries(filter: DentistFilter = {}): {
   rows: DentistSummary[];
   cidades: string[];
+  summary: {
+    totalDentistas: number;
+    dentistasComPendentes: number;
+    totalPedidos: number;
+    totalPendentes: number;
+    totalFaturado: number;
+    totalFaturadoGeral: number;
+  };
 } {
   const stats = new Map<
     number,
     { count: number; pendentes: number; last: string | null; total: number }
   >();
+  let totalFaturadoGeral = 0;
   for (const o of ordersDesc) {
+    const val = parseValor(o.valor);
+    totalFaturadoGeral += val;
     const cur = stats.get(o.cdent) ?? { count: 0, pendentes: 0, last: null, total: 0 };
     cur.count += 1;
     if (isOrderPending(o)) cur.pendentes += 1;
-    cur.total += parseValor(o.valor);
+    cur.total += val;
     const dt = o.datas || o.datae || null;
     if (dt && (!cur.last || dt > cur.last)) cur.last = dt;
     stats.set(o.cdent, cur);
@@ -1175,10 +1257,32 @@ export function listDentistSummaries(filter: DentistFilter = {}): {
     });
 
   if (filter.ordem === 'codigo') rows.sort((a, b) => a.id - b.id);
-  else if (filter.ordem === 'pedidos') rows.sort((a, b) => b.totalPedidos - a.totalPedidos);
-  else if (filter.ordem === 'faturamento') rows.sort((a, b) => b.totalValor - a.totalValor);
+  else if (filter.ordem === 'pedidos') rows.sort((a, b) => b.totalPedidos - a.totalPedidos || b.totalValor - a.totalValor);
+  else if (filter.ordem === 'faturamento') rows.sort((a, b) => b.totalValor - a.totalValor || b.totalPedidos - a.totalPedidos);
 
-  return { rows, cidades };
+  let totalPedidos = 0;
+  let totalPendentes = 0;
+  let dentistasComPendentes = 0;
+  let totalFaturado = 0;
+  for (const d of rows) {
+    totalPedidos += d.totalPedidos;
+    totalPendentes += d.pendentesCount;
+    if (d.pendentesCount > 0) dentistasComPendentes++;
+    totalFaturado += d.totalValor;
+  }
+
+  return {
+    rows,
+    cidades,
+    summary: {
+      totalDentistas: dentistById.size,
+      dentistasComPendentes,
+      totalPedidos,
+      totalPendentes,
+      totalFaturado,
+      totalFaturadoGeral,
+    },
+  };
 }
 
 export function getDentist(id: number): Dentist | null {
@@ -1188,25 +1292,83 @@ export function getDentist(id: number): Dentist | null {
 export function getDentistReport(
   id: number,
   de = '',
-  ate = ''
+  ate = '',
+  q = '',
+  status: 'todos' | 'pendentes' | 'entregues' = 'todos'
 ): {
   dentist: Dentist | null;
   orders: OrderView[];
   totalValor: number;
+  summary: {
+    totalOrders: number;
+    pendentesCount: number;
+    pendentesValor: number;
+    entreguesCount: number;
+    entreguesValor: number;
+  };
 } {
   const dentist = dentistById.get(id) ?? null;
-  if (!dentist) return { dentist: null, orders: [], totalValor: 0 };
+  if (!dentist) {
+    return {
+      dentist: null,
+      orders: [],
+      totalValor: 0,
+      summary: { totalOrders: 0, pendentesCount: 0, pendentesValor: 0, entreguesCount: 0, entreguesValor: 0 },
+    };
+  }
+  const qLower = q.trim().toLowerCase();
+  const num = /^\d+$/.test(q.trim()) ? Number(q.trim()) : -1;
   const list: OrderView[] = [];
   let totalValor = 0;
+  let pendentesCount = 0;
+  let pendentesValor = 0;
+  let entreguesCount = 0;
+  let entreguesValor = 0;
+
   for (const o of ordersDesc) {
     if (o.cdent !== id) continue;
     const ref = o.datas || o.datae || '';
     if (de && (!ref || ref < de)) continue;
     if (ate && (!ref || ref > ate)) continue;
-    list.push(toOrderView(o));
-    totalValor += parseValor(o.valor);
+
+    const view = toOrderView(o);
+    if (qLower) {
+      const hit =
+        view.id === num ||
+        view.cpac === num ||
+        view.paciente.toLowerCase().includes(qLower) ||
+        view.servico.toLowerCase().includes(qLower) ||
+        view.obs.toLowerCase().includes(qLower);
+      if (!hit) continue;
+    }
+
+    const v = parseValor(view.valor);
+    if (view.pendente) {
+      pendentesCount++;
+      pendentesValor += v;
+    } else {
+      entreguesCount++;
+      entreguesValor += v;
+    }
+
+    if (status === 'pendentes' && !view.pendente) continue;
+    if (status === 'entregues' && view.pendente) continue;
+
+    list.push(view);
+    totalValor += v;
   }
-  return { dentist, orders: list, totalValor };
+  return {
+    dentist,
+    orders: list,
+    totalValor,
+    summary: {
+      totalOrders: pendentesCount + entreguesCount,
+      pendentesCount,
+      pendentesValor,
+      entreguesCount,
+      entreguesValor,
+    },
+  };
 }
 
 export function saveDentist(input: Partial<Dentist> & { id?: string | number }): number {
@@ -1285,17 +1447,25 @@ export function listPatients(
   page = 1,
   pageSize = 50,
   filtro: 'todos' | 'com_pedidos' | 'sem_pedidos' = 'todos',
-  ordem: 'codigo_desc' | 'nome' | 'pedidos' = 'codigo_desc'
+  ordem: 'codigo_desc' | 'nome' | 'pedidos' | 'valor' = 'codigo_desc'
 ): {
   rows: PatientSummary[];
   total: number;
   mais: boolean;
+  summary: {
+    totalCadastro: number;
+    comPedidos: number;
+    semPedidos: number;
+    totalPedidos: number;
+    totalFaturado: number;
+  };
 } {
-  const counts = new Map<number, { count: number; last: string | null }>();
+  const counts = new Map<number, { count: number; valor: number; last: string | null }>();
   for (const o of ordersDesc) {
     if (!o.cpac) continue;
-    const cur = counts.get(o.cpac) ?? { count: 0, last: null };
+    const cur = counts.get(o.cpac) ?? { count: 0, valor: 0, last: null };
     cur.count += 1;
+    cur.valor += parseValor(o.valor);
     const dt = o.datas || o.datae || null;
     if (dt && (!cur.last || dt > cur.last)) cur.last = dt;
     counts.set(o.cpac, cur);
@@ -1306,11 +1476,20 @@ export function listPatients(
   const num = isDigits ? Number(q.trim()) : -1;
 
   const all: PatientSummary[] = [];
+  let comPedidos = 0;
+  let semPedidos = 0;
+  let totalPedidos = 0;
+  let totalFaturado = 0;
+
   for (const [id, paciente] of patientById.entries()) {
     const s = counts.get(id);
-    const totalPedidos = s?.count ?? 0;
-    if (filtro === 'com_pedidos' && totalPedidos === 0) continue;
-    if (filtro === 'sem_pedidos' && totalPedidos > 0) continue;
+    const pacPedidos = s?.count ?? 0;
+    const pacValor = s?.valor ?? 0;
+    if (pacPedidos > 0) comPedidos++;
+    else semPedidos++;
+
+    if (filtro === 'com_pedidos' && pacPedidos === 0) continue;
+    if (filtro === 'sem_pedidos' && pacPedidos > 0) continue;
 
     if (qLower) {
       const matchId = isDigits && (id === num || String(id).startsWith(qLower));
@@ -1318,10 +1497,13 @@ export function listPatients(
       if (!matchId && !matchName) continue;
     }
 
+    totalPedidos += pacPedidos;
+    totalFaturado += pacValor;
     all.push({
       id,
       paciente,
-      totalPedidos,
+      totalPedidos: pacPedidos,
+      totalValor: pacValor,
       ultimoPedido: s?.last ?? null,
     });
   }
@@ -1329,7 +1511,9 @@ export function listPatients(
   if (ordem === 'nome') {
     all.sort((a, b) => a.paciente.localeCompare(b.paciente, 'pt-BR'));
   } else if (ordem === 'pedidos') {
-    all.sort((a, b) => b.totalPedidos - a.totalPedidos || b.id - a.id);
+    all.sort((a, b) => b.totalPedidos - a.totalPedidos || b.totalValor - a.totalValor || b.id - a.id);
+  } else if (ordem === 'valor') {
+    all.sort((a, b) => b.totalValor - a.totalValor || b.totalPedidos - a.totalPedidos || b.id - a.id);
   } else {
     all.sort((a, b) => b.id - a.id);
   }
@@ -1339,6 +1523,13 @@ export function listPatients(
     rows: all.slice(offset, offset + pageSize),
     total: all.length,
     mais: offset + pageSize < all.length,
+    summary: {
+      totalCadastro: patientById.size,
+      comPedidos,
+      semPedidos,
+      totalPedidos,
+      totalFaturado,
+    },
   };
 }
 
@@ -1349,20 +1540,36 @@ export function savePatient(idInput: string | number | undefined, nomeInput: str
   const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxPatientId;
   patientById.set(id, nome);
   patientIdByName.set(nome, id);
+  deletedPatientsSet.delete(id);
+  runtimeChanges.deletedPatients = Array.from(deletedPatientsSet);
   runtimeChanges.patients = runtimeChanges.patients ?? {};
   runtimeChanges.patients[String(id)] = nome;
   flushChanges();
   return id;
 }
 
+export function deletePatient(id: number): void {
+  const old = patientById.get(id);
+  patientById.delete(id);
+  if (old) patientIdByName.delete(old.toUpperCase());
+  deletedPatientsSet.add(id);
+  runtimeChanges.deletedPatients = Array.from(deletedPatientsSet);
+  if (runtimeChanges.patients) delete runtimeChanges.patients[String(id)];
+  flushChanges();
+}
+
 // ---------------------------------------------------------------------------
 // Financeiro: Contas a Receber (E9) + Livro Caixa (E17)
 // ---------------------------------------------------------------------------
 export interface ReceivableFilter {
-  status?: 'todos' | 'abertos' | 'pagos';
+  status?: 'todos' | 'abertos' | 'pagos' | 'vencidos';
   ccli?: number;
   cfor?: number;
+  de?: string;
+  ate?: string;
+  ordem?: 'recentes' | 'vencimento' | 'maior_valor';
   q?: string;
+  hoje?: string;
 }
 
 export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
@@ -1370,18 +1577,26 @@ export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
   const status = filter.status ?? 'todos';
   const ccli = filter.ccli || 0;
   const cfor = filter.cfor || 0;
+  const de = (filter.de ?? '').trim();
+  const ate = (filter.ate ?? '').trim();
+  const ordem = filter.ordem ?? 'recentes';
+  const hoje = filter.hoje || new Date().toISOString().slice(0, 10);
 
-  return Array.from(receivablesMap.values())
-    .sort((a, b) => b.id - a.id)
+  const list = Array.from(receivablesMap.values())
     .filter((r) => {
       if (status === 'abertos' && r.datapg) return false;
       if (status === 'pagos' && !r.datapg) return false;
+      if (status === 'vencidos' && (r.datapg || !r.venc || r.venc >= hoje)) return false;
       if (ccli && r.ccli !== ccli) return false;
       if (cfor && r.cfor !== cfor) return false;
+      const refVenc = r.venc || r.data || '';
+      if (de && (!refVenc || refVenc < de)) return false;
+      if (ate && (!refVenc || refVenc > ate)) return false;
       if (qLower) {
         const cli = (dentistById.get(r.ccli)?.nome ?? '').toLowerCase();
         const forma = (paymentMethodsMap.get(r.cfor)?.desc ?? '').toLowerCase();
         if (
+          !String(r.id).includes(qLower) &&
           !cli.includes(qLower) &&
           !forma.includes(qLower) &&
           !r.ref.toLowerCase().includes(qLower)
@@ -1396,6 +1611,15 @@ export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
       cliente: dentistById.get(r.ccli)?.nome ?? '',
       forma: paymentMethodsMap.get(r.cfor)?.desc ?? '',
     }));
+
+  if (ordem === 'vencimento') {
+    list.sort((a, b) => (a.venc || '9999-99-99').localeCompare(b.venc || '9999-99-99') || b.id - a.id);
+  } else if (ordem === 'maior_valor') {
+    list.sort((a, b) => parseValor(b.valorl || b.valorv) - parseValor(a.valorl || a.valorv) || b.id - a.id);
+  } else {
+    list.sort((a, b) => b.id - a.id);
+  }
+  return list;
 }
 
 export function getReceivable(id: number): Receivable | null {
@@ -1470,12 +1694,15 @@ export function listLedger(
   codFilter = 0,
   q = '',
   de = '',
-  ate = ''
+  ate = '',
+  ordem: 'recentes' | 'data' | 'maior_valor' = 'recentes'
 ): {
   entries: LedgerEntry[];
   totalEntradas: number;
   totalSaidas: number;
   saldo: number;
+  countEntradas: number;
+  countSaidas: number;
 } {
   const qLower = q.trim().toLowerCase();
   const entries = Array.from(ledgerMap.values())
@@ -1485,6 +1712,7 @@ export function listLedger(
       if (ate && (!e.data || e.data > ate)) return false;
       if (qLower) {
         if (
+          !String(e.id).includes(qLower) &&
           !e.desc1.toLowerCase().includes(qLower) &&
           !e.desc2.toLowerCase().includes(qLower)
         ) {
@@ -1492,14 +1720,28 @@ export function listLedger(
         }
       }
       return true;
-    })
-    .sort((a, b) => b.id - a.id);
+    });
+
+  if (ordem === 'data') {
+    entries.sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id);
+  } else if (ordem === 'maior_valor') {
+    entries.sort((a, b) => b.valor - a.valor || b.id - a.id);
+  } else {
+    entries.sort((a, b) => b.id - a.id);
+  }
 
   let totalEntradas = 0;
   let totalSaidas = 0;
+  let countEntradas = 0;
+  let countSaidas = 0;
   for (const e of entries) {
-    if (e.cod === 1) totalEntradas += e.valor;
-    else totalSaidas += e.valor;
+    if (e.cod === 1) {
+      totalEntradas += e.valor;
+      countEntradas++;
+    } else {
+      totalSaidas += e.valor;
+      countSaidas++;
+    }
   }
 
   return {
@@ -1507,6 +1749,8 @@ export function listLedger(
     totalEntradas,
     totalSaidas,
     saldo: totalEntradas - totalSaidas,
+    countEntradas,
+    countSaidas,
   };
 }
 
@@ -1606,12 +1850,21 @@ export function getContact(id: number): Contact | null {
   return contactsMap.get(id) ?? null;
 }
 
-export function listContacts(q = '', cid = ''): Contact[] {
+export function getContactCities(): string[] {
+  const set = new Set<string>();
+  for (const c of contactsMap.values()) {
+    if (c.cid.trim()) set.add(c.cid.trim());
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+export function listContacts(q = '', cid = '', onlyCel = false): Contact[] {
   const qLower = q.trim().toLowerCase();
   const cidUpper = cid.trim().toUpperCase();
   return Array.from(contactsMap.values())
     .filter((c) => {
       if (cidUpper && c.cid.trim().toUpperCase() !== cidUpper) return false;
+      if (onlyCel && !c.fonece.trim()) return false;
       if (!qLower) return true;
       return (
         c.nome.toLowerCase().includes(qLower) ||
@@ -1628,21 +1881,22 @@ export function listContacts(q = '', cid = ''): Contact[] {
 
 export function saveContact(input: Partial<Contact> & { id?: string | number }): number {
   const rawId = String(input.id ?? '').trim();
-  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxContactId;
+  const existing = rawId && /^\d+$/.test(rawId) ? contactsMap.get(Number(rawId)) : undefined;
+  const id = existing ? existing.id : (rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxContactId);
   const rec: Contact = {
     id,
-    nome: (input.nome ?? '').trim().toUpperCase(),
-    end: (input.end ?? '').trim().toUpperCase(),
-    bairro: (input.bairro ?? '').trim().toUpperCase(),
-    cep1: (input.cep1 ?? '').trim(),
-    cep2: (input.cep2 ?? '').trim(),
-    cid: (input.cid ?? '').trim().toUpperCase(),
-    uf: (input.uf ?? '').trim().toUpperCase(),
-    foner: (input.foner ?? '').trim(),
-    fonec: (input.fonec ?? '').trim(),
-    fonece: (input.fonece ?? '').trim(),
-    fonerc: (input.fonerc ?? '').trim(),
-    obs: (input.obs ?? '').trim().toUpperCase(),
+    nome: (input.nome ?? existing?.nome ?? '').trim().toUpperCase(),
+    end: (input.end !== undefined ? input.end : (existing?.end ?? '')).trim().toUpperCase(),
+    bairro: (input.bairro !== undefined ? input.bairro : (existing?.bairro ?? '')).trim().toUpperCase(),
+    cep1: (input.cep1 !== undefined ? input.cep1 : (existing?.cep1 ?? '')).trim(),
+    cep2: (input.cep2 !== undefined ? input.cep2 : (existing?.cep2 ?? '')).trim(),
+    cid: (input.cid !== undefined ? input.cid : (existing?.cid ?? '')).trim().toUpperCase(),
+    uf: (input.uf !== undefined ? input.uf : (existing?.uf ?? '')).trim().toUpperCase(),
+    foner: (input.foner !== undefined ? input.foner : (existing?.foner ?? '')).trim(),
+    fonec: (input.fonec !== undefined ? input.fonec : (existing?.fonec ?? '')).trim(),
+    fonece: (input.fonece !== undefined ? input.fonece : (existing?.fonece ?? '')).trim(),
+    fonerc: (input.fonerc !== undefined ? input.fonerc : (existing?.fonerc ?? '')).trim(),
+    obs: (input.obs !== undefined ? input.obs : (existing?.obs ?? '')).trim().toUpperCase(),
   };
   contactsMap.set(id, rec);
   runtimeChanges.contacts = runtimeChanges.contacts ?? {};
@@ -1659,7 +1913,7 @@ export function deleteContact(id: number): void {
   flushChanges();
 }
 
-export function listCeramics(q = ''): CeramicFiring[] {
+export function listCeramics(q = '', cdent = 0, ccor = 0): CeramicFiring[] {
   const qLower = q.trim().toLowerCase();
   return Array.from(ceramicsMap.values())
     .sort((a, b) => b.id - a.id)
@@ -1670,6 +1924,8 @@ export function listCeramics(q = ''): CeramicFiring[] {
       cor: e.ccor > 0 ? (colorsMap.get(e.ccor)?.cor ?? '') : '',
     }))
     .filter((e) => {
+      if (cdent && e.cdent !== cdent) return false;
+      if (ccor && e.ccor !== ccor) return false;
       if (!qLower) return true;
       return (
         String(e.reg).includes(qLower) ||

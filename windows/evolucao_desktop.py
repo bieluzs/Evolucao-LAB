@@ -24,6 +24,7 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file
 
@@ -183,6 +184,39 @@ def dedupe_options(items: list[dict], key_field: str) -> list[dict]:
     return out
 
 
+NOTICE_MAP = {
+    "salvo": "Registro salvo com sucesso.",
+    "atualizado": "Alterações gravadas com sucesso.",
+    "excluido": "Registro excluído.",
+    "entregue": "Pedido marcado como entregue hoje.",
+    "baixado": "Recebimento baixado como pago.",
+    "alternado": "Status atualizado na tabela técnica.",
+}
+
+
+def get_notice() -> str:
+    return NOTICE_MAP.get(request.args.get("ok", ""), "")
+
+
+def safe_referer(fallback: str) -> str:
+    ref = request.referrer or ""
+    if not ref:
+        return fallback
+    parsed = urlsplit(ref)
+    if not parsed.path.startswith("/"):
+        return fallback
+    return parsed.path + (f"?{parsed.query}" if parsed.query else "")
+
+
+def append_ok_param(target: str, ok_key: str) -> str:
+    if not target.startswith("/"):
+        return f"/?ok={ok_key}"
+    parsed = urlsplit(target)
+    qs = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    qs["ok"] = ok_key
+    return urlunsplit(("", "", parsed.path, urlencode(qs), ""))
+
+
 # Query principal do Livro de Registro.
 SEL_ORDER = """
 SELECT
@@ -324,10 +358,21 @@ def lista():
         page_items = all_matched[offset : offset + page_size]
         mais = (offset + page_size) < total
 
+        pendentes_entrega = c.execute("SELECT COUNT(*) FROM orders WHERE datas IS NULL OR datas = ''").fetchone()[0]
+        total_pendentes = c.execute(
+            "SELECT COUNT(*) FROM orders WHERE datas IS NULL OR datas = '' OR UPPER(COALESCE(obs,'')) LIKE '%ANDAMENTO%' OR UPPER(COALESCE(obs,'')) LIKE '%PENDENTE%'"
+        ).fetchone()[0]
+        total_pedidos_all = c.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+        faturamento_total = sum(
+            parse_valor(x[0]) for x in c.execute("SELECT valor FROM orders").fetchall()
+        )
         stats = {
-            "totalPedidos": c.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
+            "totalPedidos": total_pedidos_all,
             "ultimoRegistro": c.execute("SELECT COALESCE(MAX(id), 0) FROM orders").fetchone()[0],
-            "pendentesEntrega": c.execute("SELECT COUNT(*) FROM orders WHERE datas IS NULL OR datas = ''").fetchone()[0],
+            "pendentesEntrega": pendentes_entrega,
+            "totalPendentes": total_pendentes,
+            "totalEntregues": max(total_pedidos_all - total_pendentes, 0),
+            "faturamentoTotal": faturamento_total,
             "emAndamento": c.execute("SELECT COUNT(*) FROM orders WHERE UPPER(COALESCE(obs,'')) LIKE '%ANDAMENTO%'").fetchone()[0],
             "dentistasAtivos": c.execute("SELECT COUNT(*) FROM dentists").fetchone()[0],
             "pacientesTotal": c.execute("SELECT COUNT(*) FROM patients").fetchone()[0],
@@ -335,6 +380,14 @@ def lista():
         dentistas = [dict(r) for r in c.execute("SELECT id, nome FROM dentists ORDER BY nome").fetchall()]
         cores = [dict(r) for r in c.execute("SELECT id, cor FROM colors WHERE COALESCE(ativo, 1) = 1 ORDER BY id").fetchall()]
         metais = [dict(r) for r in c.execute("SELECT id, desc FROM metals WHERE COALESCE(ativo, 1) = 1 ORDER BY id").fetchall()]
+        filter_patient = None
+        if cpac:
+            fp = c.execute("SELECT id, paciente FROM patients WHERE id = ?", (cpac,)).fetchone()
+            filter_patient = dict(fp) if fp else None
+        filter_dentist = None
+        if cdent:
+            fd = c.execute("SELECT id, nome FROM dentists WHERE id = ?", (cdent,)).fetchone()
+            filter_dentist = dict(fd) if fd else None
     finally:
         c.close()
 
@@ -343,6 +396,7 @@ def lista():
         nav="pedidos",
         breadcrumb="Livro de Registro",
         page_title="Livro de Registro — Evolução Lab",
+        notice=get_notice(),
         r=page_items,
         mais=mais,
         total=total,
@@ -350,6 +404,8 @@ def lista():
         q=q,
         cdent=cdent,
         cpac=cpac,
+        filterPatient=filter_patient,
+        filterDentist=filter_dentist,
         scor=scor,
         cmetal=cmetal,
         de=de,
@@ -364,7 +420,12 @@ def lista():
     )
 
 
-def render_order_form(oid: int | None = None, preset_cpac: int | None = None):
+def render_order_form(
+    oid: int | None = None,
+    preset_cpac: int | None = None,
+    preset_svc_id: int | None = None,
+    preset_dent_id: int | None = None,
+):
     o = None
     if oid is not None:
         res = rows(SEL_ORDER + " WHERE o.id = ?", (oid,))
@@ -378,6 +439,18 @@ def render_order_form(oid: int | None = None, preset_cpac: int | None = None):
         if p:
             preset_patient = p[0]
 
+    preset_service = None
+    if not o and preset_svc_id:
+        s = rows("SELECT id, COALESCE(desc1,'') AS desc1, COALESCE(desc2,'') AS desc2 FROM order_services WHERE id = ?", (preset_svc_id,))
+        if s:
+            preset_service = s[0]
+
+    preset_dentist = None
+    if not o and preset_dent_id:
+        d = rows("SELECT id, nome FROM dentists WHERE id = ?", (preset_dent_id,))
+        if d:
+            preset_dentist = d[0]
+
     antagonicos = dedupe_options(rows("SELECT id, anta FROM antagonists ORDER BY id"), "anta")
     ceras = dedupe_options(rows("SELECT id, cera FROM waxes ORDER BY id"), "cera")
 
@@ -386,8 +459,11 @@ def render_order_form(oid: int | None = None, preset_cpac: int | None = None):
         nav="pedidos" if o else "novo",
         breadcrumb=f"Livro de Registro / Registro #{o['id']}" if o else "Livro de Registro / Novo Pedido",
         page_title=f"Registro nº {o['id']} — Evolução Lab" if o else "Novo Pedido — Evolução Lab",
+        notice="",
         o=o,
         presetPatient=preset_patient,
+        presetService=preset_service,
+        presetDentist=preset_dentist,
         hoje=dt.date.today().isoformat(),
         dentistas=rows("SELECT id, nome FROM dentists ORDER BY nome"),
         cores=rows("SELECT id, cor FROM colors WHERE COALESCE(ativo, 1) = 1 ORDER BY id"),
@@ -400,7 +476,9 @@ def render_order_form(oid: int | None = None, preset_cpac: int | None = None):
 @app.route("/pedido/novo")
 def novo_pedido():
     pac_id = request.args.get("paciente_id", type=int) or 0
-    return render_order_form(None, pac_id or None)
+    svc_id = request.args.get("servico_id", type=int) or 0
+    dent_id = request.args.get("dentista_id", type=int) or 0
+    return render_order_form(None, pac_id or None, svc_id or None, dent_id or None)
 
 
 @app.route("/pedido/<int:oid>")
@@ -488,7 +566,7 @@ def salvar_pedido():
         c.close()
 
     if f.get("acao") == "lista":
-        return redirect("/")
+        return redirect("/?ok=salvo")
     return redirect(f"/nota/{oid}")
 
 
@@ -504,7 +582,7 @@ def entregar_pedido(oid: int):
             c.commit()
     finally:
         c.close()
-    return redirect(request.referrer or "/")
+    return redirect(append_ok_param(safe_referer("/"), "entregue"))
 
 
 @app.post("/pedido/<int:oid>/excluir")
@@ -515,7 +593,7 @@ def excluir_pedido(oid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/")
+    return redirect("/?ok=excluido")
 
 
 # ---------------------------------------------------------------------------
@@ -722,6 +800,12 @@ def nota_pdf(oid: int):
 @app.route("/servicos")
 def servicos():
     q = request.args.get("q", "").strip()
+    filtro = request.args.get("f", "todos")
+    if filtro not in ("todos", "usados", "sem_uso"):
+        filtro = "todos"
+    ordem = request.args.get("ordem", "codigo_desc")
+    if ordem not in ("codigo_desc", "usos", "valor", "nome"):
+        ordem = "codigo_desc"
     editar = request.args.get("editar", type=int) or 0
     edit_service = None
     if editar:
@@ -732,41 +816,69 @@ def servicos():
     page_size = 50
     offset = (pg - 1) * page_size
 
-    where = ""
-    params: list = []
-    if q:
-        num = int(q) if q.isdigit() else -1
-        like = f"%{q}%"
-        where = " WHERE s.id = ? OR s.desc1 LIKE ? OR s.desc2 LIKE ?"
-        params = [num, like, like]
-
     c = conn()
     try:
-        total = c.execute("SELECT COUNT(*) FROM order_services s" + where, tuple(params)).fetchone()[0]
-        items = [
+        total_catalogo = c.execute("SELECT COUNT(*) FROM order_services").fetchone()[0]
+        usage_map: dict[int, tuple[int, float]] = {}
+        for o in c.execute("SELECT COALESCE(NULLIF(CAST(codser AS INT), 0), id) AS sid, valor FROM orders").fetchall():
+            sid = int(o["sid"] or 0)
+            prev_cnt, prev_val = usage_map.get(sid, (0, 0.0))
+            usage_map[sid] = (prev_cnt + 1, prev_val + parse_valor(o["valor"]))
+
+        all_services = [
             dict(r)
-            for r in c.execute(
-                "SELECT s.id, COALESCE(s.desc1,'') AS desc1, COALESCE(s.desc2,'') AS desc2, "
-                "(SELECT COUNT(*) FROM orders o WHERE COALESCE(NULLIF(CAST(o.codser AS INT), 0), o.id) = s.id) AS usosCount "
-                "FROM order_services s"
-                + where
-                + " ORDER BY s.id DESC LIMIT ? OFFSET ?",
-                tuple(params) + (page_size, offset),
-            ).fetchall()
+            for r in c.execute("SELECT id, COALESCE(desc1,'') AS desc1, COALESCE(desc2,'') AS desc2 FROM order_services").fetchall()
         ]
     finally:
         c.close()
+
+    q_lower = q.lower()
+    matched = []
+    for s in all_services:
+        cnt, val = usage_map.get(s["id"], (0, 0.0))
+        s["usosCount"] = cnt
+        s["totalValor"] = val
+        if filtro == "usados" and cnt == 0:
+            continue
+        if filtro == "sem_uso" and cnt > 0:
+            continue
+        if q_lower:
+            if not (str(s["id"]) == q or q_lower in s["desc1"].lower() or q_lower in s["desc2"].lower()):
+                continue
+        matched.append(s)
+
+    if ordem == "usos":
+        matched.sort(key=lambda x: (x["usosCount"], x["id"]), reverse=True)
+    elif ordem == "valor":
+        matched.sort(key=lambda x: (x["totalValor"], x["id"]), reverse=True)
+    elif ordem == "nome":
+        matched.sort(key=lambda x: (x["desc1"].upper(), x["id"]))
+    else:
+        matched.sort(key=lambda x: x["id"], reverse=True)
+
+    summary = {
+        "totalCatalogo": total_catalogo,
+        "comPedidos": sum(1 for x in matched if x["usosCount"] > 0),
+        "totalUsos": sum(x["usosCount"] for x in matched),
+        "totalValor": sum(x["totalValor"] for x in matched),
+    }
+    total = len(matched)
+    items = matched[offset : offset + page_size]
 
     return render_template(
         "servicos.html",
         nav="servicos",
         breadcrumb="Peças e Serviços",
         page_title="Peças e Serviços — Evolução Lab",
+        notice=get_notice(),
         q=q,
+        filtro=filtro,
+        ordem=ordem,
         pg=pg,
         rows=items,
         total=total,
         mais=(offset + page_size) < total,
+        summary=summary,
         editService=edit_service,
     )
 
@@ -784,7 +896,18 @@ def salvar_servico():
         c.commit()
     finally:
         c.close()
-    return redirect("/servicos")
+    return redirect("/servicos?ok=salvo")
+
+
+@app.post("/servicos/<int:sid>/excluir")
+def excluir_servico(sid: int):
+    c = conn()
+    try:
+        c.execute("DELETE FROM order_services WHERE id = ?", (sid,))
+        c.commit()
+    finally:
+        c.close()
+    return redirect(append_ok_param(safe_referer("/servicos"), "excluido"))
 
 
 # ---------------------------------------------------------------------------
@@ -829,8 +952,11 @@ def dentistas():
 
     items = rows(sql, tuple(params))
     totals_map: dict[int, float] = {}
+    total_faturado_geral = 0.0
     for o in rows("SELECT CAST(cdent AS INT) AS cdent, valor FROM orders"):
-        totals_map[o["cdent"]] = totals_map.get(o["cdent"], 0.0) + parse_valor(o["valor"])
+        val = parse_valor(o["valor"])
+        totals_map[o["cdent"]] = totals_map.get(o["cdent"], 0.0) + val
+        total_faturado_geral += val
     for item in items:
         item["totalValor"] = totals_map.get(item["id"], 0.0)
         item["pendentesCount"] = int(item.get("pendentesCount") or 0)
@@ -845,17 +971,29 @@ def dentistas():
     elif ordem == "faturamento":
         items.sort(key=lambda x: x["totalValor"], reverse=True)
 
+    total_dentistas = rows("SELECT COUNT(*) AS cnt FROM dentists")[0]["cnt"]
+    summary = {
+        "totalDentistas": total_dentistas,
+        "dentistasComPendentes": sum(1 for x in items if x["pendentesCount"] > 0),
+        "totalPedidos": sum(int(x.get("totalPedidos") or 0) for x in items),
+        "totalPendentes": sum(x["pendentesCount"] for x in items),
+        "totalFaturado": sum(x["totalValor"] for x in items),
+        "totalFaturadoGeral": total_faturado_geral,
+    }
+
     return render_template(
         "dentistas.html",
         nav="dentistas",
         breadcrumb="Dentistas e Clientes",
         page_title="Dentistas — Evolução Lab",
+        notice=get_notice(),
         q=q,
         cid=cid,
         comPendentes=com_pendentes,
         ordem=ordem,
         cidades=cidades,
         dentistas=items,
+        summary=summary,
         editDentist=edit_dentist,
     )
 
@@ -894,7 +1032,7 @@ def salvar_dentista():
         c.commit()
     finally:
         c.close()
-    return redirect("/dentistas")
+    return redirect("/dentistas?ok=salvo")
 
 
 @app.route("/dentistas/<int:did>/relatorio")
@@ -905,6 +1043,10 @@ def dentista_relatorio(did: int):
     dentist = res[0]
     de = request.args.get("de", "").strip()
     ate = request.args.get("ate", "").strip()
+    q = request.args.get("q", "").strip()
+    status = request.args.get("status", "todos")
+    if status not in ("todos", "pendentes", "entregues"):
+        status = "todos"
 
     sql = SEL_ORDER + " WHERE CAST(o.cdent AS INT) = ?"
     params: list = [did]
@@ -914,20 +1056,44 @@ def dentista_relatorio(did: int):
     if ate:
         sql += " AND (COALESCE(NULLIF(o.datas,''), o.datae, '') != '' AND COALESCE(NULLIF(o.datas,''), o.datae, '') <= ?)"
         params.append(ate)
+    if status == "pendentes":
+        sql += " AND (o.datas IS NULL OR o.datas = '' OR UPPER(COALESCE(o.obs,'')) LIKE '%ANDAMENTO%' OR UPPER(COALESCE(o.obs,'')) LIKE '%PENDENTE%')"
+    elif status == "entregues":
+        sql += " AND (o.datas IS NOT NULL AND o.datas != '' AND UPPER(COALESCE(o.obs,'')) NOT LIKE '%ANDAMENTO%' AND UPPER(COALESCE(o.obs,'')) NOT LIKE '%PENDENTE%')"
+    if q:
+        like = f"%{q}%"
+        num = int(q) if q.isdigit() else -1
+        sql += " AND (o.id = ? OR CAST(o.cpac AS INT) = ? OR p.paciente LIKE ? OR s.desc1 LIKE ? OR s.desc2 LIKE ? OR o.obs LIKE ?)"
+        params.extend([num, num, like, like, like, like])
     sql += " ORDER BY o.id DESC"
 
     orders = [enrich_order(x) for x in rows(sql, tuple(params))]
     total_valor = sum(parse_valor(o.get("valor")) for o in orders)
+    pendentes_valor = sum(parse_valor(o.get("valor")) for o in orders if o["pendente"])
+    entregues_valor = sum(parse_valor(o.get("valor")) for o in orders if not o["pendente"])
+    pendentes_count = sum(1 for o in orders if o["pendente"])
+    entregues_count = len(orders) - pendentes_count
+    summary = {
+        "totalOrders": len(orders),
+        "pendentesCount": pendentes_count,
+        "pendentesValor": pendentes_valor,
+        "entreguesCount": entregues_count,
+        "entreguesValor": entregues_valor,
+    }
     return render_template(
         "dentista_relatorio.html",
         nav="dentistas",
         breadcrumb=f"Dentistas / {dentist['nome']}",
         page_title=f"Serviços · {dentist['nome']} — Evolução Lab",
+        notice=get_notice(),
         dentist=dentist,
         orders=orders,
         totalValor=total_valor,
+        summary=summary,
         de=de,
         ate=ate,
+        q=q,
+        status=status,
     )
 
 
@@ -941,7 +1107,7 @@ def pacientes():
     if filtro not in ("todos", "com_pedidos", "sem_pedidos"):
         filtro = "todos"
     ordem = request.args.get("ordem", "codigo_desc")
-    if ordem not in ("codigo_desc", "nome", "pedidos"):
+    if ordem not in ("codigo_desc", "nome", "pedidos", "valor"):
         ordem = "codigo_desc"
 
     editar = request.args.get("editar", type=int) or 0
@@ -954,52 +1120,69 @@ def pacientes():
     page_size = 50
     offset = (pg - 1) * page_size
 
-    where = ""
-    params: list = []
-    if q:
-        if q.isdigit():
-            where = " WHERE (p.id = ? OR CAST(p.id AS TEXT) LIKE ? OR p.paciente LIKE ?)"
-            params = [int(q), f"{q}%", f"%{q}%"]
-        else:
-            where = " WHERE p.paciente LIKE ?"
-            params = [f"%{q}%"]
-
-    having = ""
-    if filtro == "com_pedidos":
-        having = " HAVING COUNT(o.id) > 0"
-    elif filtro == "sem_pedidos":
-        having = " HAVING COUNT(o.id) = 0"
-
-    order_sql = {
-        "codigo_desc": " ORDER BY p.id DESC",
-        "nome": " ORDER BY p.paciente ASC",
-        "pedidos": " ORDER BY totalPedidos DESC, p.id DESC",
-    }[ordem]
-
-    base_sql = (
-        "SELECT p.id, p.paciente, COUNT(o.id) AS totalPedidos, "
-        "MAX(COALESCE(NULLIF(o.datas,''), o.datae)) AS ultimoPedido "
-        "FROM patients p LEFT JOIN orders o ON CAST(o.cpac AS INT) = p.id"
-        + where
-        + " GROUP BY p.id"
-        + having
-    )
-
     c = conn()
     try:
-        total = c.execute(f"SELECT COUNT(*) FROM ({base_sql})", tuple(params)).fetchone()[0]
-        items = [
-            dict(r)
-            for r in c.execute(base_sql + order_sql + " LIMIT ? OFFSET ?", tuple(params) + (page_size, offset)).fetchall()
-        ]
+        total_cadastro = c.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+        agg: dict[int, tuple[int, float, str | None]] = {}
+        for o in c.execute("SELECT CAST(cpac AS INT) AS cpac, valor, datas, datae FROM orders").fetchall():
+            pid = int(o["cpac"] or 0)
+            if pid <= 0:
+                continue
+            prev_cnt, prev_val, prev_last = agg.get(pid, (0, 0.0, None))
+            d_cand = (o["datas"] or o["datae"] or "").strip() or None
+            next_last = prev_last
+            if d_cand and (not prev_last or d_cand > prev_last):
+                next_last = d_cand
+            agg[pid] = (prev_cnt + 1, prev_val + parse_valor(o["valor"]), next_last)
+
+        all_patients = [dict(r) for r in c.execute("SELECT id, paciente FROM patients").fetchall()]
     finally:
         c.close()
+
+    q_lower = q.lower()
+    matched = []
+    for p in all_patients:
+        cnt, val, ultimo = agg.get(p["id"], (0, 0.0, None))
+        p["totalPedidos"] = cnt
+        p["totalValor"] = val
+        p["ultimoPedido"] = ultimo
+        if filtro == "com_pedidos" and cnt == 0:
+            continue
+        if filtro == "sem_pedidos" and cnt > 0:
+            continue
+        if q_lower:
+            if q.isdigit():
+                if not (p["id"] == int(q) or str(p["id"]).startswith(q) or q_lower in (p["paciente"] or "").lower()):
+                    continue
+            elif q_lower not in (p["paciente"] or "").lower():
+                continue
+        matched.append(p)
+
+    if ordem == "nome":
+        matched.sort(key=lambda x: ((x["paciente"] or "").upper(), x["id"]))
+    elif ordem == "pedidos":
+        matched.sort(key=lambda x: (x["totalPedidos"], x["id"]), reverse=True)
+    elif ordem == "valor":
+        matched.sort(key=lambda x: (x["totalValor"], x["id"]), reverse=True)
+    else:
+        matched.sort(key=lambda x: x["id"], reverse=True)
+
+    summary = {
+        "totalCadastro": total_cadastro,
+        "comPedidos": sum(1 for x in matched if x["totalPedidos"] > 0),
+        "semPedidos": sum(1 for x in matched if x["totalPedidos"] == 0),
+        "totalPedidos": sum(x["totalPedidos"] for x in matched),
+        "totalFaturado": sum(x["totalValor"] for x in matched),
+    }
+    total = len(matched)
+    items = matched[offset : offset + page_size]
 
     return render_template(
         "pacientes.html",
         nav="pacientes",
         breadcrumb="Pacientes",
         page_title="Pacientes — Evolução Lab",
+        notice=get_notice(),
         q=q,
         filtro=filtro,
         ordem=ordem,
@@ -1007,6 +1190,7 @@ def pacientes():
         rows=items,
         total=total,
         mais=(offset + page_size) < total,
+        summary=summary,
         editPatient=edit_patient,
     )
 
@@ -1027,7 +1211,18 @@ def salvar_paciente():
             c.commit()
         finally:
             c.close()
-    return redirect("/pacientes")
+    return redirect("/pacientes?ok=salvo")
+
+
+@app.post("/pacientes/<int:pid>/excluir")
+def excluir_paciente(pid: int):
+    c = conn()
+    try:
+        c.execute("DELETE FROM patients WHERE id = ?", (pid,))
+        c.commit()
+    finally:
+        c.close()
+    return redirect(append_ok_param(safe_referer("/pacientes"), "excluido"))
 
 
 # ---------------------------------------------------------------------------
@@ -1036,23 +1231,53 @@ def salvar_paciente():
 @app.route("/tabelas")
 def tabelas():
     q = request.args.get("q", "").strip().lower()
+    status = request.args.get("status", "todos")
+    if status not in ("todos", "ativos", "ocultos"):
+        status = "todos"
+    secao = request.args.get("secao", "todas")
+    if secao not in ("todas", "cor", "metal", "forma", "anta", "cera"):
+        secao = "todas"
+
     all_colors = rows("SELECT id, cor, COALESCE(ativo, 1) AS ativo FROM colors ORDER BY id")
-    if q:
-        all_colors = [c for c in all_colors if q in (c["cor"] or "").lower() or str(c["id"]) == q]
+    all_metals = rows("SELECT id, desc, COALESCE(ativo, 1) AS ativo FROM metals ORDER BY id")
+    all_forms = rows("SELECT id, desc, COALESCE(ativo, 1) AS ativo FROM e10_misc ORDER BY id")
+    all_antagonists = dedupe_options(rows("SELECT id, anta FROM antagonists ORDER BY id"), "anta")
+    all_waxes = dedupe_options(rows("SELECT id, cera FROM waxes ORDER BY id"), "cera")
+
+    def match_status(ativo_val) -> bool:
+        b = bool(ativo_val)
+        return True if status == "todos" else (b if status == "ativos" else not b)
 
     lookups = {
-        "colors": all_colors,
-        "metals": rows("SELECT id, desc, COALESCE(ativo, 1) AS ativo FROM metals ORDER BY id"),
-        "paymentMethods": rows("SELECT id, desc, COALESCE(ativo, 1) AS ativo FROM e10_misc ORDER BY id"),
-        "antagonists": rows("SELECT id, anta FROM antagonists ORDER BY id"),
-        "waxes": rows("SELECT id, cera FROM waxes ORDER BY id"),
+        "colors": [c for c in all_colors if match_status(c["ativo"]) and (not q or q in (c["cor"] or "").lower() or str(c["id"]) == q)],
+        "metals": [m for m in all_metals if match_status(m["ativo"]) and (not q or q in (m["desc"] or "").lower() or str(m["id"]) == q)],
+        "paymentMethods": [f for f in all_forms if match_status(f["ativo"]) and (not q or q in (f["desc"] or "").lower() or str(f["id"]) == q)],
+        "antagonists": [a for a in all_antagonists if status != "ocultos" and (not q or q in (a["anta"] or "").lower() or str(a["id"]) == q)],
+        "waxes": [w for w in all_waxes if status != "ocultos" and (not q or q in (w["cera"] or "").lower() or str(w["id"]) == q)],
+    }
+    tab_summary = {
+        "totalCores": len(all_colors),
+        "coresAtivas": sum(1 for c in all_colors if c["ativo"]),
+        "totalMetais": len(all_metals),
+        "metaisAtivos": sum(1 for m in all_metals if m["ativo"]),
+        "totalFormas": len(all_forms),
+        "formasAtivas": sum(1 for f in all_forms if f["ativo"]),
+        "totalAnta": len(all_antagonists),
+        "totalCera": len(all_waxes),
+        "totalOcultos": sum(1 for c in all_colors if not c["ativo"])
+        + sum(1 for m in all_metals if not m["ativo"])
+        + sum(1 for f in all_forms if not f["ativo"]),
     }
     return render_template(
         "tabelas.html",
         nav="tabelas",
         breadcrumb="Tabelas Técnicas",
         page_title="Tabelas Técnicas — Evolução Lab",
+        notice=get_notice(),
         q=q,
+        status=status,
+        secao=secao,
+        tabSummary=tab_summary,
         lookups=lookups,
     )
 
@@ -1089,7 +1314,7 @@ def salvar_tabela():
             c.commit()
         finally:
             c.close()
-    return redirect("/tabelas")
+    return redirect(append_ok_param(safe_referer("/tabelas"), "salvo"))
 
 
 @app.post("/tabelas/alternar")
@@ -1105,7 +1330,7 @@ def alternar_tabela():
             c.commit()
         finally:
             c.close()
-    return redirect("/tabelas")
+    return redirect(append_ok_param(safe_referer("/tabelas"), "alternado"))
 
 
 # ---------------------------------------------------------------------------
@@ -1116,13 +1341,15 @@ def financeiro():
     tab = "caixa" if request.args.get("tab") == "caixa" else "receber"
     q = request.args.get("q", "").strip()
     rec_filter = request.args.get("f", "todos")
-    if rec_filter not in ("todos", "abertos", "pagos"):
+    if rec_filter not in ("todos", "abertos", "pagos", "vencidos"):
         rec_filter = "todos"
     ccli = request.args.get("ccli", 0, type=int) or 0
     cfor = request.args.get("cfor", 0, type=int) or 0
     cod_filter = request.args.get("cod", 0, type=int) or 0
     de = request.args.get("de", "").strip()
     ate = request.args.get("ate", "").strip()
+    raw_ordem = request.args.get("ordem", "recentes")
+    hoje = dt.date.today().isoformat()
 
     edit_rec_id = request.args.get("editar_rec", 0, type=int) or 0
     edit_caixa_id = request.args.get("editar_caixa", 0, type=int) or 0
@@ -1133,16 +1360,27 @@ def financeiro():
         rec_where.append("(r.datapg IS NULL OR r.datapg = '')")
     elif rec_filter == "pagos":
         rec_where.append("(r.datapg IS NOT NULL AND r.datapg != '')")
-    if ccli:
+    elif rec_filter == "vencidos":
+        rec_where.append("((r.datapg IS NULL OR r.datapg = '') AND COALESCE(r.venc,'') != '' AND r.venc < ?)")
+        rec_params.append(hoje)
+
+    if ccli and tab == "receber":
         rec_where.append("CAST(r.ccli AS INT) = ?")
         rec_params.append(ccli)
-    if cfor:
+    if cfor and tab == "receber":
         rec_where.append("CAST(r.cfor AS INT) = ?")
         rec_params.append(cfor)
+    if de and tab == "receber":
+        rec_where.append("COALESCE(NULLIF(r.venc,''), r.data, '') >= ?")
+        rec_params.append(de)
+    if ate and tab == "receber":
+        rec_where.append("(COALESCE(NULLIF(r.venc,''), r.data, '') != '' AND COALESCE(NULLIF(r.venc,''), r.data, '') <= ?)")
+        rec_params.append(ate)
     if q and tab == "receber":
         like = f"%{q}%"
-        rec_where.append("(d.nome LIKE ? OR m.desc LIKE ? OR r.ref LIKE ?)")
-        rec_params.extend([like, like, like])
+        num = int(q) if q.isdigit() else -1
+        rec_where.append("(r.id = ? OR d.nome LIKE ? OR m.desc LIKE ? OR r.ref LIKE ?)")
+        rec_params.extend([num, like, like, like])
 
     rec_sql = (
         "SELECT r.*, COALESCE(d.nome, '') AS cliente, COALESCE(m.desc, '') AS forma "
@@ -1152,16 +1390,38 @@ def financeiro():
         "WHERE " + " AND ".join(rec_where) + " ORDER BY r.id DESC"
     )
     receivables = rows(rec_sql, tuple(rec_params))
+    if raw_ordem == "vencimento":
+        receivables.sort(key=lambda x: ((x.get("venc") or "9999-12-31"), -int(x["id"])))
+    elif raw_ordem == "maior_valor":
+        receivables.sort(key=lambda x: (parse_valor(x.get("valorl") or x.get("valorv")), int(x["id"])), reverse=True)
+
+    total_aberto = 0.0
+    count_aberto = 0
+    total_pago = 0.0
+    count_pago = 0
+    total_vencido = 0.0
+    count_vencido = 0
+    for r in receivables:
+        val = parse_valor(r.get("valorl") or r.get("valorv"))
+        if r.get("datapg"):
+            total_pago += val
+            count_pago += 1
+        else:
+            total_aberto += val
+            count_aberto += 1
+            if r.get("venc") and str(r.get("venc")) < hoje:
+                total_vencido += val
+                count_vencido += 1
 
     led_where = ["1=1"]
     led_params: list = []
-    if cod_filter:
+    if cod_filter and tab == "caixa":
         led_where.append("CAST(cod AS INT) = ?")
         led_params.append(cod_filter)
-    if de:
+    if de and tab == "caixa":
         led_where.append("COALESCE(data, '') >= ?")
         led_params.append(de)
-    if ate:
+    if ate and tab == "caixa":
         led_where.append("(COALESCE(data, '') != '' AND COALESCE(data, '') <= ?)")
         led_params.append(ate)
     if q and tab == "caixa":
@@ -1170,8 +1430,15 @@ def financeiro():
         led_params.extend([like, like])
 
     entries = rows("SELECT * FROM ledger WHERE " + " AND ".join(led_where) + " ORDER BY id DESC", tuple(led_params))
+    if raw_ordem == "data":
+        entries.sort(key=lambda x: ((x.get("data") or ""), int(x["id"])), reverse=True)
+    elif raw_ordem == "maior_valor":
+        entries.sort(key=lambda x: (float(x.get("valor") or 0), int(x["id"])), reverse=True)
+
     total_entradas = sum(float(x.get("valor") or 0) for x in entries if int(x.get("cod") or 1) == 1)
     total_saidas = sum(float(x.get("valor") or 0) for x in entries if int(x.get("cod") or 1) == 2)
+    count_entradas = sum(1 for x in entries if int(x.get("cod") or 1) == 1)
+    count_saidas = sum(1 for x in entries if int(x.get("cod") or 1) == 2)
 
     edit_rec = None
     if edit_rec_id:
@@ -1188,6 +1455,7 @@ def financeiro():
         nav="financeiro",
         breadcrumb="Financeiro / Livro Caixa" if tab == "caixa" else "Financeiro / Contas a Receber",
         page_title="Financeiro — Evolução Lab",
+        notice=get_notice(),
         tab=tab,
         q=q,
         recFilter=rec_filter,
@@ -1196,14 +1464,26 @@ def financeiro():
         codFilter=cod_filter,
         de=de,
         ate=ate,
-        hoje=dt.date.today().isoformat(),
+        ordem=raw_ordem,
+        hoje=hoje,
         receivables=receivables,
+        recTotals={
+            "totalGeral": total_aberto + total_pago,
+            "totalAberto": total_aberto,
+            "countAberto": count_aberto,
+            "totalPago": total_pago,
+            "countPago": count_pago,
+            "totalVencido": total_vencido,
+            "countVencido": count_vencido,
+        },
         editReceivable=edit_rec,
         editLedger=edit_ledger,
         ledger={
             "entries": entries,
             "totalEntradas": total_entradas,
             "totalSaidas": total_saidas,
+            "countEntradas": count_entradas,
+            "countSaidas": count_saidas,
             "saldo": total_entradas - total_saidas,
         },
         dentistas=rows("SELECT id, nome FROM dentists ORDER BY nome"),
@@ -1250,7 +1530,7 @@ def salvar_receber():
         c.commit()
     finally:
         c.close()
-    return redirect("/financeiro?tab=receber")
+    return redirect("/financeiro?tab=receber&ok=salvo")
 
 
 @app.post("/financeiro/receber/<int:rid>/baixar")
@@ -1261,7 +1541,7 @@ def baixar_receber(rid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/financeiro?tab=receber")
+    return redirect(append_ok_param(safe_referer("/financeiro?tab=receber"), "baixado"))
 
 
 @app.post("/financeiro/receber/<int:rid>/excluir")
@@ -1272,7 +1552,7 @@ def excluir_receber(rid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/financeiro?tab=receber")
+    return redirect(append_ok_param(safe_referer("/financeiro?tab=receber"), "excluido"))
 
 
 @app.post("/financeiro/caixa/salvar")
@@ -1299,7 +1579,7 @@ def salvar_caixa():
         c.commit()
     finally:
         c.close()
-    return redirect("/financeiro?tab=caixa")
+    return redirect("/financeiro?tab=caixa&ok=salvo")
 
 
 @app.post("/financeiro/caixa/<int:lid>/excluir")
@@ -1310,7 +1590,7 @@ def excluir_caixa(lid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/financeiro?tab=caixa")
+    return redirect(append_ok_param(safe_referer("/financeiro?tab=caixa"), "excluido"))
 
 
 # ---------------------------------------------------------------------------
@@ -1320,11 +1600,15 @@ def excluir_caixa(lid: int):
 def agenda():
     q = request.args.get("q", "").strip()
     cid = request.args.get("cid", "").strip()
+    only_cel = request.args.get("cel") == "1"
+    cdent = request.args.get("dentista", 0, type=int) or 0
+    ccor = request.args.get("cor", 0, type=int) or 0
     de = request.args.get("de", "").strip()
     ate = request.args.get("ate", "").strip()
     tab = request.args.get("tab", "agenda")
     if tab not in ("agenda", "telefones", "ceramica"):
         tab = "agenda"
+    hoje = dt.date.today().isoformat()
 
     edit_agenda_id = request.args.get("editar_agenda", type=int) or 0
     edit_contact_id = request.args.get("editar", type=int) or 0
@@ -1342,10 +1626,10 @@ def agenda():
 
     ag_where = ["1=1"]
     ag_params: list = []
-    if de:
+    if de and tab == "agenda":
         ag_where.append("COALESCE(data, '') >= ?")
         ag_params.append(de)
-    if ate:
+    if ate and tab == "agenda":
         ag_where.append("(COALESCE(data, '') != '' AND COALESCE(data, '') <= ?)")
         ag_params.append(ate)
     if q and tab == "agenda":
@@ -1356,9 +1640,11 @@ def agenda():
 
     c_where = ["1=1"]
     c_params: list = []
-    if cid:
+    if cid and tab == "telefones":
         c_where.append("UPPER(TRIM(COALESCE(cid,''))) = ?")
         c_params.append(cid.upper())
+    if only_cel and tab == "telefones":
+        c_where.append("TRIM(COALESCE(fonece,'')) != ''")
     if q and tab == "telefones":
         like = f"%{q}%"
         c_where.append("(nome LIKE ? OR cid LIKE ? OR foner LIKE ? OR fonec LIKE ? OR fonece LIKE ? OR obs LIKE ?)")
@@ -1367,6 +1653,12 @@ def agenda():
 
     cer_where = ["1=1"]
     cer_params: list = []
+    if cdent and tab == "ceramica":
+        cer_where.append("CAST(e.cdent AS INT) = ?")
+        cer_params.append(cdent)
+    if ccor and tab == "ceramica":
+        cer_where.append("CAST(e.ccor AS INT) = ?")
+        cer_params.append(ccor)
     if q and tab == "ceramica":
         like = f"%{q}%"
         cer_where.append("(CAST(e.reg AS TEXT) LIKE ? OR d.nome LIKE ? OR p.paciente LIKE ? OR c4.cor LIKE ? OR e.desc1 LIKE ? OR e.desc2 LIKE ?)")
@@ -1382,6 +1674,24 @@ def agenda():
         tuple(cer_params),
     )
 
+    contact_cidades = [r["cid"] for r in rows("SELECT DISTINCT TRIM(cid) AS cid FROM contacts WHERE TRIM(COALESCE(cid,'')) != '' ORDER BY cid")]
+
+    agenda_summary = {
+        "total": len(agenda_items),
+        "hojeCount": sum(1 for a in agenda_items if a.get("data") == hoje),
+        "futurosCount": sum(1 for a in agenda_items if a.get("data") and str(a.get("data")) >= hoje),
+    }
+    contacts_summary = {
+        "total": len(contacts),
+        "cidadesCount": len(contact_cidades),
+        "comCelularCount": sum(1 for c in contacts if str(c.get("fonece") or "").strip()),
+    }
+    ceramics_summary = {
+        "total": len(ceramics),
+        "comPedidoCount": sum(1 for k in ceramics if int(k.get("reg") or 0) > 0),
+        "comCorCount": sum(1 for k in ceramics if bool(k.get("cor"))),
+    }
+
     return render_template(
         "agenda.html",
         nav="agenda",
@@ -1391,17 +1701,25 @@ def agenda():
             "ceramica": "Agenda e Fones / Queima de Cerâmica",
         }[tab],
         page_title="Agenda e Telefones — Evolução Lab",
+        notice=get_notice(),
         tab=tab,
         q=q,
         cid=cid,
+        onlyCel=only_cel,
+        cdent=cdent,
+        ccor=ccor,
         de=de,
         ate=ate,
-        hoje=dt.date.today().isoformat(),
+        hoje=hoje,
         agenda=agenda_items,
+        agendaSummary=agenda_summary,
         editAgenda=edit_agenda,
         contacts=contacts,
+        contactsSummary=contacts_summary,
+        contactCidades=contact_cidades,
         editContact=edit_contact,
         ceramics=ceramics,
+        ceramicsSummary=ceramics_summary,
         editCeramic=edit_ceramic,
         dentistas=rows("SELECT id, nome FROM dentists ORDER BY nome"),
         cores=rows("SELECT id, cor FROM colors WHERE COALESCE(ativo, 1) = 1 ORDER BY id"),
@@ -1434,7 +1752,7 @@ def salvar_agenda():
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=agenda")
+    return redirect("/agenda?tab=agenda&ok=salvo")
 
 
 @app.post("/agenda/<int:aid>/excluir")
@@ -1445,7 +1763,7 @@ def excluir_agenda(aid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=agenda")
+    return redirect("/agenda?tab=agenda&ok=excluido")
 
 
 @app.post("/agenda/contato/salvar")
@@ -1454,22 +1772,34 @@ def salvar_contato():
     raw_id = (f.get("id") or "").strip()
     c = conn()
     try:
-        cid = int(raw_id) if raw_id.isdigit() else c.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM contacts").fetchone()[0]
-        vals = (
-            (f.get("nome") or "").strip().upper(),
-            (f.get("end") or "").strip().upper(),
-            (f.get("bairro") or "").strip().upper(),
-            (f.get("cep1") or "").strip(),
-            (f.get("cep2") or "").strip(),
-            (f.get("cid") or "").strip().upper(),
-            (f.get("uf") or "").strip().upper(),
-            (f.get("foner") or "").strip(),
-            (f.get("fonec") or "").strip(),
-            (f.get("fonece") or "").strip(),
-            (f.get("fonerc") or "").strip(),
-            (f.get("obs") or "").strip().upper(),
-        )
+        existing = None
         if raw_id.isdigit():
+            row = c.execute("SELECT * FROM contacts WHERE id = ?", (int(raw_id),)).fetchone()
+            existing = dict(row) if row else None
+        cid = int(raw_id) if raw_id.isdigit() else c.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM contacts").fetchone()[0]
+
+        def field(key: str, upper: bool = False) -> str:
+            if key in f:
+                v = (f.get(key) or "").strip()
+            else:
+                v = str((existing or {}).get(key) or "").strip()
+            return v.upper() if upper else v
+
+        vals = (
+            field("nome", True),
+            field("end", True),
+            field("bairro", True),
+            field("cep1", False),
+            field("cep2", False),
+            field("cid", True),
+            field("uf", True),
+            field("foner", False),
+            field("fonec", False),
+            field("fonece", False),
+            field("fonerc", False),
+            field("obs", True),
+        )
+        if existing:
             c.execute(
                 "UPDATE contacts SET nome=?,end=?,bairro=?,cep1=?,cep2=?,cid=?,uf=?,foner=?,fonec=?,fonece=?,fonerc=?,obs=? WHERE id=?",
                 vals + (cid,),
@@ -1482,7 +1812,7 @@ def salvar_contato():
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=telefones")
+    return redirect("/agenda?tab=telefones&ok=salvo")
 
 
 @app.post("/agenda/contato/<int:cid>/excluir")
@@ -1493,7 +1823,7 @@ def excluir_contato(cid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=telefones")
+    return redirect("/agenda?tab=telefones&ok=excluido")
 
 
 @app.post("/agenda/ceramica/salvar")
@@ -1537,7 +1867,7 @@ def salvar_ceramica():
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=ceramica")
+    return redirect("/agenda?tab=ceramica&ok=salvo")
 
 
 @app.post("/agenda/ceramica/<int:kid>/excluir")
@@ -1548,7 +1878,7 @@ def excluir_ceramica(kid: int):
         c.commit()
     finally:
         c.close()
-    return redirect("/agenda?tab=ceramica")
+    return redirect("/agenda?tab=ceramica&ok=excluido")
 
 
 # ---------------------------------------------------------------------------

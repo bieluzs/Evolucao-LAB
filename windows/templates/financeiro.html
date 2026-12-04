@@ -3,43 +3,87 @@
 <div class="page-head">
   <div>
     <h1>Financeiro · Contas a Receber e Livro Caixa</h1>
-    <p>Controle completo de lançamentos a prazo, baixas, edição, exclusão e movimentação diária.</p>
+    <p>Controle completo de lançamentos a prazo, vencimentos, baixas, edição e movimentação diária do caixa.</p>
+  </div>
+  <div class="page-actions no-print">
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir</button>
+    {% if tab == 'receber' %}
+      <button type="button" class="btn" onclick="toggleDrawer('recDrawer')">
+        {{ 'Editando #' ~ editReceivable.id if editReceivable else '+ Novo Lançamento' }}
+      </button>
+    {% else %}
+      <button type="button" class="btn" onclick="toggleDrawer('caixaDrawer')">
+        {{ 'Editando #' ~ editLedger.id if editLedger else '+ Novo Movimento' }}
+      </button>
+    {% endif %}
   </div>
 </div>
 
-<div class="segmented">
-  <a href="/financeiro?tab=receber" class="{{ 'active' if tab == 'receber' else '' }}">Contas a Receber ({{ receivables | length }})</a>
-  <a href="/financeiro?tab=caixa" class="{{ 'active' if tab == 'caixa' else '' }}">Livro Caixa ({{ ledger.entries | length }})</a>
+<div class="segmented no-print">
+  <a href="/financeiro?tab=receber" class="{{ 'active' if tab == 'receber' else '' }}">Contas a Receber ({{ receivables | length | intfmt }})</a>
+  <a href="/financeiro?tab=caixa" class="{{ 'active' if tab == 'caixa' else '' }}">Livro Caixa ({{ ledger.entries | length | intfmt }})</a>
 </div>
 
 {% if tab == 'receber' %}
-  <div class="panel">
-    <div class="panel-head"><h2>{{ 'Editar Lançamento nº ' ~ editReceivable.id if editReceivable else 'Novo Lançamento a Receber' }}</h2></div>
+  <div class="kpi-strip">
+    <a href="/financeiro?tab=receber&ccli={{ ccli or '' }}&cfor={{ cfor or '' }}" class="kpi {{ 'active' if recFilter == 'todos' and not q and not de and not ate else '' }}">
+      <div class="lbl">Total Geral (Filtro)</div>
+      <div class="val">R$ {{ recTotals.totalGeral | money }}</div>
+      <div class="hint">{{ receivables | length | intfmt }} lançamento(s) · Ver todos →</div>
+    </a>
+    <a href="/financeiro?tab=receber&f=abertos&ccli={{ ccli or '' }}&cfor={{ cfor or '' }}" class="kpi {{ 'active' if recFilter == 'abertos' else '' }}">
+      <div class="lbl">Em Aberto ({{ recTotals.countAberto }})</div>
+      <div class="val" style="color:var(--warn)">R$ {{ recTotals.totalAberto | money }}</div>
+      <div class="hint">Filtrar em aberto →</div>
+    </a>
+    <a href="/financeiro?tab=receber&f=pagos&ccli={{ ccli or '' }}&cfor={{ cfor or '' }}" class="kpi {{ 'active' if recFilter == 'pagos' else '' }}">
+      <div class="lbl">Total Recebido ({{ recTotals.countPago }})</div>
+      <div class="val" style="color:var(--ok)">R$ {{ recTotals.totalPago | money }}</div>
+      <div class="hint">Filtrar pagos →</div>
+    </a>
+    <a href="/financeiro?tab=receber&f=vencidos&ccli={{ ccli or '' }}&cfor={{ cfor or '' }}" class="kpi {{ 'active' if recFilter == 'vencidos' else '' }}">
+      <div class="lbl">Vencidos ({{ recTotals.countVencido }})</div>
+      <div class="val" style="color:var(--danger)">R$ {{ recTotals.totalVencido | money }}</div>
+      <div class="hint">Filtrar vencidos →</div>
+    </a>
+  </div>
+
+  <div id="recDrawer" class="panel drawer-panel no-print" {{ '' if editReceivable else 'hidden' }}>
+    <div class="panel-head">
+      <h2>{{ 'Editar Lançamento nº ' ~ editReceivable.id if editReceivable else 'Novo Lançamento a Receber' }}</h2>
+      {% if not editReceivable %}
+        <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('recDrawer')">Fechar</button>
+      {% endif %}
+    </div>
     <form method="post" action="/financeiro/receber/salvar">
       <input type="hidden" name="id" value="{{ editReceivable.id if editReceivable else '' }}">
       <div class="grid-4">
-        <div><label>Data Lançamento</label><input type="date" name="data" value="{{ editReceivable.data if editReceivable and editReceivable.data else hoje }}"></div>
+        <div><label>Data Lançamento</label><input type="date" name="data" value="{{ editReceivable.data or hoje if editReceivable else hoje }}"></div>
         <div>
           <label>Cliente / Dentista</label>
           <select name="ccli" required>
             <option value="">Selecione...</option>
-            {% for d in dentistas %}<option value="{{ d.id }}" {{ 'selected' if editReceivable and (editReceivable.ccli | int) == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>{% endfor %}
+            {% for d in dentistas %}
+              <option value="{{ d.id }}" {{ 'selected' if (editReceivable and editReceivable.ccli == d.id) or (not editReceivable and ccli == d.id) else '' }}>{{ d.id }} · {{ d.nome }}</option>
+            {% endfor %}
           </select>
         </div>
         <div>
           <label>Forma de Pagamento</label>
           <select name="cfor">
             <option value="0">—</option>
-            {% for f in formas %}<option value="{{ f.id }}" {{ 'selected' if editReceivable and (editReceivable.cfor | int) == f.id else '' }}>{{ f.desc }}</option>{% endfor %}
+            {% for f in formas %}
+              <option value="{{ f.id }}" {{ 'selected' if editReceivable and editReceivable.cfor == f.id else '' }}>{{ f.desc }}</option>
+            {% endfor %}
           </select>
         </div>
-        <div><label>Vencimento</label><input type="date" name="venc" value="{{ editReceivable.venc if editReceivable and editReceivable.venc else hoje }}"></div>
+        <div><label>Vencimento</label><input type="date" name="venc" value="{{ editReceivable.venc or hoje if editReceivable else hoje }}"></div>
       </div>
       <div class="grid-4">
         <div><label>Valor Vencimento (R$)</label><input name="valorv" class="mono" placeholder="0,00" value="{{ editReceivable.valorv if editReceivable else '' }}" required></div>
         <div><label>Juros (R$)</label><input name="valorj" class="mono" placeholder="0,00" value="{{ editReceivable.valorj if editReceivable else '' }}"></div>
         <div><label>Desconto (R$)</label><input name="valord" class="mono" placeholder="0,00" value="{{ editReceivable.valord if editReceivable else '' }}"></div>
-        <div><label>Data Pagamento (opcional)</label><input type="date" name="datapg" value="{{ editReceivable.datapg if editReceivable and editReceivable.datapg else '' }}"></div>
+        <div><label>Data Pagamento (opcional)</label><input type="date" name="datapg" value="{{ editReceivable.datapg or '' if editReceivable else '' }}"></div>
       </div>
       <label>Referência (Banco / Agência / Cheque / Obs)</label>
       <input name="ref" placeholder="Nome / banco / agência / cheque..." value="{{ editReceivable.ref if editReceivable else '' }}">
@@ -50,22 +94,36 @@
     </form>
   </div>
 
-  <form method="get" action="/financeiro" class="filter-panel" style="margin-top:16px">
+  {% if ccli %}
+    <div class="active-filter-bar no-print">
+      <span>Filtrando lançamentos do cliente código <strong class="mono">#{{ ccli }}</strong></span>
+      <div style="display:flex;gap:12px;align-items:center">
+        <a href="/dentistas/{{ ccli }}/relatorio" class="link-clean">Ver Relatório do Dentista</a>
+        <a href="/financeiro?tab=receber" class="link-clean" style="color:var(--muted)">Remover filtro</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <form method="get" action="/financeiro" class="filter-panel no-print">
     <input type="hidden" name="tab" value="receber">
     <div class="filter-grid">
-      <div><label>Buscar texto / referência</label><input name="q" value="{{ q }}" placeholder="Cheque, banco, cliente..."></div>
+      <div><label>Buscar (Nº, texto ou ref. — Ctrl+K)</label><input name="q" data-search-input value="{{ q }}" placeholder="Nº, cheque, banco, cliente..."></div>
       <div>
         <label>Cliente / Dentista</label>
         <select name="ccli">
           <option value="">Todos os clientes</option>
-          {% for d in dentistas %}<option value="{{ d.id }}" {{ 'selected' if ccli == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>{% endfor %}
+          {% for d in dentistas %}
+            <option value="{{ d.id }}" {{ 'selected' if ccli == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
+          {% endfor %}
         </select>
       </div>
       <div>
         <label>Forma de Pagamento</label>
         <select name="cfor">
           <option value="">Todas as formas</option>
-          {% for f in formas %}<option value="{{ f.id }}" {{ 'selected' if cfor == f.id else '' }}>{{ f.desc }}</option>{% endfor %}
+          {% for f in formas %}
+            <option value="{{ f.id }}" {{ 'selected' if cfor == f.id else '' }}>{{ f.desc }}</option>
+          {% endfor %}
         </select>
       </div>
       <div>
@@ -73,69 +131,142 @@
         <select name="f">
           <option value="todos" {{ 'selected' if recFilter == 'todos' else '' }}>Todos</option>
           <option value="abertos" {{ 'selected' if recFilter == 'abertos' else '' }}>Em Aberto</option>
+          <option value="vencidos" {{ 'selected' if recFilter == 'vencidos' else '' }}>Vencidos</option>
           <option value="pagos" {{ 'selected' if recFilter == 'pagos' else '' }}>Pagos</option>
+        </select>
+      </div>
+      <div><label>Vencimento De</label><input type="date" name="de" value="{{ de }}"></div>
+      <div><label>Vencimento Até</label><input type="date" name="ate" value="{{ ate }}"></div>
+      <div>
+        <label>Ordenar por</label>
+        <select name="ordem">
+          <option value="recentes" {{ 'selected' if ordem == 'recentes' else '' }}>Mais recentes</option>
+          <option value="vencimento" {{ 'selected' if ordem == 'vencimento' else '' }}>Vencimento mais próximo</option>
+          <option value="maior_valor" {{ 'selected' if ordem == 'maior_valor' else '' }}>Maior valor</option>
         </select>
       </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        {% if q or ccli or cfor or recFilter != 'todos' %}<a href="/financeiro?tab=receber" class="btn btn-sec">Limpar</a>{% endif %}
+        {% if q or ccli or cfor or de or ate or recFilter != 'todos' or ordem != 'recentes' %}<a href="/financeiro?tab=receber" class="btn btn-sec">Limpar</a>{% endif %}
       </div>
     </div>
   </form>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Reg.</th><th>Vencimento</th><th>Cliente / Dentista</th><th>Forma</th><th>Referência</th><th class="num">Valor Líquido</th><th>Situação</th><th>Ações</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Reg.</th>
+          <th>Vencimento</th>
+          <th>Cliente / Dentista</th>
+          <th>Forma</th>
+          <th>Referência</th>
+          <th class="num">Valor Líquido</th>
+          <th>Situação</th>
+          <th class="no-print">Ações</th>
+        </tr>
+      </thead>
       <tbody>
         {% for r in receivables %}
+          {% set vencido = (not r.datapg) and r.venc and (r.venc < hoje) %}
           <tr>
-            <td class="mono"><strong>#{{ r.id }}</strong></td>
-            <td class="mono nowrap">{{ r.venc | br or '—' }}</td>
-            <td>{{ r.cliente or ('Cód. ' ~ r.ccli) }}</td>
-            <td>{{ r.forma or '—' }}</td>
+            <td class="mono nowrap"><a href="/financeiro?tab=receber&editar_rec={{ r.id }}" class="cell-link">#{{ r.id }}</a></td>
+            <td class="mono nowrap" style="{{ 'color:var(--danger);font-weight:600' if vencido else '' }}">{{ r.venc | br or '—' }}</td>
+            <td>
+              {% if r.ccli %}
+                <a href="/dentistas/{{ r.ccli }}/relatorio" class="cell-link">{{ r.cliente or ('Cód. ' ~ r.ccli) }}</a>
+                <div class="sub mono"><a href="/financeiro?tab=receber&ccli={{ r.ccli }}" class="sub-link">Filtrar cliente</a></div>
+              {% else %}
+                {{ r.cliente or '—' }}
+              {% endif %}
+            </td>
+            <td>
+              {% if r.cfor and r.forma %}
+                <a href="/financeiro?tab=receber&cfor={{ r.cfor }}" class="sub-link">{{ r.forma }}</a>
+              {% else %}
+                {{ r.forma or '—' }}
+              {% endif %}
+            </td>
             <td>{{ r.ref or '—' }}</td>
             <td class="num"><strong>R$ {{ (r.valorl or r.valorv) | money }}</strong></td>
-            <td class="nowrap">{% if r.datapg %}<span class="state-ok">Pago em {{ r.datapg | br }}</span>{% else %}<span class="state-warn">Em aberto</span>{% endif %}</td>
-            <td class="action-links">
+            <td class="nowrap">
+              {% if r.datapg %}
+                <a href="/financeiro?tab=receber&f=pagos" class="state-ok" style="text-decoration:none">Pago em {{ r.datapg | br }}</a>
+              {% elif vencido %}
+                <a href="/financeiro?tab=receber&f=vencidos" class="state-danger" style="text-decoration:none">Vencido</a>
+              {% else %}
+                <a href="/financeiro?tab=receber&f=abertos" class="state-warn" style="text-decoration:none">Em aberto</a>
+              {% endif %}
+            </td>
+            <td class="action-links no-print">
               {% if not r.datapg %}
-                <form method="post" action="/financeiro/receber/{{ r.id }}/baixar" style="margin:0;display:inline"><button type="submit" class="link-clean" style="color:var(--ok)">Baixar</button></form>
+                <form method="post" action="/financeiro/receber/{{ r.id }}/baixar" style="margin:0;display:inline">
+                  <button type="submit" class="link-clean" style="color:var(--ok)">Baixar</button>
+                </form>
                 <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               {% endif %}
               <a href="/financeiro?tab=receber&editar_rec={{ r.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-              <form method="post" action="/financeiro/receber/{{ r.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir lançamento #{{ r.id }}?');"><button type="submit" class="link-danger">Excluir</button></form>
+              <form method="post" action="/financeiro/receber/{{ r.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir lançamento #{{ r.id }}?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
             </td>
           </tr>
-        {% else %}
-          <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum lançamento encontrado nesta visão.</td></tr>
         {% endfor %}
+        {% if not receivables %}
+          <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum lançamento encontrado nesta visão.</td></tr>
+        {% endif %}
       </tbody>
     </table>
   </div>
+
 {% else %}
   <div class="kpi-strip">
-    <div class="kpi"><div class="lbl">Entradas no Filtro</div><div class="val" style="color:var(--ok)">R$ {{ ledger.totalEntradas | money }}</div></div>
-    <div class="kpi"><div class="lbl">Saídas no Filtro</div><div class="val" style="color:var(--danger)">R$ {{ ledger.totalSaidas | money }}</div></div>
-    <div class="kpi"><div class="lbl">Saldo do Caixa</div><div class="val">R$ {{ ledger.saldo | money }}</div></div>
+    <a href="/financeiro?tab=caixa&cod=1" class="kpi {{ 'active' if codFilter == 1 else '' }}">
+      <div class="lbl">Entradas ({{ ledger.countEntradas }})</div>
+      <div class="val" style="color:var(--ok)">R$ {{ ledger.totalEntradas | money }}</div>
+      <div class="hint">Filtrar somente entradas →</div>
+    </a>
+    <a href="/financeiro?tab=caixa&cod=2" class="kpi {{ 'active' if codFilter == 2 else '' }}">
+      <div class="lbl">Saídas ({{ ledger.countSaidas }})</div>
+      <div class="val" style="color:var(--danger)">R$ {{ ledger.totalSaidas | money }}</div>
+      <div class="hint">Filtrar somente saídas →</div>
+    </a>
+    <a href="/financeiro?tab=caixa" class="kpi {{ 'active' if not codFilter and not q and not de and not ate and ordem != 'maior_valor' else '' }}">
+      <div class="lbl">Saldo no Filtro</div>
+      <div class="val" style="{{ 'color:var(--danger)' if ledger.saldo < 0 else '' }}">R$ {{ ledger.saldo | money }}</div>
+      <div class="hint">{{ ledger.entries | length | intfmt }} movimento(s) · Ver tudo →</div>
+    </a>
+    <a href="/financeiro?tab=caixa&ordem=maior_valor" class="kpi {{ 'active' if ordem == 'maior_valor' else '' }}">
+      <div class="lbl">Lançamentos Listados</div>
+      <div class="val">{{ ledger.entries | length | intfmt }}</div>
+      <div class="hint">Ordenar por maior valor →</div>
+    </a>
   </div>
 
-  <div class="panel">
-    <div class="panel-head"><h2>{{ 'Editar Movimento nº ' ~ editLedger.id if editLedger else 'Novo Lançamento no Livro Caixa' }}</h2></div>
+  <div id="caixaDrawer" class="panel drawer-panel no-print" {{ '' if editLedger else 'hidden' }}>
+    <div class="panel-head">
+      <h2>{{ 'Editar Movimento nº ' ~ editLedger.id if editLedger else 'Novo Lançamento no Livro Caixa' }}</h2>
+      {% if not editLedger %}
+        <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('caixaDrawer')">Fechar</button>
+      {% endif %}
+    </div>
     <form method="post" action="/financeiro/caixa/salvar">
       <input type="hidden" name="id" value="{{ editLedger.id if editLedger else '' }}">
       <div class="grid-4">
-        <div><label>Data</label><input type="date" name="data" value="{{ editLedger.data if editLedger and editLedger.data else hoje }}"></div>
+        <div><label>Data</label><input type="date" name="data" value="{{ editLedger.data or hoje if editLedger else hoje }}"></div>
         <div>
           <label>Tipo</label>
           <select name="cod">
-            <option value="1" {{ 'selected' if not editLedger or (editLedger.cod | int) == 1 else '' }}>1 — Entrada (Recebimento)</option>
-            <option value="2" {{ 'selected' if editLedger and (editLedger.cod | int) == 2 else '' }}>2 — Saída (Pagamento)</option>
+            <option value="1" {{ 'selected' if not editLedger or editLedger.cod == 1 else '' }}>1 — Entrada (Recebimento)</option>
+            <option value="2" {{ 'selected' if editLedger and editLedger.cod == 2 else '' }}>2 — Saída (Pagamento)</option>
           </select>
         </div>
         <div><label>Valor (R$)</label><input name="valor" class="mono" placeholder="0,00" value="{{ editLedger.valor if editLedger else '' }}" required></div>
         <div><label>Descrição Principal</label><input name="desc1" required placeholder="Ex.: PAGAMENTO DR..." value="{{ editLedger.desc1 if editLedger else '' }}"></div>
       </div>
-      <label>Complemento</label><input name="desc2" placeholder="Detalhes / banco / cheque..." value="{{ editLedger.desc2 if editLedger else '' }}">
+      <label>Complemento</label>
+      <input name="desc2" placeholder="Detalhes / banco / cheque..." value="{{ editLedger.desc2 if editLedger else '' }}">
       <div style="margin-top:16px;display:flex;gap:8px">
         <button type="submit" class="btn">{{ 'Atualizar Lançamento' if editLedger else 'Registrar no Caixa' }}</button>
         {% if editLedger %}<a href="/financeiro?tab=caixa" class="btn btn-sec">Cancelar Edição</a>{% endif %}
@@ -143,10 +274,10 @@
     </form>
   </div>
 
-  <form method="get" action="/financeiro" class="filter-panel" style="margin-top:16px">
+  <form method="get" action="/financeiro" class="filter-panel no-print">
     <input type="hidden" name="tab" value="caixa">
     <div class="filter-grid">
-      <div><label>Buscar Descrição</label><input name="q" value="{{ q }}" placeholder="Nome, banco, motivo..."></div>
+      <div><label>Buscar Descrição (Ctrl+K)</label><input name="q" data-search-input value="{{ q }}" placeholder="Nome, banco, motivo..."></div>
       <div>
         <label>Tipo de Movimento</label>
         <select name="cod">
@@ -157,33 +288,59 @@
       </div>
       <div><label>De (Data)</label><input type="date" name="de" value="{{ de }}"></div>
       <div><label>Até (Data)</label><input type="date" name="ate" value="{{ ate }}"></div>
+      <div>
+        <label>Ordenar por</label>
+        <select name="ordem">
+          <option value="recentes" {{ 'selected' if ordem == 'recentes' else '' }}>Mais recentes</option>
+          <option value="data" {{ 'selected' if ordem == 'data' else '' }}>Por data</option>
+          <option value="maior_valor" {{ 'selected' if ordem == 'maior_valor' else '' }}>Maior valor</option>
+        </select>
+      </div>
       <div style="display:flex;gap:8px">
         <button type="submit" class="btn" style="flex:1">Filtrar</button>
-        {% if q or codFilter or de or ate %}<a href="/financeiro?tab=caixa" class="btn btn-sec">Limpar</a>{% endif %}
+        {% if q or codFilter or de or ate or ordem != 'recentes' %}<a href="/financeiro?tab=caixa" class="btn btn-sec">Limpar</a>{% endif %}
       </div>
     </div>
   </form>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Reg.</th><th>Data</th><th>Tipo</th><th>Descrição</th><th class="num">Valor (R$)</th><th>Ações</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Reg.</th>
+          <th>Data</th>
+          <th>Tipo</th>
+          <th>Descrição</th>
+          <th class="num">Valor (R$)</th>
+          <th class="no-print">Ações</th>
+        </tr>
+      </thead>
       <tbody>
         {% for e in ledger.entries %}
           <tr>
-            <td class="mono"><strong>#{{ e.id }}</strong></td>
+            <td class="mono nowrap"><a href="/financeiro?tab=caixa&editar_caixa={{ e.id }}" class="cell-link">#{{ e.id }}</a></td>
             <td class="mono nowrap">{{ e.data | br or '—' }}</td>
-            <td class="nowrap">{% if (e.cod | int) == 1 %}<span class="state-ok">Entrada</span>{% else %}<span class="state-danger">Saída</span>{% endif %}</td>
-            <td><div>{{ e.desc1 }}</div>{% if e.desc2 %}<div class="sub">{{ e.desc2 }}</div>{% endif %}</td>
+            <td class="nowrap">
+              {% if e.cod == 1 %}<a href="/financeiro?tab=caixa&cod=1" class="state-ok" style="text-decoration:none">Entrada</a>
+              {% else %}<a href="/financeiro?tab=caixa&cod=2" class="state-danger" style="text-decoration:none">Saída</a>{% endif %}
+            </td>
+            <td>
+              <a href="/financeiro?tab=caixa&editar_caixa={{ e.id }}" class="cell-link" style="font-weight:500">{{ e.desc1 }}</a>
+              {% if e.desc2 %}<div class="sub">{{ e.desc2 }}</div>{% endif %}
+            </td>
             <td class="num"><strong>R$ {{ e.valor | money }}</strong></td>
-            <td class="action-links">
+            <td class="action-links no-print">
               <a href="/financeiro?tab=caixa&editar_caixa={{ e.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-              <form method="post" action="/financeiro/caixa/{{ e.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir movimento #{{ e.id }}?');"><button type="submit" class="link-danger">Excluir</button></form>
+              <form method="post" action="/financeiro/caixa/{{ e.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir movimento #{{ e.id }}?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
             </td>
           </tr>
-        {% else %}
-          <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhum lançamento encontrado no caixa.</td></tr>
         {% endfor %}
+        {% if not ledger.entries %}
+          <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhum lançamento encontrado no caixa.</td></tr>
+        {% endif %}
       </tbody>
     </table>
   </div>

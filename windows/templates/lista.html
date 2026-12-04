@@ -5,21 +5,64 @@
     <h1>Livro de Registro</h1>
     <p>Consulte pedidos por texto, dentista, paciente, cor, metal, período ou situação e emita notas em 2 vias.</p>
   </div>
+  <div class="page-actions no-print">
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir Lista</button>
+    <a href="/pedido/novo" class="btn">+ Novo Pedido</a>
+  </div>
 </div>
 
 <div class="kpi-strip">
-  <div class="kpi"><div class="lbl">Registros no Livro</div><div class="val">{{ stats.totalPedidos | intfmt }}</div></div>
-  <div class="kpi"><div class="lbl">Última Nota</div><div class="val">#{{ stats.ultimoRegistro }}</div></div>
-  <div class="kpi"><div class="lbl">Sem Data de Entrega</div><div class="val">{{ stats.pendentesEntrega }}</div></div>
-  <div class="kpi"><div class="lbl">Em Andamento</div><div class="val">{{ stats.emAndamento }}</div></div>
-  <div class="kpi"><div class="lbl">Total no Filtro Atual</div><div class="val">R$ {{ totalValorFiltrado | money }}</div></div>
+  <a href="/" class="kpi {{ 'active' if status == 'todos' and not q and not cdent and not cpac and not scor and not cmetal and not de and not ate else '' }}">
+    <div class="lbl">Registros no Livro</div>
+    <div class="val">{{ stats.totalPedidos | intfmt }}</div>
+    <div class="hint">Última nota #{{ stats.ultimoRegistro }} · Ver todos →</div>
+  </a>
+  <a href="/?q={{ q | urlencode }}&dentista={{ cdent or '' }}&paciente_id={{ cpac or '' }}&cor={{ scor or '' }}&metal={{ cmetal or '' }}&de={{ de | urlencode }}&ate={{ ate | urlencode }}&status={{ status }}&ordem={{ 'recentes' if ordem == 'maior_valor' else 'maior_valor' }}" class="kpi {{ 'active' if ordem == 'maior_valor' else '' }}">
+    <div class="lbl">Faturamento no Filtro</div>
+    <div class="val">R$ {{ totalValorFiltrado | money }}</div>
+    <div class="hint">Geral: R$ {{ stats.faturamentoTotal | money }} · Ordenar por valor →</div>
+  </a>
+  <a href="/?status=sem_entrega" class="kpi {{ 'active' if status == 'sem_entrega' else '' }}">
+    <div class="lbl">Sem Data de Entrega</div>
+    <div class="val" style="color:var(--warn)">{{ stats.pendentesEntrega | intfmt }}</div>
+    <div class="hint">Filtrar pedidos sem entrega →</div>
+  </a>
+  <a href="/?status=pendentes" class="kpi {{ 'active' if status == 'pendentes' else '' }}">
+    <div class="lbl">Em Andamento / Pendentes</div>
+    <div class="val" style="color:var(--warn)">{{ stats.totalPendentes | intfmt }}</div>
+    <div class="hint">{{ stats.emAndamento | intfmt }} em andamento · Filtrar →</div>
+  </a>
+  <a href="/?status=entregues" class="kpi {{ 'active' if status == 'entregues' else '' }}">
+    <div class="lbl">Entregues / Concluídos</div>
+    <div class="val" style="color:var(--ok)">{{ stats.totalEntregues | intfmt }}</div>
+    <div class="hint">Filtrar concluídos →</div>
+  </a>
 </div>
 
-<form method="get" action="/" class="filter-panel">
+<form method="get" action="/" class="filter-panel no-print">
+  {% if cpac %}<input type="hidden" name="paciente_id" value="{{ cpac }}">{% endif %}
+  {% if cpac and filterPatient %}
+    <div class="active-filter-bar">
+      <span>Filtrando pedidos do paciente: <strong class="mono">#{{ filterPatient.id }}</strong> · <strong>{{ filterPatient.paciente }}</strong></span>
+      <div style="display:flex;gap:12px;align-items:center">
+        <a href="/pedido/novo?paciente_id={{ filterPatient.id }}" class="link-clean">+ Novo Pedido deste Paciente</a>
+        <a href="/" class="link-clean" style="color:var(--muted)">Remover filtro</a>
+      </div>
+    </div>
+  {% endif %}
+  {% if cdent and filterDentist %}
+    <div class="active-filter-bar">
+      <span>Filtrando pedidos do dentista: <strong class="mono">#{{ filterDentist.id }}</strong> · <strong>{{ filterDentist.nome }}</strong></span>
+      <div style="display:flex;gap:12px;align-items:center">
+        <a href="/dentistas/{{ filterDentist.id }}/relatorio" class="link-clean">Abrir Relatório</a>
+        <a href="/pedido/novo?dentista_id={{ filterDentist.id }}" class="link-clean">+ Novo Pedido</a>
+      </div>
+    </div>
+  {% endif %}
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar pedido</label>
-      <input name="q" value="{{ q }}" placeholder="Nº da nota, código do paciente (ex: 3832), nome, serviço, obs..." autofocus>
+      <label>Buscar pedido (Ctrl+K)</label>
+      <input name="q" data-search-input value="{{ q }}" placeholder="Nº da nota, código do paciente (ex: 3832), nome, serviço, obs..." autofocus>
     </div>
     <div>
       <label>Dentista</label>
@@ -87,45 +130,66 @@
   <table>
     <thead>
       <tr>
-        <th>Registro</th><th>Entrada</th><th>Dentista</th><th>Paciente</th>
-        <th>Serviço e Especificações</th><th>Entrega</th><th class="num">Valor (R$)</th>
-        <th>Situação</th><th>Ações</th>
+        <th>Registro</th>
+        <th>Entrada</th>
+        <th>Dentista</th>
+        <th>Paciente</th>
+        <th>Serviço e Especificações</th>
+        <th>Entrega</th>
+        <th class="num">Valor (R$)</th>
+        <th>Situação</th>
+        <th class="no-print">Ações</th>
       </tr>
     </thead>
     <tbody>
       {% for x in r %}
         <tr>
-          <td class="mono nowrap"><strong>#{{ x.id }}</strong></td>
+          <td class="mono nowrap">
+            <a href="/pedido/{{ x.id }}" class="cell-link">#{{ x.id }}</a>
+          </td>
           <td class="mono nowrap">{{ x.datae | br or '—' }}</td>
           <td>
-            <a href="/dentistas/{{ x.cdent }}/relatorio" class="link-clean" style="color:var(--ink)">{{ x.dentista or ('Código ' ~ x.cdent) }}</a>
-            <div class="sub mono">Cód. {{ x.cdent }}</div>
+            <a href="/dentistas/{{ x.cdent }}/relatorio" class="cell-link">{{ x.dentista or ('Código ' ~ x.cdent) }}</a>
+            <div class="sub mono">
+              <a href="/?dentista={{ x.cdent }}" class="sub-link">Cód. {{ x.cdent }} · Filtrar</a>
+            </div>
           </td>
           <td>
-            <div>{{ x.paciente or '—' }}</div>
-            {% if x.cpac %}<div class="sub mono">Cód. {{ x.cpac }}</div>{% endif %}
+            {% if x.cpac %}
+              <a href="/?paciente_id={{ x.cpac }}" class="cell-link">{{ x.paciente or ('Paciente ' ~ x.cpac) }}</a>
+              <div class="sub mono">Cód. {{ x.cpac }}</div>
+            {% else %}
+              <div>{{ x.paciente or '—' }}</div>
+            {% endif %}
           </td>
           <td>
-            <div>{{ x.servico or '—' }}</div>
+            <div>
+              <a href="/pedido/{{ x.id }}" class="cell-link" style="font-weight:500">{{ x.servico or '—' }}</a>
+            </div>
             {% if x.cor or x.metal or x.pesoGrama or x.pesoPeca %}
               <div class="sub">
-                {{ [
-                  'Cor: ' ~ x.cor if x.cor else '',
-                  'Metal: ' ~ x.metal if x.metal else '',
-                  'Grama: ' ~ x.pesoGrama if x.pesoGrama else '',
-                  'Peça: ' ~ x.pesoPeca if x.pesoPeca else ''
-                ] | select | join(' · ') }}
+                {% if x.cor %}<a href="/?cor={{ x.scor }}" class="sub-link">Cor: {{ x.cor }}</a>{% endif %}
+                {% if x.cor and x.metal %} · {% endif %}
+                {% if x.metal %}<a href="/?metal={{ x.cmetal }}" class="sub-link">Metal: {{ x.metal }}</a>{% endif %}
+                {% if (x.cor or x.metal) and x.pesoGrama %} · {% endif %}
+                {% if x.pesoGrama %}Grama: {{ x.pesoGrama }}{% endif %}
+                {% if (x.cor or x.metal or x.pesoGrama) and x.pesoPeca %} · {% endif %}
+                {% if x.pesoPeca %}Peça: {{ x.pesoPeca }}{% endif %}
               </div>
             {% endif %}
           </td>
           <td class="mono nowrap">{{ x.datas | br or '—' }}</td>
           <td class="num"><strong>{{ x.valor | money }}</strong></td>
           <td class="nowrap">
-            {% if x.pendente %}<span class="state-warn">{{ x.obs or 'Em andamento' }}</span>
-            {% elif x.obs %}<span class="state-ok">{{ x.obs }}</span>
-            {% else %}<span class="state-muted">Registrado</span>{% endif %}
+            {% if x.pendente %}
+              <a href="/?status=pendentes" class="state-warn" style="text-decoration:none">{{ x.obs or 'Em andamento' }}</a>
+            {% elif x.obs %}
+              <a href="/?status=entregues" class="state-ok" style="text-decoration:none">{{ x.obs }}</a>
+            {% else %}
+              <span class="state-muted">Registrado</span>
+            {% endif %}
           </td>
-          <td class="action-links">
+          <td class="action-links no-print">
             <a href="/nota/{{ x.id }}" class="link-clean">Nota</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/{{ x.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
@@ -137,18 +201,27 @@
             {% endif %}
           </td>
         </tr>
-      {% else %}
-        <tr><td colspan="9" style="text-align:center;padding:36px 16px;color:var(--muted)">Nenhum pedido encontrado para os filtros aplicados.</td></tr>
       {% endfor %}
+      {% if not r %}
+        <tr>
+          <td colspan="9" style="text-align:center;padding:36px 16px;color:var(--muted)">
+            Nenhum pedido encontrado para os filtros aplicados.
+            <a href="/" class="link-clean" style="margin-left:8px">Limpar filtros</a>
+          </td>
+        </tr>
+      {% endif %}
     </tbody>
   </table>
 </div>
 
-<div class="pager">
-  <div class="sub">Exibindo {{ r | length }} de {{ total | intfmt }} registros · Soma filtrada: <strong class="mono">R$ {{ totalValorFiltrado | money }}</strong> · Página {{ pg }}</div>
+<div class="pager no-print">
+  <div class="sub">
+    Exibindo {{ r | length }} de {{ total | intfmt }} registros · Soma filtrada: <strong class="mono">R$ {{ totalValorFiltrado | money }}</strong> · Página {{ pg }}
+  </div>
   <div style="display:flex;gap:8px">
-    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/?q={{ q | urlencode }}&dentista={{ cdent or '' }}&paciente_id={{ cpac or '' }}&cor={{ scor or '' }}&metal={{ cmetal or '' }}&de={{ de | urlencode }}&ate={{ ate | urlencode }}&status={{ status }}&ordem={{ ordem }}&p={{ pg - 1 }}">← Mais novos</a>{% endif %}
-    {% if mais %}<a class="btn btn-sec btn-sm" href="/?q={{ q | urlencode }}&dentista={{ cdent or '' }}&paciente_id={{ cpac or '' }}&cor={{ scor or '' }}&metal={{ cmetal or '' }}&de={{ de | urlencode }}&ate={{ ate | urlencode }}&status={{ status }}&ordem={{ ordem }}&p={{ pg + 1 }}">Mais antigos →</a>{% endif %}
+    {% set qs = 'q=' ~ (q | urlencode) ~ '&dentista=' ~ (cdent or '') ~ '&paciente_id=' ~ (cpac or '') ~ '&cor=' ~ (scor or '') ~ '&metal=' ~ (cmetal or '') ~ '&de=' ~ (de | urlencode) ~ '&ate=' ~ (ate | urlencode) ~ '&status=' ~ status ~ '&ordem=' ~ ordem %}
+    {% if pg > 1 %}<a class="btn btn-sec btn-sm" href="/?{{ qs }}&p={{ pg - 1 }}">← Mais novos</a>{% endif %}
+    {% if mais %}<a class="btn btn-sec btn-sm" href="/?{{ qs }}&p={{ pg + 1 }}">Mais antigos →</a>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -6,17 +6,54 @@
     <p>
       <%= [dentist.end, dentist.bairro, dentist.cid && dentist.uf ? `${dentist.cid}/${dentist.uf}` : dentist.cid].filter(Boolean).join(' · ') || 'Endereço não cadastrado' %>
       <% if (dentist.fone || dentist.coml) { %> · Fones: <%= [dentist.fone, dentist.coml].filter(Boolean).join(' / ') %><% } %>
+      <% if (dentist.data1 && dentist.data2) { %> · Aniversário: <%= dentist.data1 %>/<%= dentist.data2 %><% } %>
     </p>
   </div>
-  <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="btn" onclick="window.print()">Imprimir Relatório</button>
+  <div class="page-actions no-print">
+    <a href="/pedido/novo?dentista_id=<%= dentist.id %>" class="btn">+ Novo Pedido</a>
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir Relatório</button>
     <a href="/dentistas?editar=<%= dentist.id %>" class="btn btn-sec">Editar Dentista</a>
     <a href="/dentistas" class="btn btn-sec">← Voltar</a>
   </div>
 </div>
 
+<div class="kpi-strip">
+  <a href="/dentistas/<%= dentist.id %>/relatorio?de=<%= encodeURIComponent(de) %>&ate=<%= encodeURIComponent(ate) %>&q=<%= encodeURIComponent(q) %>" class="kpi <%= status === 'todos' ? 'active' : '' %>">
+    <div class="lbl">Valor Acumulado</div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(summary.pendentesValor + summary.entreguesValor) %></div>
+    <div class="hint"><%= summary.totalOrders.toLocaleString('pt-BR') %> pedidos no filtro · Ver todos →</div>
+  </a>
+  <a href="/dentistas/<%= dentist.id %>/relatorio?de=<%= encodeURIComponent(de) %>&ate=<%= encodeURIComponent(ate) %>&q=<%= encodeURIComponent(q) %>&status=pendentes" class="kpi <%= status === 'pendentes' ? 'active' : '' %>">
+    <div class="lbl">Em Aberto / Pendentes (<%= summary.pendentesCount %>)</div>
+    <div class="val" style="color:var(--warn)">R$ <%= money(summary.pendentesValor) %></div>
+    <div class="hint">Filtrar pendentes →</div>
+  </a>
+  <a href="/dentistas/<%= dentist.id %>/relatorio?de=<%= encodeURIComponent(de) %>&ate=<%= encodeURIComponent(ate) %>&q=<%= encodeURIComponent(q) %>&status=entregues" class="kpi <%= status === 'entregues' ? 'active' : '' %>">
+    <div class="lbl">Entregues (<%= summary.entreguesCount %>)</div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(summary.entreguesValor) %></div>
+    <div class="hint">Filtrar concluídos →</div>
+  </a>
+  <a href="/financeiro?tab=receber&ccli=<%= dentist.id %>" class="kpi">
+    <div class="lbl">Financeiro do Dentista</div>
+    <div class="val">Contas</div>
+    <div class="hint">Abrir Contas a Receber deste cliente →</div>
+  </a>
+</div>
+
 <form method="get" action="/dentistas/<%= dentist.id %>/relatorio" class="filter-panel no-print">
   <div class="filter-grid">
+    <div style="grid-column:span 2">
+      <label>Buscar (Nota, Paciente, Serviço ou Obs)</label>
+      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: nome do paciente, serviço, 10914...">
+    </div>
+    <div>
+      <label>Situação</label>
+      <select name="status">
+        <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos</option>
+        <option value="pendentes" <%= status === 'pendentes' ? 'selected' : '' %>>Em andamento / Pendentes</option>
+        <option value="entregues" <%= status === 'entregues' ? 'selected' : '' %>>Entregues / Concluídos</option>
+      </select>
+    </div>
     <div>
       <label>Data Inicial</label>
       <input type="date" name="de" value="<%= de %>">
@@ -26,26 +63,11 @@
       <input type="date" name="ate" value="<%= ate %>">
     </div>
     <div style="display:flex;gap:8px">
-      <button type="submit" class="btn">Filtrar Período</button>
-      <% if (de || ate) { %><a href="/dentistas/<%= dentist.id %>/relatorio" class="btn btn-sec">Limpar</a><% } %>
+      <button type="submit" class="btn" style="flex:1">Filtrar</button>
+      <% if (de || ate || q || status !== 'todos') { %><a href="/dentistas/<%= dentist.id %>/relatorio" class="btn btn-sec">Limpar</a><% } %>
     </div>
   </div>
 </form>
-
-<div class="kpi-strip">
-  <div class="kpi">
-    <div class="lbl">Total de Trabalhos</div>
-    <div class="val"><%= orders.length.toLocaleString('pt-BR') %></div>
-  </div>
-  <div class="kpi">
-    <div class="lbl">Valor Acumulado</div>
-    <div class="val">R$ <%= money(totalValor) %></div>
-  </div>
-  <div class="kpi">
-    <div class="lbl">Aniversário</div>
-    <div class="val"><%= dentist.data1 && dentist.data2 ? `${dentist.data1}/${dentist.data2}` : '—' %></div>
-  </div>
-</div>
 
 <div class="table-wrap">
   <table>
@@ -64,11 +86,17 @@
     <tbody>
       <% for (const x of orders) { %>
         <tr>
-          <td class="mono"><strong>#<%= x.id %></strong></td>
+          <td class="mono"><a href="/pedido/<%= x.id %>" class="cell-link">#<%= x.id %></a></td>
           <td class="mono nowrap"><%= br(x.datae) || '—' %></td>
-          <td><%= x.cpac ? `${x.cpac} · ` : '' %><%= x.paciente || '—' %></td>
           <td>
-            <%= x.servico || '—' %>
+            <% if (x.cpac) { %>
+              <a href="/?paciente_id=<%= x.cpac %>" class="cell-link"><%= x.cpac %> · <%= x.paciente || '—' %></a>
+            <% } else { %>
+              <%= x.paciente || '—' %>
+            <% } %>
+          </td>
+          <td>
+            <a href="/pedido/<%= x.id %>" class="cell-link" style="font-weight:500"><%= x.servico || '—' %></a>
             <% if (x.cor || x.metal || x.pesoGrama || x.pesoPeca) { %>
               <div class="sub">
                 <%= [
@@ -81,8 +109,12 @@
             <% } %>
           </td>
           <td class="mono nowrap"><%= br(x.datas) || '—' %></td>
-          <td class="num"><%= money(x.valor) %></td>
-          <td><%= x.obs || '—' %></td>
+          <td class="num"><strong><%= money(x.valor) %></strong></td>
+          <td class="nowrap">
+            <% if (x.pendente) { %><span class="state-warn"><%= x.obs || 'Em andamento' %></span>
+            <% } else if (x.obs) { %><span class="state-ok"><%= x.obs %></span>
+            <% } else { %>—<% } %>
+          </td>
           <td class="action-links no-print">
             <a href="/nota/<%= x.id %>" class="link-clean">Nota</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
@@ -91,7 +123,7 @@
         </tr>
       <% } %>
       <% if (orders.length === 0) { %>
-        <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este período.</td></tr>
+        <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este filtro.</td></tr>
       <% } %>
     </tbody>
   </table>

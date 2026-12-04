@@ -3,13 +3,44 @@
 <div class="page-head">
   <div>
     <h1>Cadastro de Pacientes</h1>
-    <p>Total de <%= total.toLocaleString('pt-BR') %> pacientes encontrados.</p>
+    <p>Total de <%= total.toLocaleString('pt-BR') %> paciente(s) listado(s) de <%= summary.totalCadastro.toLocaleString('pt-BR') %> cadastrados.</p>
+  </div>
+  <div class="page-actions no-print">
+    <button type="button" class="btn" onclick="toggleDrawer('pacDrawer')">
+      <%= editPatient ? `Editando #${editPatient.id}` : '+ Cadastrar Paciente' %>
+    </button>
   </div>
 </div>
 
-<div class="panel">
+<div class="kpi-strip">
+  <a href="/pacientes?q=<%= encodeURIComponent(q) %>&f=<%= filtro %>&ordem=<%= ordem === 'valor' ? 'codigo_desc' : 'valor' %>" class="kpi <%= ordem === 'valor' ? 'active' : '' %>">
+    <div class="lbl">Total Faturado (Filtro)</div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(summary.totalFaturado) %></div>
+    <div class="hint"><%= summary.totalPedidos.toLocaleString('pt-BR') %> pedidos · Ordenar por valor →</div>
+  </a>
+  <a href="/pacientes?f=com_pedidos" class="kpi <%= filtro === 'com_pedidos' ? 'active' : '' %>">
+    <div class="lbl">Com Pedidos</div>
+    <div class="val"><%= summary.comPedidos.toLocaleString('pt-BR') %></div>
+    <div class="hint">Filtrar pacientes com serviço →</div>
+  </a>
+  <a href="/pacientes?f=sem_pedidos" class="kpi <%= filtro === 'sem_pedidos' ? 'active' : '' %>">
+    <div class="lbl">Sem Pedidos</div>
+    <div class="val" style="color:var(--muted)"><%= summary.semPedidos.toLocaleString('pt-BR') %></div>
+    <div class="hint">Filtrar sem vínculo →</div>
+  </a>
+  <a href="/pacientes" class="kpi <%= !q && filtro === 'todos' && ordem === 'codigo_desc' ? 'active' : '' %>">
+    <div class="lbl">Total no Cadastro</div>
+    <div class="val"><%= summary.totalCadastro.toLocaleString('pt-BR') %></div>
+    <div class="hint">Exibir todos os pacientes →</div>
+  </a>
+</div>
+
+<div id="pacDrawer" class="panel drawer-panel" <%= editPatient ? '' : 'hidden' %>>
   <div class="panel-head">
     <h2><%= editPatient ? `Editar Paciente nº ${editPatient.id}` : 'Cadastrar Novo Paciente' %></h2>
+    <% if (!editPatient) { %>
+      <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('pacDrawer')">Fechar</button>
+    <% } %>
   </div>
   <form method="post" action="/pacientes/salvar" class="filter-bar" style="margin-bottom:0">
     <input type="hidden" name="id" value="<%= editPatient ? editPatient.id : '' %>">
@@ -18,15 +49,15 @@
       <input name="paciente" placeholder="Ex.: JOAO ALVES" value="<%= editPatient ? editPatient.paciente : '' %>" required>
     </div>
     <button type="submit" class="btn"><%= editPatient ? 'Atualizar Paciente' : 'Salvar Paciente' %></button>
-    <% if (editPatient) { %><a href="/pacientes" class="btn btn-sec">Cancelar</a><% } %>
+    <% if (editPatient) { %><a href="/pacientes" class="btn btn-sec">Cancelar Edição</a><% } %>
   </form>
 </div>
 
 <form method="get" action="/pacientes" class="filter-panel">
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar Paciente (Código ou Nome)</label>
-      <input name="q" value="<%= q %>" placeholder="Ex.: JOAO ALVES, 3832...">
+      <label>Buscar Paciente (Código ou Nome — Ctrl+K)</label>
+      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: JOAO ALVES, 3832...">
     </div>
     <div>
       <label>Filtro de Vínculo</label>
@@ -42,6 +73,7 @@
         <option value="codigo_desc" <%= ordem === 'codigo_desc' ? 'selected' : '' %>>Código (mais recentes)</option>
         <option value="nome" <%= ordem === 'nome' ? 'selected' : '' %>>Nome (A–Z)</option>
         <option value="pedidos" <%= ordem === 'pedidos' ? 'selected' : '' %>>Mais pedidos</option>
+        <option value="valor" <%= ordem === 'valor' ? 'selected' : '' %>>Maior faturamento</option>
       </select>
     </div>
     <div style="display:flex;gap:8px">
@@ -58,6 +90,7 @@
         <th>Código</th>
         <th>Nome do Paciente</th>
         <th class="num">Pedidos</th>
+        <th class="num">Total Faturado (R$)</th>
         <th>Último Serviço</th>
         <th>Ações</th>
       </tr>
@@ -65,28 +98,51 @@
     <tbody>
       <% for (const p of rows) { %>
         <tr>
-          <td class="mono"><strong><%= p.id %></strong></td>
-          <td><strong><%= p.paciente %></strong></td>
-          <td class="num"><%= p.totalPedidos %></td>
-          <td class="mono"><%= br(p.ultimoPedido) || '—' %></td>
+          <td class="mono nowrap">
+            <a href="/?paciente_id=<%= p.id %>" class="cell-link">#<%= p.id %></a>
+          </td>
+          <td>
+            <a href="/?paciente_id=<%= p.id %>" class="cell-link"><%= p.paciente %></a>
+          </td>
+          <td class="num">
+            <% if (p.totalPedidos > 0) { %>
+              <a href="/?paciente_id=<%= p.id %>" class="cell-link"><%= p.totalPedidos.toLocaleString('pt-BR') %></a>
+            <% } else { %>
+              0
+            <% } %>
+          </td>
+          <td class="num">
+            <% if (p.totalValor > 0) { %>
+              <a href="/?paciente_id=<%= p.id %>" class="cell-link">R$ <%= money(p.totalValor) %></a>
+            <% } else { %>
+              R$ 0,00
+            <% } %>
+          </td>
+          <td class="mono nowrap"><%= br(p.ultimoPedido) || '—' %></td>
           <td class="action-links">
             <a href="/?paciente_id=<%= p.id %>" class="link-clean">Ver Pedidos</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/novo?paciente_id=<%= p.id %>" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-            <a href="/pacientes?editar=<%= p.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+            <a href="/pacientes?editar=<%= p.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="link-clean" style="color:var(--muted)">Editar</a>
+            <% if (p.totalPedidos === 0) { %>
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/pacientes/<%= p.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir paciente #<%= p.id %> (<%= p.paciente %>)?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
+            <% } %>
           </td>
         </tr>
       <% } %>
       <% if (rows.length === 0) { %>
-        <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Nenhum paciente encontrado.</td></tr>
+        <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhum paciente encontrado.</td></tr>
       <% } %>
     </tbody>
   </table>
 </div>
 
 <div class="pager">
-  <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %></div>
+  <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %> · Soma no filtro: <strong class="mono">R$ <%= money(summary.totalFaturado) %></strong></div>
   <div style="display:flex;gap:8px">
     <% const qs = `q=${encodeURIComponent(q)}&f=${filtro}&ordem=${ordem}`; %>
     <% if (pg > 1) { %><a class="btn btn-sec btn-sm" href="/pacientes?<%= qs %>&p=<%= pg - 1 %>">← Anteriores</a><% } %>

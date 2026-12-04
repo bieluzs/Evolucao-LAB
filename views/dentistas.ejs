@@ -3,14 +3,45 @@
 <div class="page-head">
   <div>
     <h1>Dentistas e Clientes</h1>
-    <p>Cadastro completo (<%= dentistas.length %> listados), filtros por cidade/pendências e relatório individual.</p>
+    <p>Cadastro completo (<%= dentistas.length %> listados de <%= summary.totalDentistas %>), faturamento acumulado e relatório individual.</p>
   </div>
-  <button class="btn btn-sec no-print" onclick="window.print()">Imprimir Relação</button>
+  <div class="page-actions no-print">
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir Relação</button>
+    <button type="button" class="btn" onclick="toggleDrawer('dentDrawer')">
+      <%= editDentist ? `Editando #${editDentist.id}` : '+ Cadastrar Dentista' %>
+    </button>
+  </div>
 </div>
 
-<div class="panel no-print">
+<div class="kpi-strip">
+  <a href="/dentistas?ordem=faturamento" class="kpi <%= ordem === 'faturamento' ? 'active' : '' %>">
+    <div class="lbl">Total Faturado (Filtro)</div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(summary.totalFaturado) %></div>
+    <div class="hint">Geral: R$ <%= money(summary.totalFaturadoGeral) %> · Ordenar por valor →</div>
+  </a>
+  <a href="/dentistas?ordem=pedidos" class="kpi <%= ordem === 'pedidos' ? 'active' : '' %>">
+    <div class="lbl">Total de Pedidos</div>
+    <div class="val"><%= summary.totalPedidos.toLocaleString('pt-BR') %></div>
+    <div class="hint">Ordenar por mais pedidos →</div>
+  </a>
+  <a href="/dentistas?pendentes=1" class="kpi <%= comPendentes ? 'active' : '' %>">
+    <div class="lbl">Com Pedidos Pendentes</div>
+    <div class="val" style="color:var(--warn)"><%= summary.totalPendentes.toLocaleString('pt-BR') %></div>
+    <div class="hint"><%= summary.dentistasComPendentes %> dentista(s) · Filtrar →</div>
+  </a>
+  <a href="/dentistas" class="kpi <%= !q && !cid && !comPendentes && ordem === 'nome' ? 'active' : '' %>">
+    <div class="lbl">Dentistas Listados</div>
+    <div class="val"><%= dentistas.length.toLocaleString('pt-BR') %></div>
+    <div class="hint">De <%= summary.totalDentistas %> cadastrados · Ver todos →</div>
+  </a>
+</div>
+
+<div id="dentDrawer" class="panel drawer-panel no-print" <%= editDentist ? '' : 'hidden' %>>
   <div class="panel-head">
     <h2><%= editDentist ? `Editar Dentista nº ${editDentist.id}` : 'Cadastrar Novo Dentista' %></h2>
+    <% if (!editDentist) { %>
+      <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('dentDrawer')">Fechar</button>
+    <% } %>
   </div>
   <form method="post" action="/dentistas/salvar">
     <input type="hidden" name="id" value="<%= editDentist ? editDentist.id : '' %>">
@@ -78,7 +109,7 @@
   <div class="filter-grid">
     <div style="grid-column:span 2">
       <label>Buscar Dentista (Código, Nome, Cidade ou Telefone)</label>
-      <input name="q" value="<%= q %>" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
+      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
     </div>
     <div>
       <label>Cidade</label>
@@ -100,7 +131,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;min-height:40px">
       <input id="chkPend" type="checkbox" name="pendentes" value="1" <%= comPendentes ? 'checked' : '' %> style="width:auto;min-height:auto">
-      <label for="chkPend" style="margin:0;cursor:pointer">Só com pedidos pendentes</label>
+      <label for="chkPend" style="margin:0;cursor:pointer">Só com pendentes</label>
     </div>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn" style="flex:1">Filtrar</button>
@@ -127,25 +158,47 @@
     <tbody>
       <% for (const d of dentistas) { %>
         <tr>
-          <td class="mono"><strong><%= d.id %></strong></td>
-          <td><strong><%= d.nome %></strong></td>
+          <td class="mono">
+            <a href="/dentistas/<%= d.id %>/relatorio" class="cell-link"><%= d.id %></a>
+          </td>
           <td>
-            <% if (d.fone) { %><div class="mono"><%= d.fone %></div><% } %>
-            <% if (d.coml) { %><div class="sub mono">Coml: <%= d.coml %></div><% } %>
+            <a href="/dentistas/<%= d.id %>/relatorio" class="cell-link"><%= d.nome %></a>
+          </td>
+          <td>
+            <% if (d.fone) { %><div class="mono"><a href="tel:<%= d.fone %>" class="sub-link"><%= d.fone %></a></div><% } %>
+            <% if (d.coml) { %><div class="sub mono">Coml: <a href="tel:<%= d.coml %>" class="sub-link"><%= d.coml %></a></div><% } %>
             <% if (!d.fone && !d.coml) { %>—<% } %>
           </td>
           <td>
-            <div><%= [d.cid, d.uf].filter(Boolean).join(' / ') || '—' %></div>
+            <% if (d.cid) { %>
+              <div><a href="/dentistas?cid=<%= encodeURIComponent(d.cid) %>" class="cell-link" style="font-weight:500"><%= [d.cid, d.uf].filter(Boolean).join(' / ') %></a></div>
+            <% } else { %>
+              <div>—</div>
+            <% } %>
             <% if (d.end) { %><div class="sub"><%= d.end %></div><% } %>
           </td>
-          <td class="num"><%= d.totalPedidos.toLocaleString('pt-BR') %></td>
           <td class="num">
-            <% if (d.pendentesCount > 0) { %><span class="state-warn"><%= d.pendentesCount %></span><% } else { %>0<% } %>
+            <% if (d.totalPedidos > 0) { %>
+              <a href="/?dentista=<%= d.id %>" class="cell-link"><%= d.totalPedidos.toLocaleString('pt-BR') %></a>
+            <% } else { %>
+              0
+            <% } %>
+          </td>
+          <td class="num">
+            <% if (d.pendentesCount > 0) { %>
+              <a href="/?dentista=<%= d.id %>&status=pendentes" class="state-warn" style="text-decoration:none"><%= d.pendentesCount %></a>
+            <% } else { %>
+              0
+            <% } %>
           </td>
           <td class="mono nowrap"><%= br(d.ultimoPedido) || '—' %></td>
-          <td class="num">R$ <%= money(d.totalValor) %></td>
+          <td class="num">
+            <a href="/dentistas/<%= d.id %>/relatorio" class="cell-link">R$ <%= money(d.totalValor) %></a>
+          </td>
           <td class="action-links no-print">
             <a href="/dentistas/<%= d.id %>/relatorio" class="link-clean">Serviços</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/pedido/novo?dentista_id=<%= d.id %>" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/dentistas?editar=<%= d.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
           </td>

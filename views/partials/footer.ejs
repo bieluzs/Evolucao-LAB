@@ -2,11 +2,43 @@
   </div>
 </div>
 <script>
+function toggleDrawer(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const open = el.hasAttribute('hidden');
+  if (open) {
+    el.removeAttribute('hidden');
+    const first = el.querySelector('input:not([type="hidden"]), select, textarea');
+    if (first) first.focus();
+  } else {
+    el.setAttribute('hidden', '');
+  }
+}
+
 document.addEventListener('click', (e) => {
   const sb = document.getElementById('sidebar');
-  if (!sb || !sb.classList.contains('open')) return;
-  if (!sb.contains(e.target) && !e.target.closest('.menu-toggle')) {
+  if (sb && sb.classList.contains('open') && !sb.contains(e.target) && !e.target.closest('.menu-toggle')) {
     sb.classList.remove('open');
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    const search = document.querySelector('[data-search-input], .filter-panel input[name="q"]');
+    if (search) {
+      e.preventDefault();
+      search.focus();
+      search.select();
+    }
+  } else if (e.key === '/' && !e.target.matches('input, textarea, select')) {
+    const search = document.querySelector('[data-search-input], .filter-panel input[name="q"]');
+    if (search) {
+      e.preventDefault();
+      search.focus();
+    }
+  } else if (e.key === 'Escape') {
+    const sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('open');
   }
 });
 </script>

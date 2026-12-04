@@ -3,13 +3,44 @@
 <div class="page-head">
   <div>
     <h1>Catálogo de Peças e Serviços</h1>
-    <p>Consulte, crie e edite as descrições de peças e serviços usadas nas ordens e notas (<%= total.toLocaleString('pt-BR') %> itens).</p>
+    <p>Consulte, filtre, edite descrições e veja o faturamento gerado por cada peça ou serviço cadastrado.</p>
+  </div>
+  <div class="page-actions no-print">
+    <button type="button" class="btn" onclick="toggleDrawer('svcDrawer')">
+      <%= editService ? `Editando #${editService.id}` : '+ Nova Peça / Serviço' %>
+    </button>
   </div>
 </div>
 
-<div class="panel">
+<div class="kpi-strip">
+  <a href="/servicos" class="kpi <%= filtro === 'todos' && !q ? 'active' : '' %>">
+    <div class="lbl">Total no Catálogo</div>
+    <div class="val"><%= summary.totalCatalogo.toLocaleString('pt-BR') %></div>
+    <div class="hint">Exibir catálogo completo →</div>
+  </a>
+  <a href="/servicos?f=usados" class="kpi <%= filtro === 'usados' ? 'active' : '' %>">
+    <div class="lbl">Com Pedidos Vinculados</div>
+    <div class="val"><%= summary.comPedidos.toLocaleString('pt-BR') %></div>
+    <div class="hint"><%= summary.totalUsos.toLocaleString('pt-BR') %> usos no filtro →</div>
+  </a>
+  <a href="/servicos?ordem=valor" class="kpi <%= ordem === 'valor' ? 'active' : '' %>">
+    <div class="lbl">Faturamento no Filtro</div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(summary.totalValor) %></div>
+    <div class="hint">Ordenar por maior valor →</div>
+  </a>
+  <a href="/servicos?ordem=usos" class="kpi <%= ordem === 'usos' ? 'active' : '' %>">
+    <div class="lbl">Mais Utilizados</div>
+    <div class="val"><%= summary.totalUsos.toLocaleString('pt-BR') %></div>
+    <div class="hint">Ordenar por frequência →</div>
+  </a>
+</div>
+
+<div id="svcDrawer" class="panel drawer-panel" <%= editService ? '' : 'hidden' %>>
   <div class="panel-head">
     <h2><%= editService ? `Editar Peça / Serviço nº ${editService.id}` : 'Cadastrar Nova Peça ou Serviço' %></h2>
+    <% if (!editService) { %>
+      <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('svcDrawer')">Fechar</button>
+    <% } %>
   </div>
   <form method="post" action="/servicos/salvar">
     <input type="hidden" name="id" value="<%= editService ? editService.id : '' %>">
@@ -32,13 +63,34 @@
   </form>
 </div>
 
-<form method="get" action="/servicos" class="panel filter-bar">
-  <div style="flex:1;min-width:240px">
-    <label style="margin-top:0">Buscar Peça ou Serviço (Código ou Texto)</label>
-    <input name="q" value="<%= q %>" placeholder="Ex.: COROA, SOLDA, PONTICO, 10914...">
+<form method="get" action="/servicos" class="filter-panel">
+  <div class="filter-grid">
+    <div style="grid-column:span 2">
+      <label>Buscar Peça ou Serviço (Código ou Texto)</label>
+      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: COROA, SOLDA, PONTICO, 10914...">
+    </div>
+    <div>
+      <label>Vínculo com Pedidos</label>
+      <select name="f">
+        <option value="todos" <%= filtro === 'todos' ? 'selected' : '' %>>Todos</option>
+        <option value="usados" <%= filtro === 'usados' ? 'selected' : '' %>>Com pedidos</option>
+        <option value="sem_uso" <%= filtro === 'sem_uso' ? 'selected' : '' %>>Sem pedidos</option>
+      </select>
+    </div>
+    <div>
+      <label>Ordenar por</label>
+      <select name="ordem">
+        <option value="codigo_desc" <%= ordem === 'codigo_desc' ? 'selected' : '' %>>Código (mais recentes)</option>
+        <option value="usos" <%= ordem === 'usos' ? 'selected' : '' %>>Mais usados</option>
+        <option value="valor" <%= ordem === 'valor' ? 'selected' : '' %>>Maior faturamento</option>
+        <option value="nome" <%= ordem === 'nome' ? 'selected' : '' %>>Descrição (A–Z)</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn" style="flex:1">Filtrar</button>
+      <% if (q || filtro !== 'todos' || ordem !== 'codigo_desc') { %><a href="/servicos" class="btn btn-sec">Limpar</a><% } %>
+    </div>
   </div>
-  <button type="submit" class="btn">Buscar</button>
-  <% if (q) { %><a href="/servicos" class="btn btn-sec">Limpar</a><% } %>
 </form>
 
 <div class="table-wrap">
@@ -49,36 +101,55 @@
         <th>Descrição 1</th>
         <th>Complemento (Linha 2)</th>
         <th class="num">Pedidos Usando</th>
+        <th class="num">Total Faturado (R$)</th>
         <th>Ações</th>
       </tr>
     </thead>
     <tbody>
       <% for (const s of rows) { %>
         <tr>
-          <td class="mono nowrap"><strong>#<%= s.id %></strong></td>
-          <td><strong><%= s.desc1 || '—' %></strong></td>
+          <td class="mono nowrap">
+            <a href="/servicos?editar=<%= s.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="cell-link">#<%= s.id %></a>
+          </td>
+          <td>
+            <a href="/servicos?editar=<%= s.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="cell-link"><%= s.desc1 || '—' %></a>
+          </td>
           <td><%= s.desc2 || '—' %></td>
-          <td class="num"><%= s.usosCount %></td>
+          <td class="num">
+            <% if (s.usosCount > 0) { %>
+              <a href="/?q=<%= s.id %>" class="cell-link"><%= s.usosCount.toLocaleString('pt-BR') %></a>
+            <% } else { %>
+              0
+            <% } %>
+          </td>
+          <td class="num"><strong>R$ <%= money(s.totalValor) %></strong></td>
           <td class="action-links">
+            <a href="/pedido/novo?servico_id=<%= s.id %>" class="link-clean" style="color:var(--ok)">+ Pedido</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/servicos?editar=<%= s.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="link-clean" style="color:var(--muted)">Editar</a>
             <% if (s.usosCount > 0) { %>
               <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <a href="/?q=<%= s.id %>" class="link-clean">Ver Pedidos</a>
+            <% } else { %>
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/servicos/<%= s.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir peça/serviço #<%= s.id %>?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
             <% } %>
           </td>
         </tr>
       <% } %>
       <% if (rows.length === 0) { %>
-        <tr><td colspan="5" style="text-align:center;padding:30px;color:var(--muted)">Nenhuma peça ou serviço encontrado.</td></tr>
+        <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted)">Nenhuma peça ou serviço encontrado.</td></tr>
       <% } %>
     </tbody>
   </table>
 </div>
 
 <div class="pager">
-  <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %></div>
+  <div class="sub">Página <%= pg %> · Exibindo <%= rows.length %> de <%= total.toLocaleString('pt-BR') %> · Total filtrado: <strong class="mono">R$ <%= money(summary.totalValor) %></strong></div>
   <div style="display:flex;gap:8px">
-    <% const qs = `q=${encodeURIComponent(q)}`; %>
+    <% const qs = `q=${encodeURIComponent(q)}&f=${filtro}&ordem=${ordem}`; %>
     <% if (pg > 1) { %><a class="btn btn-sec btn-sm" href="/servicos?<%= qs %>&p=<%= pg - 1 %>">← Anteriores</a><% } %>
     <% if (mais) { %><a class="btn btn-sec btn-sm" href="/servicos?<%= qs %>&p=<%= pg + 1 %>">Próximos →</a><% } %>
   </div>

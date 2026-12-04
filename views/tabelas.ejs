@@ -3,194 +3,285 @@
 <div class="page-head">
   <div>
     <h1>Tabelas Técnicas e Auxiliares</h1>
-    <p>Edite descrições, cadastre novos itens ou ative/oculte opções de cores, metais, antagônicos, cera e pagamento.</p>
+    <p>Filtre, edite descrições, adicione novos itens e ative ou oculte opções de cores, metais, pagamento, antagônicos e cera.</p>
   </div>
 </div>
 
-<form method="get" action="/tabelas" class="panel filter-bar">
-  <div style="flex:1;min-width:240px">
-    <label style="margin-top:0">Filtrar Cores por Código ou Nome</label>
-    <input name="q" value="<%= q %>" placeholder="Ex.: A2, B1, 3L2, VITA...">
+<div class="kpi-strip">
+  <a href="/tabelas?secao=cor" class="kpi <%= secao === 'cor' ? 'active' : '' %>">
+    <div class="lbl">Cores Cadastradas</div>
+    <div class="val"><%= tabSummary.coresAtivas %> / <%= tabSummary.totalCores %></div>
+    <div class="hint">Ativas / Total · Filtrar Cores →</div>
+  </a>
+  <a href="/tabelas?secao=metal" class="kpi <%= secao === 'metal' ? 'active' : '' %>">
+    <div class="lbl">Metais Ativos</div>
+    <div class="val"><%= tabSummary.metaisAtivos %> / <%= tabSummary.totalMetais %></div>
+    <div class="hint">Padrão 1..4 e 6 · Filtrar Metais →</div>
+  </a>
+  <a href="/tabelas?secao=forma" class="kpi <%= secao === 'forma' || secao === 'anta' || secao === 'cera' ? 'active' : '' %>">
+    <div class="lbl">Pagamento & Auxiliares</div>
+    <div class="val"><%= tabSummary.formasAtivas + tabSummary.totalAnta + tabSummary.totalCera %></div>
+    <div class="hint"><%= tabSummary.formasAtivas %> formas · <%= tabSummary.totalAnta %> antag. · <%= tabSummary.totalCera %> ceras →</div>
+  </a>
+  <a href="/tabelas?status=ocultos" class="kpi <%= status === 'ocultos' ? 'active' : '' %>">
+    <div class="lbl">Itens Ocultos</div>
+    <div class="val" style="color:var(--muted)"><%= tabSummary.totalOcultos %></div>
+    <div class="hint">Ver somente itens ocultos →</div>
+  </a>
+</div>
+
+<form method="get" action="/tabelas" class="filter-panel">
+  <div class="filter-grid">
+    <div style="grid-column:span 2">
+      <label>Buscar em Todas as Tabelas (Código ou Nome — Ctrl+K)</label>
+      <input name="q" data-search-input value="<%= q %>" placeholder="Ex.: A2, B1, ZIRCONIA, BOLETO, SIM...">
+    </div>
+    <div>
+      <label>Seção</label>
+      <select name="secao">
+        <option value="todas" <%= secao === 'todas' ? 'selected' : '' %>>Todas as tabelas</option>
+        <option value="cor" <%= secao === 'cor' ? 'selected' : '' %>>Somente Cores</option>
+        <option value="metal" <%= secao === 'metal' ? 'selected' : '' %>>Somente Metais</option>
+        <option value="forma" <%= secao === 'forma' ? 'selected' : '' %>>Formas de Pagamento</option>
+        <option value="anta" <%= secao === 'anta' ? 'selected' : '' %>>Antagônicos</option>
+        <option value="cera" <%= secao === 'cera' ? 'selected' : '' %>>Relação em Cera</option>
+      </select>
+    </div>
+    <div>
+      <label>Status</label>
+      <select name="status">
+        <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos (Ativos e Ocultos)</option>
+        <option value="ativos" <%= status === 'ativos' ? 'selected' : '' %>>Somente Ativos</option>
+        <option value="ocultos" <%= status === 'ocultos' ? 'selected' : '' %>>Somente Ocultos</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn" style="flex:1">Filtrar</button>
+      <% if (q || status !== 'todos' || secao !== 'todas') { %><a href="/tabelas" class="btn btn-sec">Limpar</a><% } %>
+    </div>
   </div>
-  <button type="submit" class="btn">Filtrar</button>
-  <% if (q) { %><a href="/tabelas" class="btn btn-sec">Limpar</a><% } %>
 </form>
 
 <div class="grid-2" style="gap:16px;align-items:start">
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Cores (<%= lookups.colors.length %>)</h2>
+  <% if (secao === 'todas' || secao === 'cor') { %>
+    <div class="panel" style="<%= secao === 'cor' ? 'grid-column:span 2' : '' %>">
+      <div class="panel-head">
+        <h2>Cores (<%= lookups.colors.length %>)</h2>
+        <% if (secao === 'cor') { %><a href="/tabelas" class="link-clean">Ver todas as tabelas</a><% } %>
+      </div>
+      <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
+        <input type="hidden" name="tipo" value="cor">
+        <input name="nome" placeholder="Nova cor (ex.: A2 VITA)" required>
+        <button type="submit" class="btn btn-sm">+ Adicionar</button>
+      </form>
+      <div style="max-height:580px;overflow:auto;border:1px solid var(--border);border-radius:6px">
+        <table>
+          <thead><tr><th>Cód.</th><th>Descrição (editar e salvar)</th><th>Status</th><th>Ação</th></tr></thead>
+          <tbody>
+            <% for (const c of lookups.colors) { %>
+              <tr style="<%= c.ativo ? '' : 'opacity:.65' %>">
+                <td class="mono nowrap"><strong><%= c.id %></strong></td>
+                <td>
+                  <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
+                    <input type="hidden" name="tipo" value="cor">
+                    <input type="hidden" name="id" value="<%= c.id %>">
+                    <input type="hidden" name="ativo" value="<%= c.ativo ? '1' : '0' %>">
+                    <input name="nome" value="<%= c.cor %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
+                    <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
+                  </form>
+                </td>
+                <td class="nowrap">
+                  <span class="<%= c.ativo ? 'state-ok' : 'state-muted' %>"><%= c.ativo ? 'Ativa' : 'Oculta' %></span>
+                </td>
+                <td class="nowrap">
+                  <form method="post" action="/tabelas/alternar" style="margin:0">
+                    <input type="hidden" name="tipo" value="cor">
+                    <input type="hidden" name="id" value="<%= c.id %>">
+                    <button type="submit" class="btn btn-sec btn-sm"><%= c.ativo ? 'Ocultar' : 'Ativar' %></button>
+                  </form>
+                </td>
+              </tr>
+            <% } %>
+            <% if (lookups.colors.length === 0) { %>
+              <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--muted)">Nenhuma cor encontrada para este filtro.</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
-      <input type="hidden" name="tipo" value="cor">
-      <input name="nome" placeholder="Nova cor (ex.: A2 VITA)" required>
-      <button type="submit" class="btn btn-sm">Adicionar</button>
-    </form>
-    <div style="max-height:560px;overflow:auto;border:1px solid var(--border);border-radius:6px">
-      <table>
-        <thead><tr><th>Cód.</th><th>Descrição (editar e salvar)</th><th>Status</th><th>Ação</th></tr></thead>
-        <tbody>
-          <% for (const c of lookups.colors) { %>
-            <tr style="<%= c.ativo ? '' : 'opacity:.6' %>">
-              <td class="mono nowrap"><strong><%= c.id %></strong></td>
-              <td>
-                <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
-                  <input type="hidden" name="tipo" value="cor">
-                  <input type="hidden" name="id" value="<%= c.id %>">
-                  <input type="hidden" name="ativo" value="<%= c.ativo ? '1' : '0' %>">
-                  <input name="nome" value="<%= c.cor %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
-                  <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
-                </form>
-              </td>
-              <td class="nowrap">
-                <span class="<%= c.ativo ? 'state-ok' : 'state-muted' %>"><%= c.ativo ? 'Ativa' : 'Oculta' %></span>
-              </td>
-              <td class="nowrap">
-                <form method="post" action="/tabelas/alternar" style="margin:0">
-                  <input type="hidden" name="tipo" value="cor">
-                  <input type="hidden" name="id" value="<%= c.id %>">
-                  <button type="submit" class="btn btn-sec btn-sm"><%= c.ativo ? 'Ocultar' : 'Ativar' %></button>
-                </form>
-              </td>
-            </tr>
+  <% } %>
+
+  <div style="display:flex;flex-direction:column;gap:16px;<%= secao !== 'todas' && secao !== 'cor' ? 'grid-column:span 2' : '' %>">
+    <% if (secao === 'todas' || secao === 'metal') { %>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Metais (<%= lookups.metals.filter((m) => m.ativo).length %> ativos de <%= lookups.metals.length %>)</h2>
+          <% if (secao === 'metal') { %><a href="/tabelas" class="link-clean">Ver todas as tabelas</a><% } %>
+        </div>
+        <div class="sub" style="margin:-6px 0 12px">Por padrão ficam ativos apenas os metais nº 1 até 4 e nº 6. Edite ou ative/oculte qualquer item.</div>
+        <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
+          <input type="hidden" name="tipo" value="metal">
+          <input name="nome" placeholder="Novo metal (ex.: ZIRCONIA)" required>
+          <button type="submit" class="btn btn-sm">+ Adicionar</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cód.</th><th>Descrição</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody>
+              <% for (const m of lookups.metals) { %>
+                <tr style="<%= m.ativo ? '' : 'opacity:.65' %>">
+                  <td class="mono nowrap"><strong><%= m.id %></strong></td>
+                  <td>
+                    <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
+                      <input type="hidden" name="tipo" value="metal">
+                      <input type="hidden" name="id" value="<%= m.id %>">
+                      <input type="hidden" name="ativo" value="<%= m.ativo ? '1' : '0' %>">
+                      <input name="nome" value="<%= m.desc %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
+                      <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
+                    </form>
+                  </td>
+                  <td class="nowrap">
+                    <span class="<%= m.ativo ? 'state-ok' : 'state-muted' %>"><%= m.ativo ? 'Ativo' : 'Oculto' %></span>
+                  </td>
+                  <td class="nowrap">
+                    <form method="post" action="/tabelas/alternar" style="margin:0">
+                      <input type="hidden" name="tipo" value="metal">
+                      <input type="hidden" name="id" value="<%= m.id %>">
+                      <button type="submit" class="btn btn-sec btn-sm"><%= m.ativo ? 'Ocultar' : 'Ativar' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% } %>
+              <% if (lookups.metals.length === 0) { %>
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--muted)">Nenhum metal encontrado.</td></tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (secao === 'todas' || secao === 'forma') { %>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Formas de Pagamento (<%= lookups.paymentMethods.length %>)</h2>
+          <% if (secao === 'forma') { %><a href="/tabelas" class="link-clean">Ver todas as tabelas</a><% } %>
+        </div>
+        <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
+          <input type="hidden" name="tipo" value="forma">
+          <input name="nome" placeholder="Nova forma de pagamento" required>
+          <button type="submit" class="btn btn-sm">+ Adicionar</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cód.</th><th>Descrição</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody>
+              <% for (const f of lookups.paymentMethods) { %>
+                <tr style="<%= f.ativo ? '' : 'opacity:.65' %>">
+                  <td class="mono nowrap"><strong><%= f.id %></strong></td>
+                  <td>
+                    <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
+                      <input type="hidden" name="tipo" value="forma">
+                      <input type="hidden" name="id" value="<%= f.id %>">
+                      <input type="hidden" name="ativo" value="<%= f.ativo ? '1' : '0' %>">
+                      <input name="nome" value="<%= f.desc %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
+                      <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
+                    </form>
+                  </td>
+                  <td class="nowrap"><span class="<%= f.ativo ? 'state-ok' : 'state-muted' %>"><%= f.ativo ? 'Ativa' : 'Oculta' %></span></td>
+                  <td class="nowrap">
+                    <form method="post" action="/tabelas/alternar" style="margin:0">
+                      <input type="hidden" name="tipo" value="forma">
+                      <input type="hidden" name="id" value="<%= f.id %>">
+                      <button type="submit" class="btn btn-sec btn-sm"><%= f.ativo ? 'Ocultar' : 'Ativar' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% } %>
+              <% if (lookups.paymentMethods.length === 0) { %>
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--muted)">Nenhuma forma encontrada.</td></tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (secao === 'todas' || secao === 'anta' || secao === 'cera') { %>
+      <div class="panel">
+        <div class="grid-2" style="gap:16px">
+          <% if (secao === 'todas' || secao === 'anta') { %>
+            <div>
+              <div class="panel-head" style="margin-bottom:8px">
+                <h3>Antagônicos (<%= lookups.antagonists.length %>)</h3>
+              </div>
+              <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin-bottom:10px">
+                <input type="hidden" name="tipo" value="anta">
+                <input name="nome" placeholder="Novo antagônico" style="min-height:34px" required>
+                <button type="submit" class="btn btn-sm">+ Adicionar</button>
+              </form>
+              <div class="table-wrap">
+                <table>
+                  <tbody>
+                    <% for (const a of lookups.antagonists) { %>
+                      <tr>
+                        <td class="mono nowrap"><%= a.id %></td>
+                        <td>
+                          <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
+                            <input type="hidden" name="tipo" value="anta">
+                            <input type="hidden" name="id" value="<%= a.id %>">
+                            <input name="nome" value="<%= a.anta %>" style="min-height:30px;padding:3px 7px;font-size:13px" required>
+                            <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
+                          </form>
+                        </td>
+                      </tr>
+                    <% } %>
+                    <% if (lookups.antagonists.length === 0) { %>
+                      <tr><td colspan="2" style="text-align:center;padding:16px;color:var(--muted)">Nenhum item.</td></tr>
+                    <% } %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           <% } %>
-        </tbody>
-      </table>
-    </div>
-  </div>
 
-  <div style="display:flex;flex-direction:column;gap:16px">
-    <div class="panel">
-      <div class="panel-head">
-        <h2>Metais (<%= lookups.metals.filter((m) => m.ativo).length %> ativos de <%= lookups.metals.length %>)</h2>
-      </div>
-      <div class="sub" style="margin:-6px 0 12px">Por padrão ficam ativos apenas os metais nº 1 até 4 e nº 6. Use Ativar/Ocultar ou edite o nome abaixo.</div>
-      <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
-        <input type="hidden" name="tipo" value="metal">
-        <input name="nome" placeholder="Novo metal (ex.: ZIRCONIA)" required>
-        <button type="submit" class="btn btn-sm">Adicionar</button>
-      </form>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Cód.</th><th>Descrição</th><th>Status</th><th>Ação</th></tr></thead>
-          <tbody>
-            <% for (const m of lookups.metals) { %>
-              <tr style="<%= m.ativo ? '' : 'opacity:.6' %>">
-                <td class="mono nowrap"><strong><%= m.id %></strong></td>
-                <td>
-                  <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
-                    <input type="hidden" name="tipo" value="metal">
-                    <input type="hidden" name="id" value="<%= m.id %>">
-                    <input type="hidden" name="ativo" value="<%= m.ativo ? '1' : '0' %>">
-                    <input name="nome" value="<%= m.desc %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
-                    <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
-                  </form>
-                </td>
-                <td class="nowrap">
-                  <span class="<%= m.ativo ? 'state-ok' : 'state-muted' %>"><%= m.ativo ? 'Ativo' : 'Oculto' %></span>
-                </td>
-                <td class="nowrap">
-                  <form method="post" action="/tabelas/alternar" style="margin:0">
-                    <input type="hidden" name="tipo" value="metal">
-                    <input type="hidden" name="id" value="<%= m.id %>">
-                    <button type="submit" class="btn btn-sec btn-sm"><%= m.ativo ? 'Ocultar' : 'Ativar' %></button>
-                  </form>
-                </td>
-              </tr>
-            <% } %>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <h2>Formas de Pagamento (<%= lookups.paymentMethods.length %>)</h2>
-      </div>
-      <form method="post" action="/tabelas/salvar" style="display:flex;gap:8px;margin-bottom:14px">
-        <input type="hidden" name="tipo" value="forma">
-        <input name="nome" placeholder="Nova forma de pagamento" required>
-        <button type="submit" class="btn btn-sm">Adicionar</button>
-      </form>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Cód.</th><th>Descrição</th><th>Status</th><th>Ação</th></tr></thead>
-          <tbody>
-            <% for (const f of lookups.paymentMethods) { %>
-              <tr style="<%= f.ativo ? '' : 'opacity:.6' %>">
-                <td class="mono nowrap"><strong><%= f.id %></strong></td>
-                <td>
-                  <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
-                    <input type="hidden" name="tipo" value="forma">
-                    <input type="hidden" name="id" value="<%= f.id %>">
-                    <input type="hidden" name="ativo" value="<%= f.ativo ? '1' : '0' %>">
-                    <input name="nome" value="<%= f.desc %>" style="min-height:32px;padding:4px 8px;font-size:13.5px" required>
-                    <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
-                  </form>
-                </td>
-                <td class="nowrap"><span class="<%= f.ativo ? 'state-ok' : 'state-muted' %>"><%= f.ativo ? 'Ativa' : 'Oculta' %></span></td>
-                <td class="nowrap">
-                  <form method="post" action="/tabelas/alternar" style="margin:0">
-                    <input type="hidden" name="tipo" value="forma">
-                    <input type="hidden" name="id" value="<%= f.id %>">
-                    <button type="submit" class="btn btn-sec btn-sm"><%= f.ativo ? 'Ocultar' : 'Ativar' %></button>
-                  </form>
-                </td>
-              </tr>
-            <% } %>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="grid-2" style="gap:14px">
-        <div>
-          <h3 style="margin:0 0 8px;font-size:15px">Antagônicos</h3>
-          <div class="table-wrap">
-            <table>
-              <tbody>
-                <% for (const a of lookups.antagonists) { %>
-                  <tr>
-                    <td class="mono nowrap"><%= a.id %></td>
-                    <td>
-                      <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
-                        <input type="hidden" name="tipo" value="anta">
-                        <input type="hidden" name="id" value="<%= a.id %>">
-                        <input name="nome" value="<%= a.anta %>" style="min-height:30px;padding:3px 7px;font-size:13px" required>
-                        <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
-                      </form>
-                    </td>
-                  </tr>
-                <% } %>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div>
-          <h3 style="margin:0 0 8px;font-size:15px">Relação em Cera</h3>
-          <div class="table-wrap">
-            <table>
-              <tbody>
-                <% for (const w of lookups.waxes) { %>
-                  <tr>
-                    <td class="mono nowrap"><%= w.id %></td>
-                    <td>
-                      <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
-                        <input type="hidden" name="tipo" value="cera">
-                        <input type="hidden" name="id" value="<%= w.id %>">
-                        <input name="nome" value="<%= w.cera %>" style="min-height:30px;padding:3px 7px;font-size:13px" required>
-                        <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
-                      </form>
-                    </td>
-                  </tr>
-                <% } %>
-              </tbody>
-            </table>
-          </div>
+          <% if (secao === 'todas' || secao === 'cera') { %>
+            <div>
+              <div class="panel-head" style="margin-bottom:8px">
+                <h3>Relação em Cera (<%= lookups.waxes.length %>)</h3>
+              </div>
+              <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin-bottom:10px">
+                <input type="hidden" name="tipo" value="cera">
+                <input name="nome" placeholder="Nova opção de cera" style="min-height:34px" required>
+                <button type="submit" class="btn btn-sm">+ Adicionar</button>
+              </form>
+              <div class="table-wrap">
+                <table>
+                  <tbody>
+                    <% for (const w of lookups.waxes) { %>
+                      <tr>
+                        <td class="mono nowrap"><%= w.id %></td>
+                        <td>
+                          <form method="post" action="/tabelas/salvar" style="display:flex;gap:6px;margin:0">
+                            <input type="hidden" name="tipo" value="cera">
+                            <input type="hidden" name="id" value="<%= w.id %>">
+                            <input name="nome" value="<%= w.cera %>" style="min-height:30px;padding:3px 7px;font-size:13px" required>
+                            <button type="submit" class="btn btn-sec btn-sm">Salvar</button>
+                          </form>
+                        </td>
+                      </tr>
+                    <% } %>
+                    <% if (lookups.waxes.length === 0) { %>
+                      <tr><td colspan="2" style="text-align:center;padding:16px;color:var(--muted)">Nenhum item.</td></tr>
+                    <% } %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          <% } %>
         </div>
       </div>
-    </div>
+    <% } %>
   </div>
 </div>
 

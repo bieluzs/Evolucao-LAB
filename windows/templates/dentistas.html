@@ -3,13 +3,46 @@
 <div class="page-head">
   <div>
     <h1>Dentistas e Clientes</h1>
-    <p>Cadastro completo ({{ dentistas | length }} listados), filtros por cidade/pendências e relatório individual.</p>
+    <p>Cadastro completo ({{ dentistas | length }} listados de {{ summary.totalDentistas }}), faturamento acumulado e relatório individual.</p>
   </div>
-  <button class="btn btn-sec no-print" onclick="window.print()">Imprimir Relação</button>
+  <div class="page-actions no-print">
+    <button type="button" class="btn btn-sec" onclick="window.print()">Imprimir Relação</button>
+    <button type="button" class="btn" onclick="toggleDrawer('dentDrawer')">
+      {{ 'Editando #' ~ editDentist.id if editDentist else '+ Cadastrar Dentista' }}
+    </button>
+  </div>
 </div>
 
-<div class="panel no-print">
-  <div class="panel-head"><h2>{{ 'Editar Dentista nº ' ~ editDentist.id if editDentist else 'Cadastrar Novo Dentista' }}</h2></div>
+<div class="kpi-strip">
+  <a href="/dentistas?ordem=faturamento" class="kpi {{ 'active' if ordem == 'faturamento' else '' }}">
+    <div class="lbl">Total Faturado (Filtro)</div>
+    <div class="val" style="color:var(--ok)">R$ {{ summary.totalFaturado | money }}</div>
+    <div class="hint">Geral: R$ {{ summary.totalFaturadoGeral | money }} · Ordenar por valor →</div>
+  </a>
+  <a href="/dentistas?ordem=pedidos" class="kpi {{ 'active' if ordem == 'pedidos' else '' }}">
+    <div class="lbl">Total de Pedidos</div>
+    <div class="val">{{ summary.totalPedidos | intfmt }}</div>
+    <div class="hint">Ordenar por mais pedidos →</div>
+  </a>
+  <a href="/dentistas?pendentes=1" class="kpi {{ 'active' if comPendentes else '' }}">
+    <div class="lbl">Com Pedidos Pendentes</div>
+    <div class="val" style="color:var(--warn)">{{ summary.totalPendentes | intfmt }}</div>
+    <div class="hint">{{ summary.dentistasComPendentes }} dentista(s) · Filtrar →</div>
+  </a>
+  <a href="/dentistas" class="kpi {{ 'active' if not q and not cid and not comPendentes and ordem == 'nome' else '' }}">
+    <div class="lbl">Dentistas Listados</div>
+    <div class="val">{{ dentistas | length | intfmt }}</div>
+    <div class="hint">De {{ summary.totalDentistas }} cadastrados · Ver todos →</div>
+  </a>
+</div>
+
+<div id="dentDrawer" class="panel drawer-panel no-print" {{ '' if editDentist else 'hidden' }}>
+  <div class="panel-head">
+    <h2>{{ 'Editar Dentista nº ' ~ editDentist.id if editDentist else 'Cadastrar Novo Dentista' }}</h2>
+    {% if not editDentist %}
+      <button type="button" class="btn btn-sec btn-sm" onclick="toggleDrawer('dentDrawer')">Fechar</button>
+    {% endif %}
+  </div>
   <form method="post" action="/dentistas/salvar">
     <input type="hidden" name="id" value="{{ editDentist.id if editDentist else '' }}">
     <div class="grid-3">
@@ -55,14 +88,16 @@
 <form method="get" action="/dentistas" class="filter-panel no-print">
   <div class="filter-grid">
     <div style="grid-column:span 2">
-      <label>Buscar Dentista (Código, Nome, Cidade ou Telefone)</label>
-      <input name="q" value="{{ q }}" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
+      <label>Buscar Dentista (Código, Nome, Cidade ou Telefone — Ctrl+K)</label>
+      <input name="q" data-search-input value="{{ q }}" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
     </div>
     <div>
       <label>Cidade</label>
       <select name="cid">
         <option value="">Todas as cidades</option>
-        {% for c in cidades %}<option value="{{ c }}" {{ 'selected' if cid == c else '' }}>{{ c }}</option>{% endfor %}
+        {% for c in cidades %}
+          <option value="{{ c }}" {{ 'selected' if cid == c else '' }}>{{ c }}</option>
+        {% endfor %}
       </select>
     </div>
     <div>
@@ -76,7 +111,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;min-height:40px">
       <input id="chkPend" type="checkbox" name="pendentes" value="1" {{ 'checked' if comPendentes else '' }} style="width:auto;min-height:auto">
-      <label for="chkPend" style="margin:0;cursor:pointer">Só com pedidos pendentes</label>
+      <label for="chkPend" style="margin:0;cursor:pointer">Só com pendentes</label>
     </div>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn" style="flex:1">Filtrar</button>
@@ -89,37 +124,63 @@
   <table>
     <thead>
       <tr>
-        <th>Cód.</th><th>Nome</th><th>Telefones</th><th>Cidade / Endereço</th>
-        <th class="num">Pedidos</th><th class="num">Pendentes</th><th>Último</th><th class="num">Total Faturado</th><th class="no-print">Ações</th>
+        <th>Cód.</th>
+        <th>Nome</th>
+        <th>Telefones</th>
+        <th>Cidade / Endereço</th>
+        <th class="num">Pedidos</th>
+        <th class="num">Pendentes</th>
+        <th>Último</th>
+        <th class="num">Total Faturado</th>
+        <th class="no-print">Ações</th>
       </tr>
     </thead>
     <tbody>
       {% for d in dentistas %}
         <tr>
-          <td class="mono"><strong>{{ d.id }}</strong></td>
-          <td><strong>{{ d.nome }}</strong></td>
+          <td class="mono"><a href="/dentistas/{{ d.id }}/relatorio" class="cell-link">{{ d.id }}</a></td>
+          <td><a href="/dentistas/{{ d.id }}/relatorio" class="cell-link">{{ d.nome }}</a></td>
           <td>
-            {% if d.fone %}<div class="mono">{{ d.fone }}</div>{% endif %}
-            {% if d.coml %}<div class="sub mono">Coml: {{ d.coml }}</div>{% endif %}
+            {% if d.fone %}<div class="mono"><a href="tel:{{ d.fone }}" class="sub-link">{{ d.fone }}</a></div>{% endif %}
+            {% if d.coml %}<div class="sub mono">Coml: <a href="tel:{{ d.coml }}" class="sub-link">{{ d.coml }}</a></div>{% endif %}
             {% if not d.fone and not d.coml %}—{% endif %}
           </td>
           <td>
-            <div>{{ [d.cid, d.uf] | select | join(' / ') or '—' }}</div>
+            {% if d.cid %}
+              <div><a href="/dentistas?cid={{ d.cid | urlencode }}" class="cell-link" style="font-weight:500">{{ d.cid ~ (' / ' ~ d.uf if d.uf else '') }}</a></div>
+            {% else %}
+              <div>—</div>
+            {% endif %}
             {% if d.end %}<div class="sub">{{ d.end }}</div>{% endif %}
           </td>
-          <td class="num">{{ d.totalPedidos | intfmt }}</td>
-          <td class="num">{% if d.pendentesCount > 0 %}<span class="state-warn">{{ d.pendentesCount }}</span>{% else %}0{% endif %}</td>
+          <td class="num">
+            {% if d.totalPedidos > 0 %}
+              <a href="/?dentista={{ d.id }}" class="cell-link">{{ d.totalPedidos | intfmt }}</a>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td class="num">
+            {% if d.pendentesCount > 0 %}
+              <a href="/?dentista={{ d.id }}&status=pendentes" class="state-warn" style="text-decoration:none">{{ d.pendentesCount }}</a>
+            {% else %}
+              0
+            {% endif %}
+          </td>
           <td class="mono nowrap">{{ d.ultimoPedido | br or '—' }}</td>
-          <td class="num">R$ {{ d.totalValor | money }}</td>
+          <td class="num"><a href="/dentistas/{{ d.id }}/relatorio" class="cell-link">R$ {{ d.totalValor | money }}</a></td>
           <td class="action-links no-print">
             <a href="/dentistas/{{ d.id }}/relatorio" class="link-clean">Serviços</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/pedido/novo?dentista_id={{ d.id }}" class="link-clean" style="color:var(--ok)">+ Pedido</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/dentistas?editar={{ d.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
           </td>
         </tr>
-      {% else %}
-        <tr><td colspan="9" style="text-align:center;padding:30px;color:var(--muted)">Nenhum dentista encontrado.</td></tr>
       {% endfor %}
+      {% if not dentistas %}
+        <tr><td colspan="9" style="text-align:center;padding:30px;color:var(--muted)">Nenhum dentista encontrado.</td></tr>
+      {% endif %}
     </tbody>
   </table>
 </div>
