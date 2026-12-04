@@ -2,7 +2,10 @@
 {% block content %}
 <div class="panel" style="max-width:480px">
   <h2 style="margin:0 0 8px;font-size:19px">Programa encerrado</h2>
-  <p style="margin:0 0 16px;color:var(--muted)">O banco de dados foi salvo com segurança. Pode fechar esta janela.</p>
-  <a class="btn" href="/">Voltar ao Livro de Registro</a>
+  <p style="margin:0 0 16px;color:var(--muted)">O banco de dados foi salvo com segurança e o processo foi finalizado. Você já pode fechar esta janela.</p>
+  <button type="button" class="btn" onclick="window.close()">Fechar Janela</button>
 </div>
+<script>
+setTimeout(function() { window.close(); }, 1200);
+</script>
 {% endblock %}

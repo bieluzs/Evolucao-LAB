@@ -23,12 +23,7 @@
     <div class="val"><%= summary.totalPedidos.toLocaleString('pt-BR') %></div>
     <div class="hint">Ordenar por pedidos</div>
   </a>
-  <a href="<%= withQuery('/dentistas', currentQuery, { status: status === 'pendentes' ? 'todos' : 'pendentes' }) %>" class="kpi <%= status === 'pendentes' ? 'active' : '' %>">
-    <div class="lbl">Com Pedidos Pendentes</div>
-    <div class="val" style="color:var(--warn)"><%= summary.totalPendentes.toLocaleString('pt-BR') %></div>
-    <div class="hint"><%= summary.dentistasComPendentes %> dentista(s)</div>
-  </a>
-  <a href="/dentistas" class="kpi <%= !q && !cid && status === 'todos' && sort === 'nome' && dir === 'asc' ? 'active' : '' %>">
+  <a href="/dentistas" class="kpi <%= !q && !cid && sort === 'nome' && dir === 'asc' ? 'active' : '' %>">
     <div class="lbl">Dentistas Listados</div>
     <div class="val"><%= dentistas.length.toLocaleString('pt-BR') %></div>
     <div class="hint">De <%= summary.totalDentistas %> cadastrados</div>
@@ -116,14 +111,13 @@
       <div class="chips-list">
         <% if (q) { %><a href="<%= withQuery('/dentistas', currentQuery, { q: '' }) %>" class="filter-chip">Busca: "<%= q %>" ×</a><% } %>
         <% if (cid) { %><a href="<%= withQuery('/dentistas', currentQuery, { cid: '' }) %>" class="filter-chip">Cidade: <%= cid %> ×</a><% } %>
-        <% if (status !== 'todos') { %><a href="<%= withQuery('/dentistas', currentQuery, { status: 'todos' }) %>" class="filter-chip">Situação: <%= status === 'pendentes' ? 'Com pendentes' : 'Sem pendentes' %> ×</a><% } %>
       </div>
       <a href="/dentistas" class="filter-chip-link">Limpar tudo</a>
     </div>
   <% } %>
 
-  <div class="filter-grid">
-    <div style="grid-column:span 2">
+  <div class="filter-grid" style="grid-template-columns:2fr 1fr 2fr auto">
+    <div>
       <label for="dent-q">Buscar Dentista (Ctrl+K)</label>
       <input id="dent-q" name="q" data-search-input value="<%= q %>" placeholder="Código, nome, cidade ou telefone...">
     </div>
@@ -134,14 +128,6 @@
         <% for (const c of cidades) { %>
           <option value="<%= c %>" <%= cid === c ? 'selected' : '' %>><%= c %></option>
         <% } %>
-      </select>
-    </div>
-    <div>
-      <label for="dent-f-status">Pendências</label>
-      <select id="dent-f-status" name="status">
-        <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos</option>
-        <option value="pendentes" <%= status === 'pendentes' ? 'selected' : '' %>>Com pedidos pendentes</option>
-        <option value="sem_pendentes" <%= status === 'sem_pendentes' ? 'selected' : '' %>>Sem pendentes</option>
       </select>
     </div>
     <div style="grid-column:span 2">

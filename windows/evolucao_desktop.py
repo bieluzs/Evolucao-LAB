@@ -22,6 +22,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import unicodedata
 import webbrowser
 from pathlib import Path
@@ -102,6 +103,25 @@ def ensure_schema() -> None:
             c.execute(
                 "INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES('metals_default_filtered_v1', '1')"
             )
+
+        # Limpar pedidos passados (garantir data de entrega e obs OK)
+        c.execute("""
+            UPDATE orders
+            SET datas = COALESCE(NULLIF(datas,''), NULLIF(datae,''), '2026-01-01'),
+                obs = 'OK'
+            WHERE datas IS NULL OR datas = ''
+               OR UPPER(obs) LIKE '%ANDAMENTO%'
+               OR UPPER(obs) LIKE '%PENDENTE%'
+        """)
+        # Remover pacientes sem pedidos
+        c.execute("""
+            DELETE FROM patients
+            WHERE id NOT IN (
+                SELECT DISTINCT CAST(cpac AS INT)
+                FROM orders
+                WHERE cpac IS NOT NULL AND cpac != ''
+            )
+        """)
 
         c.commit()
     finally:
@@ -650,13 +670,24 @@ def render_order_form(
     antagonicos = dedupe_options(rows("SELECT id, anta FROM antagonists ORDER BY id"), "anta")
     ceras = dedupe_options(rows("SELECT id, cera FROM waxes ORDER BY id"), "cera")
 
+    next_order_id = 1
+    if not o:
+        c_tmp = conn()
+        try:
+            r = c_tmp.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM orders").fetchone()
+            if r:
+                next_order_id = r[0]
+        finally:
+            c_tmp.close()
+
     return render_template(
         "form.html",
         nav="pedidos" if o else "novo",
-        breadcrumb=f"Livro de Registro / Registro #{o['id']}" if o else "Livro de Registro / Novo Pedido",
-        page_title=f"Registro nº {o['id']} — Evolução Lab" if o else "Novo Pedido — Evolução Lab",
+        breadcrumb=f"Livro de Registro / Registro #{o['id']}" if o else f"Livro de Registro / Novo Pedido #{next_order_id}",
+        page_title=f"Registro nº {o['id']} — Evolução Lab" if o else f"Novo Pedido nº {next_order_id} — Evolução Lab",
         notice="",
         o=o,
+        nextOrderId=next_order_id,
         presetPatient=preset_patient,
         presetService=preset_service,
         presetDentist=preset_dentist,
@@ -921,25 +952,25 @@ def nota_pdf(oid: int):
         # Linha dos pesos (Grama e Peca)
         y -= step
         pdf.setFont("Helvetica-Bold", 8.2 if compact else 9)
-        pdf.drawString(margin_x + 4 * mm, y, "PESO DA GRAMA:")
+        pdf.drawString(margin_x + 4 * mm, y, "PREÇO DA GRAMA (R$):")
         pdf.setFont("Helvetica", 8.8 if compact else 9.5)
-        pdf.drawString(margin_x + 36 * mm, y, peso_grama or "_________")
+        grama_disp = f"R$ {peso_grama}" if peso_grama and not peso_grama.startswith("R$") else (peso_grama or "_________")
+        pdf.drawString(margin_x + 45 * mm, y, grama_disp)
 
         pdf.setFont("Helvetica-Bold", 8.2 if compact else 9)
-        pdf.drawString(margin_x + 92 * mm, y, "PESO DA PEÇA:")
+        pdf.drawString(margin_x + 95 * mm, y, "PESO DA PEÇA:")
         pdf.setFont("Helvetica", 8.8 if compact else 9.5)
-        pdf.drawString(margin_x + 120 * mm, y, peso_peca or "_________")
+        peca_disp = f"{peso_peca}g" if peso_peca and not peso_peca.endswith("g") else (peso_peca or "_________")
+        pdf.drawString(margin_x + 124 * mm, y, peca_disp)
 
-        if mostrar_specs:
-            specs = [
-                f"Cor: {o['cor']}" if o.get("cor") else "",
-                f"Metal: {o['metal']}" if o.get("metal") else "",
-                f"Antag.: {o['antagonico']}" if o.get("antagonico") else "",
-                f"Cera: {o['cera']}" if o.get("cera") else "",
-            ]
-            specs_str = " | ".join([s for s in specs if s])
-            if specs_str:
-                draw_row("ESPECIFICAÇÕES:", specs_str)
+        specs = [
+            f"Cor: {o.get('cor') or '—'}",
+            f"Metal: {o.get('metal') or '—'}",
+            f"Antag.: {o['antagonico']}" if o.get("antagonico") else "",
+            f"Cera: {o['cera']}" if o.get("cera") else "",
+        ]
+        specs_str = " | ".join([s for s in specs if s])
+        draw_row("ESPECIFICAÇÕES:", specs_str)
 
         y -= 4.5 * mm
         pdf.line(margin_x, y, w - margin_x, y)
@@ -2324,6 +2355,30 @@ def api_pacientes():
     return jsonify({"r": [{"id": x["id"], "paciente": x["paciente"]} for x in items]})
 
 
+_last_heartbeat = time.time()
+_browser_proc: subprocess.Popen | None = None
+
+
+@app.route("/api/heartbeat", methods=["GET", "POST"])
+def api_heartbeat():
+    global _last_heartbeat
+    _last_heartbeat = time.time()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/janela-fechada", methods=["POST"])
+def api_janela_fechada():
+    """Recebe beacon quando a janela for fechada pelo usuário."""
+    def delayed_exit():
+        time.sleep(1.8)
+        # Se nenhuma outra página da aplicação enviou ping recente, encerra o processo
+        if time.time() - _last_heartbeat >= 1.5:
+            os._exit(0)
+
+    threading.Thread(target=delayed_exit, daemon=True).start()
+    return "", 204
+
+
 @app.post("/sair")
 def sair():
     threading.Timer(0.4, lambda: os._exit(0)).start()
@@ -2345,6 +2400,7 @@ def pick_port() -> int:
 
 
 def open_app_window(url: str) -> None:
+    global _browser_proc
     if sys.platform.startswith("win"):
         for browser in (
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -2353,11 +2409,28 @@ def open_app_window(url: str) -> None:
         ):
             if os.path.exists(browser):
                 try:
-                    subprocess.Popen([browser, f"--app={url}"])
+                    _browser_proc = subprocess.Popen([browser, f"--app={url}"])
                     return
                 except OSError:
                     pass
     webbrowser.open(url)
+
+
+def start_window_watchdog() -> None:
+    """Monitora a atividade da janela e encerra evolucao.exe se todas as janelas forem fechadas."""
+    def watchdog_loop():
+        # Tolerância inicial de 16 segundos para inicialização do navegador
+        time.sleep(16)
+        while True:
+            time.sleep(3)
+            # Se o processo da janela Edge/Chrome fechou
+            if _browser_proc and _browser_proc.poll() is not None:
+                os._exit(0)
+            # Se não recebeu heartbeat há mais de 9 segundos (janela fechada sem beacon ou kill)
+            if time.time() - _last_heartbeat > 9:
+                os._exit(0)
+
+    threading.Thread(target=watchdog_loop, daemon=True).start()
 
 
 if __name__ == "__main__":
@@ -2366,4 +2439,5 @@ if __name__ == "__main__":
     port = pick_port()
     url = f"http://127.0.0.1:{port}/"
     threading.Timer(0.8, lambda: open_app_window(url)).start()
+    start_window_watchdog()
     app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)

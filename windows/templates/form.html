@@ -2,7 +2,7 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>{{ 'Registro nº ' ~ o.id if o else 'Novo Pedido' }}</h1>
+    <h1>{{ 'Registro nº ' ~ o.id if o else 'Novo Pedido — Nº ' ~ nextOrderId }}</h1>
   </div>
   <div class="page-actions">
     <a href="/" class="btn btn-sec">← Voltar ao Livro</a>
@@ -39,12 +39,22 @@
     </div>
     <div>
       <label for="obs">Observação / Situação</label>
-      <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="{{ o.obs if o else 'EM ANDAMENTO' }}">
+      <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="{{ (o.obs or 'OK') if o else 'OK' }}">
+      <div class="quick-status-bar" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap" role="group" aria-label="Opções rápidas de situação">
+        <button type="button" class="btn-chip" onclick="setObs('OK')">OK</button>
+        <button type="button" class="btn-chip" onclick="setObs('EM ANDAMENTO')">EM ANDAMENTO</button>
+        <button type="button" class="btn-chip" onclick="setObs('PAGO')">PAGO</button>
+        <button type="button" class="btn-chip" onclick="setObs('FOI PAGO')">FOI PAGO</button>
+        <button type="button" class="btn-chip" onclick="setObs('URGENTE')">URGENTE</button>
+        <button type="button" class="btn-chip" onclick="setObs('PROVA')">PROVA</button>
+      </div>
       <datalist id="obs-list">
         <option value="OK">
         <option value="EM ANDAMENTO">
         <option value="PAGO">
         <option value="FOI PAGO">
+        <option value="URGENTE">
+        <option value="PROVA">
       </datalist>
     </div>
   </div>
@@ -91,7 +101,7 @@
 
   <div class="grid-3" style="align-items:end">
     <div>
-      <label for="pesoGramaInput">Peso da Grama (R$ ou g)</label>
+      <label for="pesoGramaInput">Preço da Grama (R$)</label>
       <input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="{{ o.pesoGrama if o else '' }}">
     </div>
     <div>
@@ -99,7 +109,17 @@
       <input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="{{ o.pesoPeca if o else '' }}">
     </div>
     <div>
-      <button type="button" class="btn btn-sec" style="width:100%" onclick="calcularValorPorPeso()">Calcular Valor (Grama × Peça)</button>
+      <button type="button" class="btn btn-sec" style="width:100%" onclick="atualizarCalculoMetal()">Calcular Custo do Metal</button>
+    </div>
+  </div>
+
+  <div id="metalCalcBox" class="mini-calc-layout" style="margin-top:8px;padding:9px 14px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div style="font-size:12.5px;color:var(--muted)">
+      Cálculo do Metal: <span class="mono" id="calcFormula" style="font-weight:600;color:var(--text)">Preço da Grama × Peso da Peça</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:12.5px;font-weight:600;color:var(--muted)">Total Calculado:</span>
+      <strong class="mono" id="calcResultado" style="font-size:14.5px;color:var(--ok)">R$ 0,00</strong>
     </div>
   </div>
 
@@ -305,16 +325,34 @@ function parseLocalNum(s) {
   return Number(clean);
 }
 
-function calcularValorPorPeso() {
+function setObs(v) {
+  const input = document.getElementById('obs');
+  input.value = v;
+  input.focus();
+}
+
+function atualizarCalculoMetal() {
   const g = parseLocalNum(document.getElementById('pesoGramaInput').value);
   const p = parseLocalNum(document.getElementById('pesoPecaInput').value);
+  const formulaEl = document.getElementById('calcFormula');
+  const resEl = document.getElementById('calcResultado');
+
   if (Number.isFinite(g) && Number.isFinite(p) && g > 0 && p > 0) {
-    document.getElementById('valorInput').value = (g * p).toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+    const total = g * p;
+    const gFmt = g.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pFmt = p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+    const totFmt = total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    formulaEl.textContent = 'R$ ' + gFmt + ' × ' + pFmt + 'g';
+    resEl.textContent = 'R$ ' + totFmt;
+  } else {
+    formulaEl.textContent = 'Preço da Grama × Peso da Peça';
+    resEl.textContent = 'R$ 0,00';
   }
 }
+
+document.getElementById('pesoGramaInput').addEventListener('input', atualizarCalculoMetal);
+document.getElementById('pesoPecaInput').addEventListener('input', atualizarCalculoMetal);
+atualizarCalculoMetal();
 
 function marcarEntregue() {
   document.getElementById('datas').value = '{{ hoje }}';

@@ -174,8 +174,8 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
 <div class="toolbar">
   <div class="toolbar-fields">
     <div>
-      <label>Peso da Grama</label>
-      <input id="gramaIn" class="mono" type="text" value="<%= pesoGrama %>" placeholder="Ex.: 35,00" style="width:105px">
+      <label>Preço da Grama (R$)</label>
+      <input id="gramaIn" class="mono" type="text" value="<%= pesoGrama %>" placeholder="Ex.: 35,00" style="width:115px">
     </div>
     <div>
       <label>Peso da Peça</label>
@@ -197,10 +197,6 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
         <option value="a4" <%= formato === 'a4' ? 'selected' : '' %>>1 Via — Folha Inteira (A4)</option>
       </select>
     </div>
-    <div style="display:flex;align-items:center;gap:6px;padding-bottom:8px">
-      <input id="chkSpecs" type="checkbox" <%= mostrarSpecs ? 'checked' : '' %> style="width:auto;min-height:auto">
-      <label for="chkSpecs" style="margin:0;cursor:pointer">Incluir Cor/Metal</label>
-    </div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <span id="saveStatus" class="mono" style="font-size:12px;color:#0f766e"></span>
@@ -215,8 +211,8 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
   const valTotal = valServ + debito - credito;
   const fmtClass = formato === '2vias' ? 'v2' : formato;
   const specsList = [
-    o.cor ? 'Cor: ' + o.cor : '',
-    o.metal ? 'Metal: ' + o.metal : '',
+    'Cor: ' + (o.cor || '—'),
+    'Metal: ' + (o.metal || '—'),
     o.antagonico ? 'Antagônico: ' + o.antagonico : '',
     o.cera ? 'Cera: ' + o.cera : ''
   ].filter(Boolean).join(' · ');
@@ -257,16 +253,16 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
 
       <div class="peso-row">
         <div class="peso-cell">
-          <span class="k">Peso da Grama:</span>
-          <span class="mono js-grama-out"><%= pesoGrama || '_________' %></span>
+          <span class="k">Preço da Grama:</span>
+          <span class="mono js-grama-out"><%= pesoGrama ? ('R$ ' + pesoGrama) : '_________' %></span>
         </div>
         <div class="peso-cell">
           <span class="k">Peso da Peça:</span>
-          <span class="mono js-peca-out"><%= pesoPeca || '_________' %></span>
+          <span class="mono js-peca-out"><%= pesoPeca ? (pesoPeca + 'g') : '_________' %></span>
         </div>
       </div>
 
-      <div class="row js-specs-row" style="<%= mostrarSpecs && specsList ? '' : 'display:none' %>">
+      <div class="row js-specs-row">
         <span class="k">Especificações Técnicas</span>
         <span class="v"><%= specsList %></span>
       </div>
@@ -344,8 +340,8 @@ let weightTimer = null;
 function syncWeights() {
   const g = gramaIn.value.trim();
   const p = pecaIn.value.trim();
-  document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g || '_________'; });
-  document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p || '_________'; });
+  document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g ? ('R$ ' + g) : '_________'; });
+  document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p ? (p + 'g') : '_________'; });
 
   clearTimeout(weightTimer);
   weightTimer = setTimeout(async () => {
@@ -356,7 +352,7 @@ function syncWeights() {
         body: JSON.stringify({ pesoGrama: g, pesoPeca: p })
       });
       if (res.ok) {
-        saveStatus.textContent = 'Pesos salvos';
+        saveStatus.textContent = 'Valores salvos';
         setTimeout(() => { saveStatus.textContent = ''; }, 1800);
       }
     } catch { /* ignore */ }
@@ -371,12 +367,6 @@ pecaIn.addEventListener('input', syncWeights);
 fmtSel.addEventListener('change', () => {
   sheetWrap.classList.remove('v2', 'a5', 'a4');
   sheetWrap.classList.add(fmtSel.value === '2vias' ? 'v2' : fmtSel.value);
-});
-
-chkSpecs.addEventListener('change', () => {
-  document.querySelectorAll('.js-specs-row').forEach((el) => {
-    el.style.display = chkSpecs.checked && hasSpecs ? '' : 'none';
-  });
 });
 </script>
 </body>

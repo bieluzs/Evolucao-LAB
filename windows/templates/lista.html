@@ -11,40 +11,24 @@
 </div>
 
 <div class="kpi-strip">
-  <a href="/" class="kpi {{ 'active' if status == 'todos' and not q and not cdent and not cpac and not scor and not cmetal and not de and not ate else '' }}">
+  <a href="/" class="kpi {{ 'active' if not q and not cdent and not cpac and not scor and not cmetal and not de and not ate else '' }}">
     <div class="lbl">Registros no Livro</div>
     <div class="val">{{ stats.totalPedidos | intfmt }}</div>
     <div class="hint">Última nota #{{ stats.ultimoRegistro }}</div>
   </a>
   <a href="{{ sort_url('/', 'valor', sort, dir, 'desc') }}" class="kpi {{ 'active' if sort == 'valor' else '' }}">
     <div class="lbl">Faturamento no Filtro</div>
-    <div class="val">R$ {{ totalValorFiltrado | money }}</div>
+    <div class="val" style="color:var(--ok)">R$ {{ totalValorFiltrado | money }}</div>
     <div class="hint">Geral: R$ {{ stats.faturamentoTotal | money }}</div>
-  </a>
-  <a href="{{ with_query('/', {'status': 'todos' if status == 'sem_entrega' else 'sem_entrega'}) }}" class="kpi {{ 'active' if status == 'sem_entrega' else '' }}">
-    <div class="lbl">Sem Data de Entrega</div>
-    <div class="val" style="color:var(--warn)">{{ stats.pendentesEntrega | intfmt }}</div>
-    <div class="hint">{{ 'Filtro ativo' if status == 'sem_entrega' else 'Clique para filtrar' }}</div>
-  </a>
-  <a href="{{ with_query('/', {'status': 'todos' if status == 'pendentes' else 'pendentes'}) }}" class="kpi {{ 'active' if status == 'pendentes' else '' }}">
-    <div class="lbl">Em Andamento / Pendentes</div>
-    <div class="val" style="color:var(--warn)">{{ stats.totalPendentes | intfmt }}</div>
-    <div class="hint">{{ stats.emAndamento | intfmt }} em andamento</div>
-  </a>
-  <a href="{{ with_query('/', {'status': 'todos' if status == 'entregues' else 'entregues'}) }}" class="kpi {{ 'active' if status == 'entregues' else '' }}">
-    <div class="lbl">Entregues / Concluídos</div>
-    <div class="val" style="color:var(--ok)">{{ stats.totalEntregues | intfmt }}</div>
-    <div class="hint">{{ 'Filtro ativo' if status == 'entregues' else 'Clique para filtrar' }}</div>
   </a>
 </div>
 
-{% set hasAnyFilter = q or cdent or cpac or scor or cmetal or de or ate or status != 'todos' or sort != 'id' or dir != 'desc' %}
-{% set statusLabels = {'pendentes': 'Pendentes / Em andamento', 'sem_entrega': 'Sem data de entrega', 'entregues': 'Entregues'} %}
+{% set hasAnyFilter = q or cdent or cpac or scor or cmetal or de or ate or sort != 'id' or dir != 'desc' %}
 
 <form method="get" action="/" class="filter-panel no-print">
   {% if cpac %}<input type="hidden" name="paciente_id" value="{{ cpac }}">{% endif %}
 
-  {% if q or cdent or cpac or scor or cmetal or de or ate or status != 'todos' %}
+  {% if q or cdent or cpac or scor or cmetal or de or ate %}
     <div class="active-chips" aria-label="Filtros aplicados">
       <div class="chips-list">
         {% if q %}
@@ -63,9 +47,6 @@
         {% endif %}
         {% if cmetal %}
           <a href="{{ with_query('/', {'metal': ''}) }}" class="filter-chip" title="Remover filtro de metal">Metal: {{ filterMetal.desc if filterMetal else '#' ~ cmetal }} ×</a>
-        {% endif %}
-        {% if status != 'todos' %}
-          <a href="{{ with_query('/', {'status': 'todos'}) }}" class="filter-chip" title="Remover filtro de situação">Situação: {{ statusLabels.get(status, status) }} ×</a>
         {% endif %}
         {% if de %}
           <a href="{{ with_query('/', {'de': ''}) }}" class="filter-chip" title="Remover data inicial">De: {{ de | br }} ×</a>
@@ -90,15 +71,6 @@
         {% for d in dentistas %}
           <option value="{{ d.id }}" {{ 'selected' if cdent == d.id else '' }}>{{ d.id }} · {{ d.nome }}</option>
         {% endfor %}
-      </select>
-    </div>
-    <div>
-      <label for="filtro-status">Situação</label>
-      <select id="filtro-status" name="status">
-        <option value="todos" {{ 'selected' if status == 'todos' else '' }}>Todos</option>
-        <option value="pendentes" {{ 'selected' if status == 'pendentes' else '' }}>Pendentes / Em andamento</option>
-        <option value="sem_entrega" {{ 'selected' if status == 'sem_entrega' else '' }}>Sem data de entrega</option>
-        <option value="entregues" {{ 'selected' if status == 'entregues' else '' }}>Entregues / Concluídos</option>
       </select>
     </div>
     <div>
@@ -224,10 +196,8 @@
           <td class="mono nowrap">{{ (x.datas | br) or '—' }}</td>
           <td class="num"><strong>{{ x.valor | money }}</strong></td>
           <td class="nowrap">
-            {% if x.pendente %}
-              <a href="{{ with_query('/', {'status': 'pendentes'}) }}" class="state-warn" style="text-decoration:none" title="Filtrar pendentes">{{ x.obs or 'Em andamento' }}</a>
-            {% elif x.obs %}
-              <a href="{{ with_query('/', {'status': 'entregues'}) }}" class="state-ok" style="text-decoration:none" title="Filtrar concluídos">{{ x.obs }}</a>
+            {% if x.obs %}
+              <span class="state-ok">{{ x.obs }}</span>
             {% else %}
               <span class="state-muted">Registrado</span>
             {% endif %}
@@ -236,12 +206,10 @@
             <a href="/nota/{{ x.id }}" class="link-clean">Nota</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/{{ x.id }}" class="link-clean" style="color:var(--muted)">Editar</a>
-            {% if not x.datas %}
-              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-              <form method="post" action="/pedido/{{ x.id }}/entregar" style="margin:0;display:inline">
-                <button type="submit" class="link-clean" style="color:var(--ok)">Entregar</button>
-              </form>
-            {% endif %}
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <form method="post" action="/pedido/{{ x.id }}/excluir" style="margin:0;display:inline" onsubmit="return confirm('Deseja realmente excluir o pedido #{{ x.id }}?')">
+              <button type="submit" class="link-danger">Excluir</button>
+            </form>
           </td>
         </tr>
       {% endfor %}
@@ -257,16 +225,16 @@
   </table>
 </div>
 
-<div class="pager no-print">
+<div class="pager no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px">
   <div class="sub">
-    Exibindo {{ r|length }} de {{ total | intfmt }} registros · Soma filtrada: <strong class="mono">R$ {{ totalValorFiltrado | money }}</strong> · Página {{ pg }}
+    Exibindo <strong>{{ r|length }}</strong> de <strong>{{ total | intfmt }}</strong> registros · Soma filtrada: <strong class="mono">R$ {{ totalValorFiltrado | money }}</strong> · Página <strong>{{ pg }}</strong>
   </div>
-  <div style="display:flex;gap:8px">
+  <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
     {% if pg > 1 %}
-      <a class="btn btn-sec btn-sm" href="{{ with_query('/', {'p': pg - 1}) }}">← Página anterior</a>
+      <a class="btn btn-sec btn-sm" href="{{ with_query('/', {'p': pg - 1}) }}">← Anterior</a>
     {% endif %}
     {% if mais %}
-      <a class="btn btn-sec btn-sm" href="{{ with_query('/', {'p': pg + 1}) }}">Próxima página →</a>
+      <a class="btn btn-sec btn-sm" href="{{ with_query('/', {'p': pg + 1}) }}">Próxima →</a>
     {% endif %}
   </div>
 </div>

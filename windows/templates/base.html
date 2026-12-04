@@ -169,6 +169,11 @@ header.topbar{
   z-index:20;
 }
 .topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
+.nav-history-buttons{display:inline-flex;align-items:center;gap:3px;margin-right:4px}
+.btn-nav-history{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;background:#f8fafc;border:1px solid var(--border);border-radius:6px;color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+.btn-nav-history:hover{background:#e2e8f0;border-color:var(--border-strong);color:var(--accent-hover)}
+.btn-nav-history:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-nav-history svg{width:16px;height:16px}
 .menu-toggle{
   display:none;
   background:#fff;
@@ -608,6 +613,14 @@ tbody tr:hover td{background:#f8fafc}
   <div class="workspace">
     <header class="topbar">
       <div class="topbar-left">
+        <div class="nav-history-buttons" role="group" aria-label="Navegação do histórico">
+          <button type="button" class="btn-nav-history" onclick="window.history.back()" title="Voltar (página anterior)" aria-label="Voltar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="btn-nav-history" onclick="window.history.forward()" title="Avançar (próxima página)" aria-label="Avançar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
         <button type="button" class="menu-toggle" aria-controls="sidebar" aria-expanded="false" onclick="toggleMobileSidebar(this)">Menu</button>
         <div class="breadcrumb"><a href="/">Evolução Lab</a> / <strong>{{ breadcrumb or 'Livro de Registro' }}</strong></div>
       </div>
@@ -687,6 +700,20 @@ document.addEventListener('keydown', (e) => {
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
   }
 });
+
+// Auto-shutdown do processo Python quando a janela do aplicativo for fechada
+(function() {
+  function pingHeartbeat() {
+    fetch('/api/heartbeat', { method: 'POST', keepalive: true }).catch(function() {});
+  }
+  pingHeartbeat();
+  setInterval(pingHeartbeat, 3000);
+  window.addEventListener('beforeunload', function() {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/janela-fechada');
+    }
+  });
+})();
 </script>
 </body>
 </html>

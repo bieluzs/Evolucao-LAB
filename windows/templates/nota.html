@@ -128,8 +128,8 @@ body{margin:0;font:13.5px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--b
 <div class="toolbar">
   <div class="toolbar-fields">
     <div>
-      <label>Peso da Grama</label>
-      <input id="gramaIn" class="mono" type="text" value="{{ pesoGrama }}" placeholder="Ex.: 35,00" style="width:105px">
+      <label>Preço da Grama (R$)</label>
+      <input id="gramaIn" class="mono" type="text" value="{{ pesoGrama }}" placeholder="Ex.: 35,00" style="width:115px">
     </div>
     <div>
       <label>Peso da Peça</label>
@@ -151,25 +151,21 @@ body{margin:0;font:13.5px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--b
         <option value="a4" {{ 'selected' if formato == 'a4' else '' }}>1 Via — Folha Inteira (A4)</option>
       </select>
     </div>
-    <div style="display:flex;align-items:center;gap:6px;padding-bottom:8px">
-      <input id="chkSpecs" type="checkbox" {{ 'checked' if mostrar_specs else '' }} style="width:auto;min-height:auto">
-      <label for="chkSpecs" style="margin:0;cursor:pointer">Incluir Cor/Metal</label>
-    </div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <span id="saveStatus" class="mono" style="font-size:12px;color:#0f766e"></span>
     <button class="btn" onclick="window.print()">Imprimir Nota</button>
-    <a id="pdfBtn" class="btn btn-sec" href="/nota/{{ o.id }}/pdf?formato={{ formato }}" target="_blank">Baixar PDF</a>
+    <a id="pdfBtn" class="btn btn-sec" href="/nota/{{ o.id }}/pdf?formato={{ formato }}&specs=1" target="_blank">Baixar PDF</a>
     <a class="btn btn-sec" href="/pedido/{{ o.id }}">Editar</a>
     <a class="btn btn-sec" href="/">Voltar</a>
   </div>
 </div>
 
 {% set specs_list = [
-  'Cor: ' ~ o.cor if o.cor else '',
-  'Metal: ' ~ o.metal if o.metal else '',
-  'Antagônico: ' ~ o.antagonico if o.antagonico else '',
-  'Cera: ' ~ o.cera if o.cera else ''
+  'Cor: ' ~ (o.cor or '—'),
+  'Metal: ' ~ (o.metal or '—'),
+  ('Antagônico: ' ~ o.antagonico) if o.antagonico else '',
+  ('Cera: ' ~ o.cera) if o.cera else ''
 ] | select | join(' · ') %}
 {% set val_total = val_serv + debito - credito %}
 
@@ -198,11 +194,11 @@ body{margin:0;font:13.5px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--b
       </div>
 
       <div class="peso-row">
-        <div class="peso-cell"><span class="k">Peso da Grama:</span><span class="mono js-grama-out">{{ pesoGrama or '_________' }}</span></div>
-        <div class="peso-cell"><span class="k">Peso da Peça:</span><span class="mono js-peca-out">{{ pesoPeca or '_________' }}</span></div>
+        <div class="peso-cell"><span class="k">Preço da Grama:</span><span class="mono js-grama-out">{{ ('R$ ' ~ pesoGrama) if pesoGrama else '_________' }}</span></div>
+        <div class="peso-cell"><span class="k">Peso da Peça:</span><span class="mono js-peca-out">{{ (pesoPeca ~ 'g') if pesoPeca else '_________' }}</span></div>
       </div>
 
-      <div class="row js-specs-row" style="{{ '' if (mostrar_specs and specs_list) else 'display:none' }}">
+      <div class="row js-specs-row">
         <span class="k">Especificações Técnicas</span>
         <span class="v">{{ specs_list }}</span>
       </div>
@@ -236,10 +232,8 @@ const gramaIn = document.getElementById('gramaIn');
 const pecaIn = document.getElementById('pecaIn');
 const fmtSel = document.getElementById('fmt');
 const sheetWrap = document.getElementById('sheetWrap');
-const chkSpecs = document.getElementById('chkSpecs');
 const pdfBtn = document.getElementById('pdfBtn');
 const saveStatus = document.getElementById('saveStatus');
-const hasSpecs = {{ 'true' if specs_list else 'false' }};
 
 function parseNum(s) {
   let clean = String(s || '').replace(/[^\d,.-]/g, '').trim();
@@ -259,7 +253,7 @@ function updatePdfLink() {
     credito: String(parseNum(credIn.value)),
     grama: gramaIn.value.trim(),
     peca: pecaIn.value.trim(),
-    specs: chkSpecs.checked ? '1' : '0'
+    specs: '1'
   });
   pdfBtn.href = '/nota/' + orderId + '/pdf?' + params.toString();
 }
@@ -275,8 +269,8 @@ let weightTimer = null;
 function syncWeights() {
   const g = gramaIn.value.trim();
   const p = pecaIn.value.trim();
-  document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g || '_________'; });
-  document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p || '_________'; });
+  document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g ? ('R$ ' + g) : '_________'; });
+  document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p ? (p + 'g') : '_________'; });
   updatePdfLink();
   clearTimeout(weightTimer);
   weightTimer = setTimeout(async () => {
@@ -287,7 +281,7 @@ function syncWeights() {
         body: JSON.stringify({ pesoGrama: g, pesoPeca: p })
       });
       if (res.ok) {
-        saveStatus.textContent = 'Pesos salvos';
+        saveStatus.textContent = 'Valores salvos';
         setTimeout(() => { saveStatus.textContent = ''; }, 1800);
       }
     } catch {}
@@ -300,12 +294,6 @@ pecaIn.addEventListener('input', syncWeights);
 fmtSel.addEventListener('change', () => {
   sheetWrap.classList.remove('v2', 'a5', 'a4');
   sheetWrap.classList.add(fmtSel.value === '2vias' ? 'v2' : fmtSel.value);
-  updatePdfLink();
-});
-chkSpecs.addEventListener('change', () => {
-  document.querySelectorAll('.js-specs-row').forEach((el) => {
-    el.style.display = chkSpecs.checked && hasSpecs ? '' : 'none';
-  });
   updatePdfLink();
 });
 updatePdfLink();

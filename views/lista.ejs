@@ -10,30 +10,15 @@
 </div>
 
 <div class="kpi-strip">
-  <a href="/" class="kpi <%= status === 'todos' && !q && !cdent && !cpac && !scor && !cmetal && !de && !ate ? 'active' : '' %>">
+  <a href="/" class="kpi <%= !q && !cdent && !cpac && !scor && !cmetal && !de && !ate ? 'active' : '' %>">
     <div class="lbl">Registros no Livro</div>
     <div class="val"><%= stats.totalPedidos.toLocaleString('pt-BR') %></div>
     <div class="hint">Última nota #<%= stats.ultimoRegistro %></div>
   </a>
   <a href="<%= sortUrl('/', currentQuery, 'valor', sort, dir, 'desc') %>" class="kpi <%= sort === 'valor' ? 'active' : '' %>">
     <div class="lbl">Faturamento no Filtro</div>
-    <div class="val">R$ <%= money(totalValorFiltrado) %></div>
+    <div class="val" style="color:var(--ok)">R$ <%= money(totalValorFiltrado) %></div>
     <div class="hint">Geral: R$ <%= money(stats.faturamentoTotal) %></div>
-  </a>
-  <a href="<%= withQuery('/', currentQuery, { status: status === 'sem_entrega' ? 'todos' : 'sem_entrega' }) %>" class="kpi <%= status === 'sem_entrega' ? 'active' : '' %>">
-    <div class="lbl">Sem Data de Entrega</div>
-    <div class="val" style="color:var(--warn)"><%= stats.pendentesEntrega.toLocaleString('pt-BR') %></div>
-    <div class="hint"><%= status === 'sem_entrega' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
-  </a>
-  <a href="<%= withQuery('/', currentQuery, { status: status === 'pendentes' ? 'todos' : 'pendentes' }) %>" class="kpi <%= status === 'pendentes' ? 'active' : '' %>">
-    <div class="lbl">Em Andamento / Pendentes</div>
-    <div class="val" style="color:var(--warn)"><%= stats.totalPendentes.toLocaleString('pt-BR') %></div>
-    <div class="hint"><%= stats.emAndamento.toLocaleString('pt-BR') %> em andamento</div>
-  </a>
-  <a href="<%= withQuery('/', currentQuery, { status: status === 'entregues' ? 'todos' : 'entregues' }) %>" class="kpi <%= status === 'entregues' ? 'active' : '' %>">
-    <div class="lbl">Entregues / Concluídos</div>
-    <div class="val" style="color:var(--ok)"><%= stats.totalEntregues.toLocaleString('pt-BR') %></div>
-    <div class="hint"><%= status === 'entregues' ? 'Filtro ativo' : 'Clique para filtrar' %></div>
   </a>
 </div>
 
@@ -91,15 +76,6 @@
         <% for (const d of dentistas) { %>
           <option value="<%= d.id %>" <%= cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
         <% } %>
-      </select>
-    </div>
-    <div>
-      <label for="filtro-status">Situação</label>
-      <select id="filtro-status" name="status">
-        <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos</option>
-        <option value="pendentes" <%= status === 'pendentes' ? 'selected' : '' %>>Pendentes / Em andamento</option>
-        <option value="sem_entrega" <%= status === 'sem_entrega' ? 'selected' : '' %>>Sem data de entrega</option>
-        <option value="entregues" <%= status === 'entregues' ? 'selected' : '' %>>Entregues / Concluídos</option>
       </select>
     </div>
     <div>
@@ -237,12 +213,10 @@
             <a href="/nota/<%= x.id %>" class="link-clean">Nota</a>
             <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
-            <% if (!x.datas) { %>
-              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
-              <form method="post" action="/pedido/<%= x.id %>/entregar" style="margin:0;display:inline">
-                <button type="submit" class="link-clean" style="color:var(--ok)">Entregar</button>
-              </form>
-            <% } %>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <form method="post" action="/pedido/<%= x.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Deseja realmente excluir o pedido #<%= x.id %>?')">
+              <button type="submit" class="link-danger">Excluir</button>
+            </form>
           </td>
         </tr>
       <% } %>
@@ -258,16 +232,21 @@
   </table>
 </div>
 
-<div class="pager no-print">
+<div class="pager no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px">
   <div class="sub">
-    Exibindo <%= r.length %> de <%= total.toLocaleString('pt-BR') %> registros · Soma filtrada: <strong class="mono">R$ <%= money(totalValorFiltrado) %></strong> · Página <%= pg %>
+    Exibindo <strong><%= r.length %></strong> de <strong><%= total.toLocaleString('pt-BR') %></strong> registros · Soma filtrada: <strong class="mono">R$ <%= money(totalValorFiltrado) %></strong> · Página <strong><%= pg %></strong> de <strong><%= totalPages || 1 %></strong>
   </div>
-  <div style="display:flex;gap:8px">
+  <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
     <% if (pg > 1) { %>
-      <a class="btn btn-sec btn-sm" href="<%= withQuery('/', currentQuery, { p: pg - 1 }) %>">← Página anterior</a>
+      <a class="btn btn-sec btn-sm" href="<%= withQuery('/', currentQuery, { p: pg - 1 }) %>">← Anterior</a>
     <% } %>
-    <% if (mais) { %>
-      <a class="btn btn-sec btn-sm" href="<%= withQuery('/', currentQuery, { p: pg + 1 }) %>">Próxima página →</a>
+    <% const startP = Math.max(1, pg - 2); %>
+    <% const endP = Math.min(totalPages || 1, pg + 2); %>
+    <% for (let p = startP; p <= endP; p++) { %>
+      <a class="btn <%= p === pg ? '' : 'btn-sec' %> btn-sm mono" href="<%= withQuery('/', currentQuery, { p }) %>"><%= p %></a>
+    <% } %>
+    <% if (pg < (totalPages || 1)) { %>
+      <a class="btn btn-sec btn-sm" href="<%= withQuery('/', currentQuery, { p: pg + 1 }) %>">Próxima →</a>
     <% } %>
   </div>
 </div>

@@ -182,6 +182,43 @@ header.topbar{
   font:inherit;
   font-weight:600;
 }
+.nav-history-buttons{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  background:#f8fafc;
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:2px;
+  flex-shrink:0;
+}
+.btn-nav-history{
+  width:28px;
+  height:28px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:transparent;
+  border:none;
+  border-radius:4px;
+  color:var(--text);
+  cursor:pointer;
+  padding:0;
+  transition:all .15s ease;
+}
+.btn-nav-history:hover{
+  background:#fff;
+  color:var(--accent);
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.btn-nav-history:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:1px;
+}
+.btn-nav-history svg{
+  width:15px;
+  height:15px;
+}
 .breadcrumb{
   font-size:14px;
   color:var(--muted);
@@ -670,6 +707,14 @@ tbody tr:hover td{background:#f8fafc}
   <div class="workspace">
     <header class="topbar">
       <div class="topbar-left">
+        <div class="nav-history-buttons" role="group" aria-label="Navegação do histórico">
+          <button type="button" class="btn-nav-history" onclick="window.history.back()" title="Voltar (página anterior)" aria-label="Voltar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="btn-nav-history" onclick="window.history.forward()" title="Avançar (próxima página)" aria-label="Avançar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
         <button type="button" class="menu-toggle" aria-controls="sidebar" aria-expanded="false" onclick="toggleMobileSidebar(this)">Menu</button>
         <div class="breadcrumb"><a href="/">Evolução Lab</a> / <strong><%= crumb %></strong></div>
       </div>

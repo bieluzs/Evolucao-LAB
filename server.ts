@@ -30,6 +30,7 @@ import {
   getLabConfig,
   getLedgerEntry,
   getLookups,
+  getNextOrderId,
   getOrder,
   getPatient,
   getReceivable,
@@ -315,6 +316,7 @@ app.get('/', (req: Request, res: Response) => {
     notice: getNotice(req),
     r: result.rows,
     total: result.total,
+    totalPages: Math.ceil(result.total / 40),
     totalValorFiltrado: result.totalValorFiltrado,
     q,
     cdent,
@@ -357,12 +359,15 @@ function renderOrderForm(
   const presetService = !o && presetServiceId ? getService(presetServiceId) : null;
   const presetDentist = !o && presetDentistId ? getDentist(presetDentistId) : null;
 
+  const nextOrderId = getNextOrderId();
+
   res.render('form', {
     nav: o ? 'pedidos' : 'novo',
-    breadcrumb: o ? `Livro de Registro / Registro #${o.id}` : 'Livro de Registro / Novo Pedido',
-    pageTitle: o ? `Registro nº ${o.id} — Evolução Lab` : 'Novo Pedido — Evolução Lab',
+    breadcrumb: o ? `Livro de Registro / Registro #${o.id}` : `Livro de Registro / Novo Pedido #${nextOrderId}`,
+    pageTitle: o ? `Registro nº ${o.id} — Evolução Lab` : `Novo Pedido nº ${nextOrderId} — Evolução Lab`,
     notice: '',
     o,
+    nextOrderId,
     presetPatient,
     presetService,
     presetDentist,
@@ -1159,6 +1164,14 @@ app.post('/agenda/ceramica/:id/excluir', (req: Request, res: Response) => {
 app.get('/api/pacientes', (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q : '';
   res.json({ r: searchPatients(q) });
+});
+
+app.all('/api/heartbeat', (_req: Request, res: Response) => {
+  res.json({ ok: true });
+});
+
+app.post('/api/janela-fechada', (_req: Request, res: Response) => {
+  res.status(204).end();
 });
 
 app.post('/sair', (_req: Request, res: Response) => {

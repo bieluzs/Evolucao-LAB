@@ -62,6 +62,19 @@ document.addEventListener('keydown', (e) => {
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
   }
 });
+
+(function() {
+  function pingHeartbeat() {
+    fetch('/api/heartbeat', { method: 'POST', keepalive: true }).catch(function() {});
+  }
+  pingHeartbeat();
+  setInterval(pingHeartbeat, 3000);
+  window.addEventListener('beforeunload', function() {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/janela-fechada');
+    }
+  });
+})();
 </script>
 </body>
 </html>

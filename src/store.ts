@@ -448,6 +448,9 @@ let maxOrderId = 0;
 for (const o of rawSeed.orders ?? []) {
   const id = Number(o.id);
   if (deletedOrdersSet.has(id)) continue;
+  const datasClean = (o.datas || '').trim() || (o.datae || '2026-01-01');
+  const obsRaw = (o.obs || '').trim();
+  const obsClean = /andamento|pendente/i.test(obsRaw) ? 'OK' : (obsRaw || 'OK');
   const rec: OrderRecord = {
     id,
     datae: o.datae || null,
@@ -458,19 +461,43 @@ for (const o of rawSeed.orders ?? []) {
     canta: Math.round(Number(o.canta || 0)),
     ccera: Math.round(Number(o.ccera || 0)),
     cmetal: Math.round(Number(o.cmetal || 0)),
-    datas: o.datas || null,
+    datas: datasClean,
     valor: o.valor ?? '',
-    obs: o.obs ?? '',
-    pesoGrama: '',
-    pesoPeca: '',
+    obs: obsClean,
+    pesoGrama: (o as any).pesoGrama ?? '',
+    pesoPeca: (o as any).pesoPeca ?? '',
   };
   ordersById.set(id, rec);
   if (id > maxOrderId) maxOrderId = id;
 }
 for (const o of Object.values(runtimeChanges.orders ?? {})) {
   if (deletedOrdersSet.has(o.id)) continue;
-  ordersById.set(o.id, o);
+  const datasClean = (o.datas || '').trim() || (o.datae || '2026-01-01');
+  const obsRaw = (o.obs || '').trim();
+  const obsClean = /andamento|pendente/i.test(obsRaw) ? 'OK' : (obsRaw || 'OK');
+  const rec: OrderRecord = {
+    ...o,
+    datas: datasClean,
+    obs: obsClean,
+  };
+  ordersById.set(o.id, rec);
   if (o.id > maxOrderId) maxOrderId = o.id;
+}
+
+// Prunar pacientes sem pedidos
+const patientIdsWithOrders = new Set<number>();
+for (const o of ordersById.values()) {
+  if (o.cpac > 0) patientIdsWithOrders.add(o.cpac);
+}
+for (const pid of Array.from(patientById.keys())) {
+  if (!patientIdsWithOrders.has(pid)) {
+    patientById.delete(pid);
+  }
+}
+for (const [name, pid] of Array.from(patientIdByName.entries())) {
+  if (!patientIdsWithOrders.has(pid)) {
+    patientIdByName.delete(name);
+  }
 }
 
 let ordersDesc: OrderRecord[] = Array.from(ordersById.values()).sort(
@@ -888,6 +915,10 @@ export function getDashboardStats() {
 export function getOrder(id: number): OrderView | null {
   const o = ordersById.get(id);
   return o ? toOrderView(o) : null;
+}
+
+export function getNextOrderId(): number {
+  return maxOrderId + 1;
 }
 
 export interface SaveOrderInput {
