@@ -8,11 +8,29 @@
       <% if (dentist.fone || dentist.coml) { %> · Fones: <%= [dentist.fone, dentist.coml].filter(Boolean).join(' / ') %><% } %>
     </p>
   </div>
-  <div class="no-print" style="display:flex;gap:8px">
+  <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn" onclick="window.print()">Imprimir Relatório</button>
+    <a href="/dentistas?editar=<%= dentist.id %>" class="btn btn-sec">Editar Dentista</a>
     <a href="/dentistas" class="btn btn-sec">← Voltar</a>
   </div>
 </div>
+
+<form method="get" action="/dentistas/<%= dentist.id %>/relatorio" class="filter-panel no-print">
+  <div class="filter-grid">
+    <div>
+      <label>Data Inicial</label>
+      <input type="date" name="de" value="<%= de %>">
+    </div>
+    <div>
+      <label>Data Final</label>
+      <input type="date" name="ate" value="<%= ate %>">
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn">Filtrar Período</button>
+      <% if (de || ate) { %><a href="/dentistas/<%= dentist.id %>/relatorio" class="btn btn-sec">Limpar</a><% } %>
+    </div>
+  </div>
+</form>
 
 <div class="kpi-strip">
   <div class="kpi">
@@ -51,22 +69,29 @@
           <td><%= x.cpac ? `${x.cpac} · ` : '' %><%= x.paciente || '—' %></td>
           <td>
             <%= x.servico || '—' %>
-            <% if (x.cor || x.metal) { %>
-              <div class="sub"><%= [x.cor ? 'Cor: ' + x.cor : '', x.metal ? 'Metal: ' + x.metal : ''].filter(Boolean).join(' · ') %></div>
+            <% if (x.cor || x.metal || x.pesoGrama || x.pesoPeca) { %>
+              <div class="sub">
+                <%= [
+                  x.cor ? 'Cor: ' + x.cor : '',
+                  x.metal ? 'Metal: ' + x.metal : '',
+                  x.pesoGrama ? 'Grama: ' + x.pesoGrama : '',
+                  x.pesoPeca ? 'Peça: ' + x.pesoPeca : ''
+                ].filter(Boolean).join(' · ') %>
+              </div>
             <% } %>
           </td>
           <td class="mono nowrap"><%= br(x.datas) || '—' %></td>
           <td class="num"><%= money(x.valor) %></td>
           <td><%= x.obs || '—' %></td>
           <td class="action-links no-print">
-            <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
-            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/nota/<%= x.id %>" class="link-clean">Nota</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
           </td>
         </tr>
       <% } %>
       <% if (orders.length === 0) { %>
-        <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este cliente.</td></tr>
+        <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">Nenhum serviço registrado para este período.</td></tr>
       <% } %>
     </tbody>
   </table>

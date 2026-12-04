@@ -16,20 +16,20 @@ Procure pelo bloco `:root { ... }` no topo do CSS:
 
 ---
 
-## 2. Alterar o layout da Nota de Serviços (Impressão e PDF)
+## 2. Alterar o layout da Nota de Serviços (2 Vias / A5 / A4 e PDF)
 
 - **Impressão pelo navegador (HTML/CSS):**
-  - Web: `views/nota.ejs`
+  - Web: `views/nota.ejs` (padrão `2vias`: imprime **2 notas completas em 1 folha A4**, 1ª Via Dentista + 2ª Via Laboratório, com `Peso da Grama` e `Peso da Peça` salvos direto no banco)
   - Windows: `windows/templates/nota.html`
 - **Geração de PDF oficial (ReportLab no Windows):**
   - Arquivo `windows/evolucao_desktop.py`, função `nota_pdf(oid)`.
-  - Lá você controla posições, tamanho da fonte, endereço do cabeçalho e linha de assinatura.
+  - Suporta `?formato=2vias` (padrão, 2 notas numa folha A4 com linha pontilhada de corte), `a5` e `a4`, incluindo `Peso da Grama` e `Peso da Peça`.
 
 ---
 
-## 3. Adicionar um campo novo no Pedido
+## 3. Adicionar ou editar campos no Pedido e Tabelas
 
-1. **Banco SQLite (`evolucao.db`):** adicione a coluna na tabela `orders` (ex.: `ALTER TABLE orders ADD COLUMN prazo TEXT;`).
+1. **Banco SQLite (`evolucao.db`):** na versão Windows, a função `ensure_schema()` em `windows/evolucao_desktop.py` cria automaticamente colunas novas (`peso_grama`, `peso_peca` em `orders` e `ativo` em `colors`, `metals`, `e10_misc`) sem apagar seus dados antigos — inclusive mantendo por padrão apenas os metais `1, 2, 3, 4 e 6` ativos (ajustável pela tela **Tabelas Técnicas**).
 2. **Backend Python (`windows/evolucao_desktop.py`):** inclua a coluna na query `SEL_ORDER` e no `INSERT`/`UPDATE` da rota `/pedido/salvar`.
 3. **Backend Web (`src/store.ts`):** inclua o campo nas interfaces `OrderRecord` e `OrderView` e na função `saveOrder`.
 4. **Formulário (`views/form.ejs` e `windows/templates/form.html`):** adicione o `<input>` correspondente com `name="..."`.

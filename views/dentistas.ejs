@@ -3,13 +3,15 @@
 <div class="page-head">
   <div>
     <h1>Dentistas e Clientes</h1>
-    <p>Cadastro completo (<%= dentistas.length %> listados), contatos e relatório individual de serviços.</p>
+    <p>Cadastro completo (<%= dentistas.length %> listados), filtros por cidade/pendências e relatório individual.</p>
   </div>
   <button class="btn btn-sec no-print" onclick="window.print()">Imprimir Relação</button>
 </div>
 
 <div class="panel no-print">
-  <h2 style="margin:0 0 8px;font-size:17px"><%= editDentist ? `Editar Dentista nº ${editDentist.id}` : 'Cadastrar Novo Dentista' %></h2>
+  <div class="panel-head">
+    <h2><%= editDentist ? `Editar Dentista nº ${editDentist.id}` : 'Cadastrar Novo Dentista' %></h2>
+  </div>
   <form method="post" action="/dentistas/salvar">
     <input type="hidden" name="id" value="<%= editDentist ? editDentist.id : '' %>">
     <div class="grid-3">
@@ -64,7 +66,7 @@
       </div>
     </div>
     <div style="margin-top:16px;display:flex;gap:8px">
-      <button class="btn"><%= editDentist ? 'Atualizar Dentista' : 'Salvar Novo Dentista' %></button>
+      <button type="submit" class="btn"><%= editDentist ? 'Atualizar Dentista' : 'Salvar Novo Dentista' %></button>
       <% if (editDentist) { %>
         <a href="/dentistas" class="btn btn-sec">Cancelar Edição</a>
       <% } %>
@@ -72,13 +74,39 @@
   </form>
 </div>
 
-<form method="get" action="/dentistas" class="panel filter-bar no-print">
-  <div style="flex:1;min-width:240px">
-    <label style="margin-top:0">Buscar Dentista (Código, Nome, Cidade ou Telefone)</label>
-    <input name="q" value="<%= q %>" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
+<form method="get" action="/dentistas" class="filter-panel no-print">
+  <div class="filter-grid">
+    <div style="grid-column:span 2">
+      <label>Buscar Dentista (Código, Nome, Cidade ou Telefone)</label>
+      <input name="q" value="<%= q %>" placeholder="Ex.: Olga, Marcia, Andradas, 148...">
+    </div>
+    <div>
+      <label>Cidade</label>
+      <select name="cid">
+        <option value="">Todas as cidades</option>
+        <% for (const c of cidades) { %>
+          <option value="<%= c %>" <%= cid === c ? 'selected' : '' %>><%= c %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Ordenar por</label>
+      <select name="ordem">
+        <option value="nome" <%= ordem === 'nome' ? 'selected' : '' %>>Nome (A–Z)</option>
+        <option value="codigo" <%= ordem === 'codigo' ? 'selected' : '' %>>Código</option>
+        <option value="pedidos" <%= ordem === 'pedidos' ? 'selected' : '' %>>Mais pedidos</option>
+        <option value="faturamento" <%= ordem === 'faturamento' ? 'selected' : '' %>>Maior faturamento</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;min-height:40px">
+      <input id="chkPend" type="checkbox" name="pendentes" value="1" <%= comPendentes ? 'checked' : '' %> style="width:auto;min-height:auto">
+      <label for="chkPend" style="margin:0;cursor:pointer">Só com pedidos pendentes</label>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn" style="flex:1">Filtrar</button>
+      <% if (q || cid || comPendentes || ordem !== 'nome') { %><a href="/dentistas" class="btn btn-sec">Limpar</a><% } %>
+    </div>
   </div>
-  <button class="btn">Filtrar</button>
-  <% if (q) { %><a href="/dentistas" class="btn btn-sec">Limpar</a><% } %>
 </form>
 
 <div class="table-wrap">
@@ -90,6 +118,7 @@
         <th>Telefones</th>
         <th>Cidade / Endereço</th>
         <th class="num">Pedidos</th>
+        <th class="num">Pendentes</th>
         <th>Último</th>
         <th class="num">Total Faturado</th>
         <th class="no-print">Ações</th>
@@ -110,6 +139,9 @@
             <% if (d.end) { %><div class="sub"><%= d.end %></div><% } %>
           </td>
           <td class="num"><%= d.totalPedidos.toLocaleString('pt-BR') %></td>
+          <td class="num">
+            <% if (d.pendentesCount > 0) { %><span class="state-warn"><%= d.pendentesCount %></span><% } else { %>0<% } %>
+          </td>
           <td class="mono nowrap"><%= br(d.ultimoPedido) || '—' %></td>
           <td class="num">R$ <%= money(d.totalValor) %></td>
           <td class="action-links no-print">
@@ -120,7 +152,7 @@
         </tr>
       <% } %>
       <% if (dentistas.length === 0) { %>
-        <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">Nenhum dentista encontrado.</td></tr>
+        <tr><td colspan="9" style="text-align:center;padding:30px;color:var(--muted)">Nenhum dentista encontrado.</td></tr>
       <% } %>
     </tbody>
   </table>

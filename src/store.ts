@@ -4,9 +4,9 @@ import path from 'node:path';
 /**
  * Evolucao Lab - Camada de Dados em Memoria com Persistencia Local
  * ----------------------------------------------------------------
- * Carrega os dados iniciais de `data/seed.json` (extraido do sistema DOS)
- * e grava todas as alteracoes feitas durante o uso em `data/runtime_changes.json`
- * para que nada se perca ao reiniciar o servidor.
+ * Carrega os dados iniciais de `data/seed.json` e grava todas as
+ * alteracoes (pedidos, pecas, dentistas, pacientes, metais, cores,
+ * financeiro, agenda e contatos) em `data/runtime_changes.json`.
  */
 
 export interface Dentist {
@@ -27,6 +27,7 @@ export interface Dentist {
 
 export interface DentistSummary extends Dentist {
   totalPedidos: number;
+  pendentesCount: number;
   ultimoPedido: string | null;
   totalValor: number;
 }
@@ -47,9 +48,14 @@ export interface OrderService {
   desc2: string;
 }
 
+export interface ServiceSummary extends OrderService {
+  usosCount: number;
+}
+
 export interface Color {
   id: number;
   cor: string;
+  ativo: boolean;
 }
 
 export interface Antagonist {
@@ -65,6 +71,7 @@ export interface Wax {
 export interface Metal {
   id: number;
   desc: string;
+  ativo: boolean;
 }
 
 export interface OrderRecord {
@@ -80,6 +87,8 @@ export interface OrderRecord {
   datas: string | null;
   valor: string;
   obs: string;
+  pesoGrama?: string;
+  pesoPeca?: string;
 }
 
 export interface OrderView {
@@ -104,6 +113,8 @@ export interface OrderView {
   datas: string | null;
   valor: string;
   obs: string;
+  pesoGrama: string;
+  pesoPeca: string;
   pendente: boolean;
 }
 
@@ -127,6 +138,7 @@ export interface Receivable {
 export interface PaymentMethod {
   id: number;
   desc: string;
+  ativo: boolean;
 }
 
 export interface LedgerEntry {
@@ -240,15 +252,25 @@ interface RuntimeChanges {
   patients?: Record<string, string>;
   services?: Record<string, OrderService>;
   orders?: Record<string, OrderRecord>;
-  colors?: Color[];
-  metals?: Metal[];
-  paymentMethods?: PaymentMethod[];
+  deletedOrders?: number[];
+  colors?: Record<string, Color>;
+  metals?: Record<string, Metal>;
+  antagonists?: Record<string, Antagonist>;
+  waxes?: Record<string, Wax>;
+  paymentMethods?: Record<string, PaymentMethod>;
   receivables?: Record<string, StoredReceivable>;
+  deletedReceivables?: number[];
   ledger?: Record<string, LedgerEntry>;
+  deletedLedger?: number[];
   agenda?: Record<string, AgendaItem>;
+  deletedAgenda?: number[];
   contacts?: Record<string, Contact>;
+  deletedContacts?: number[];
   ceramics?: Record<string, StoredCeramic>;
+  deletedCeramics?: number[];
 }
+
+const DEFAULT_ACTIVE_METAL_IDS = new Set([1, 2, 3, 4, 6]);
 
 const dataDir = path.resolve(process.cwd(), 'data');
 const seedPath = path.join(dataDir, 'seed.json');
@@ -272,6 +294,7 @@ function flushChanges(): void {
   }
 }
 
+// --- Dentistas ---
 const dentistById = new Map<number, Dentist>();
 let maxDentistId = 0;
 for (const d of rawSeed.dentists ?? []) {
@@ -299,6 +322,7 @@ for (const d of Object.values(runtimeChanges.dentists ?? {})) {
   if (d.id > maxDentistId) maxDentistId = d.id;
 }
 
+// --- Pacientes ---
 const patientById = new Map<number, string>();
 const patientIdByName = new Map<string, number>();
 let maxPatientId = 0;
@@ -318,63 +342,82 @@ for (const [k, nome] of Object.entries(runtimeChanges.patients ?? {})) {
   if (id > maxPatientId) maxPatientId = id;
 }
 
+// --- Pecas e Servicos (E3) ---
 const servicesById = new Map<number, OrderService>();
+let maxServiceId = 0;
 for (const s of rawSeed.order_services ?? []) {
-  servicesById.set(Number(s.id), {
-    id: Number(s.id),
+  const id = Number(s.id);
+  servicesById.set(id, {
+    id,
     desc1: s.desc1 ?? '',
     desc2: s.desc2 ?? '',
   });
+  if (id > maxServiceId) maxServiceId = id;
 }
 for (const s of Object.values(runtimeChanges.services ?? {})) {
   servicesById.set(s.id, s);
+  if (s.id > maxServiceId) maxServiceId = s.id;
 }
 
-const colorsList: Color[] = (rawSeed.colors ?? []).map((c) => ({
-  id: Number(c.id),
-  cor: c.cor ?? '',
-}));
-for (const c of runtimeChanges.colors ?? []) {
-  if (!colorsList.some((x) => x.id === c.id)) colorsList.push(c);
+// --- Cores (E4) ---
+const colorsMap = new Map<number, Color>();
+for (const c of rawSeed.colors ?? []) {
+  const id = Number(c.id);
+  colorsMap.set(id, { id, cor: c.cor ?? '', ativo: true });
 }
-const colorById = new Map<number, string>(colorsList.map((c) => [c.id, c.cor]));
-
-const antagonistsList: Antagonist[] = (rawSeed.antagonists ?? []).map((a) => ({
-  id: Number(a.id),
-  anta: a.anta ?? '',
-}));
-const antagonistById = new Map<number, string>(antagonistsList.map((a) => [a.id, a.anta]));
-
-const waxesList: Wax[] = (rawSeed.waxes ?? []).map((w) => ({
-  id: Number(w.id),
-  cera: w.cera ?? '',
-}));
-const waxById = new Map<number, string>(waxesList.map((w) => [w.id, w.cera]));
-
-const metalsList: Metal[] = (rawSeed.metals ?? []).map((m) => ({
-  id: Number(m.id),
-  desc: m.desc ?? '',
-}));
-for (const m of runtimeChanges.metals ?? []) {
-  if (!metalsList.some((x) => x.id === m.id)) metalsList.push(m);
+for (const c of Object.values(runtimeChanges.colors ?? {})) {
+  colorsMap.set(c.id, c);
 }
-const metalById = new Map<number, string>(metalsList.map((m) => [m.id, m.desc]));
 
-const paymentMethodsList: PaymentMethod[] = (rawSeed.e10_misc ?? []).map((m) => ({
-  id: Number(m.id),
-  desc: m.desc ?? '',
-}));
-for (const pm of runtimeChanges.paymentMethods ?? []) {
-  if (!paymentMethodsList.some((x) => x.id === pm.id)) paymentMethodsList.push(pm);
+// --- Antagonicos (E5) - deduplicado (1=SIM, 2=NAO) ---
+const antagonistsMap = new Map<number, Antagonist>();
+for (const a of rawSeed.antagonists ?? []) {
+  antagonistsMap.set(Number(a.id), { id: Number(a.id), anta: a.anta ?? '' });
 }
-const paymentMethodById = new Map<number, string>(
-  paymentMethodsList.map((m) => [m.id, m.desc])
-);
+for (const a of Object.values(runtimeChanges.antagonists ?? {})) {
+  antagonistsMap.set(a.id, a);
+}
 
+// --- Relacao em Cera (E6) - deduplicado (1=SIM, 2=NAO) ---
+const waxesMap = new Map<number, Wax>();
+for (const w of rawSeed.waxes ?? []) {
+  waxesMap.set(Number(w.id), { id: Number(w.id), cera: w.cera ?? '' });
+}
+for (const w of Object.values(runtimeChanges.waxes ?? {})) {
+  waxesMap.set(w.id, w);
+}
+
+// --- Metais (E7) - por padrao apenas 1..4 e 6 ativos ---
+const metalsMap = new Map<number, Metal>();
+for (const m of rawSeed.metals ?? []) {
+  const id = Number(m.id);
+  metalsMap.set(id, {
+    id,
+    desc: m.desc ?? '',
+    ativo: DEFAULT_ACTIVE_METAL_IDS.has(id),
+  });
+}
+for (const m of Object.values(runtimeChanges.metals ?? {})) {
+  metalsMap.set(m.id, m);
+}
+
+// --- Formas de Pagamento (E10) ---
+const paymentMethodsMap = new Map<number, PaymentMethod>();
+for (const pm of rawSeed.e10_misc ?? []) {
+  const id = Number(pm.id);
+  paymentMethodsMap.set(id, { id, desc: pm.desc ?? '', ativo: true });
+}
+for (const pm of Object.values(runtimeChanges.paymentMethods ?? {})) {
+  paymentMethodsMap.set(pm.id, pm);
+}
+
+// --- Pedidos (E8) ---
+const deletedOrdersSet = new Set<number>(runtimeChanges.deletedOrders ?? []);
 const ordersById = new Map<number, OrderRecord>();
 let maxOrderId = 0;
 for (const o of rawSeed.orders ?? []) {
   const id = Number(o.id);
+  if (deletedOrdersSet.has(id)) continue;
   const rec: OrderRecord = {
     id,
     datae: o.datae || null,
@@ -388,11 +431,14 @@ for (const o of rawSeed.orders ?? []) {
     datas: o.datas || null,
     valor: o.valor ?? '',
     obs: o.obs ?? '',
+    pesoGrama: '',
+    pesoPeca: '',
   };
   ordersById.set(id, rec);
   if (id > maxOrderId) maxOrderId = id;
 }
 for (const o of Object.values(runtimeChanges.orders ?? {})) {
+  if (deletedOrdersSet.has(o.id)) continue;
   ordersById.set(o.id, o);
   if (o.id > maxOrderId) maxOrderId = o.id;
 }
@@ -401,10 +447,18 @@ let ordersDesc: OrderRecord[] = Array.from(ordersById.values()).sort(
   (a, b) => b.id - a.id
 );
 
+function rebuildOrdersDesc(): void {
+  ordersDesc = Array.from(ordersById.values()).sort((a, b) => b.id - a.id);
+}
+
+// --- Contas a Receber (E9) ---
+const deletedReceivablesSet = new Set<number>(runtimeChanges.deletedReceivables ?? []);
 const receivablesMap = new Map<number, StoredReceivable>();
 for (const r of rawSeed.receivables ?? []) {
-  receivablesMap.set(Number(r.id), {
-    id: Number(r.id),
+  const id = Number(r.id);
+  if (deletedReceivablesSet.has(id)) continue;
+  receivablesMap.set(id, {
+    id,
     data: r.data || null,
     ccli: Math.round(Number(r.ccli || 0)),
     cfor: Math.round(Number(r.cfor || 0)),
@@ -419,14 +473,18 @@ for (const r of rawSeed.receivables ?? []) {
   });
 }
 for (const r of Object.values(runtimeChanges.receivables ?? {})) {
-  receivablesMap.set(r.id, r);
+  if (!deletedReceivablesSet.has(r.id)) receivablesMap.set(r.id, r);
 }
 let maxReceivableId = Array.from(receivablesMap.keys()).reduce((a, b) => Math.max(a, b), 0);
 
+// --- Livro Caixa (E17) ---
+const deletedLedgerSet = new Set<number>(runtimeChanges.deletedLedger ?? []);
 const ledgerMap = new Map<number, LedgerEntry>();
 for (const l of rawSeed.ledger ?? []) {
-  ledgerMap.set(Number(l.id), {
-    id: Number(l.id),
+  const id = Number(l.id);
+  if (deletedLedgerSet.has(id)) continue;
+  ledgerMap.set(id, {
+    id,
     data: l.data || null,
     desc1: l.desc1 ?? '',
     desc2: l.desc2 ?? '',
@@ -435,14 +493,18 @@ for (const l of rawSeed.ledger ?? []) {
   });
 }
 for (const l of Object.values(runtimeChanges.ledger ?? {})) {
-  ledgerMap.set(l.id, l);
+  if (!deletedLedgerSet.has(l.id)) ledgerMap.set(l.id, l);
 }
 let maxLedgerId = Array.from(ledgerMap.keys()).reduce((a, b) => Math.max(a, b), 0);
 
+// --- Agenda (E20) ---
+const deletedAgendaSet = new Set<number>(runtimeChanges.deletedAgenda ?? []);
 const agendaMap = new Map<number, AgendaItem>();
 for (const a of rawSeed.agenda ?? []) {
-  agendaMap.set(Number(a.id), {
-    id: Number(a.id),
+  const id = Number(a.id);
+  if (deletedAgendaSet.has(id)) continue;
+  agendaMap.set(id, {
+    id,
     data: a.data || null,
     hora: Number(a.hora || 0),
     desc1: a.desc1 ?? '',
@@ -451,14 +513,16 @@ for (const a of rawSeed.agenda ?? []) {
   });
 }
 for (const a of Object.values(runtimeChanges.agenda ?? {})) {
-  agendaMap.set(a.id, a);
+  if (!deletedAgendaSet.has(a.id)) agendaMap.set(a.id, a);
 }
 let maxAgendaId = Array.from(agendaMap.keys()).reduce((a, b) => Math.max(a, b), 0);
 
+// --- Contatos / Telefones (E22) ---
+const deletedContactsSet = new Set<number>(runtimeChanges.deletedContacts ?? []);
 const contactsMap = new Map<number, Contact>();
 for (const c of rawSeed.contacts ?? []) {
   const id = Number(c.id ?? 0);
-  if (!id) continue;
+  if (!id || deletedContactsSet.has(id)) continue;
   contactsMap.set(id, {
     id,
     nome: c.nome ?? '',
@@ -476,14 +540,18 @@ for (const c of rawSeed.contacts ?? []) {
   });
 }
 for (const c of Object.values(runtimeChanges.contacts ?? {})) {
-  contactsMap.set(c.id, c);
+  if (!deletedContactsSet.has(c.id)) contactsMap.set(c.id, c);
 }
 let maxContactId = Array.from(contactsMap.keys()).reduce((a, b) => Math.max(a, b), 0);
 
+// --- Queima de Ceramica (E23) ---
+const deletedCeramicsSet = new Set<number>(runtimeChanges.deletedCeramics ?? []);
 const ceramicsMap = new Map<number, StoredCeramic>();
 for (const e of rawSeed.e23_misc ?? []) {
-  ceramicsMap.set(Number(e.id), {
-    id: Number(e.id),
+  const id = Number(e.id);
+  if (deletedCeramicsSet.has(id)) continue;
+  ceramicsMap.set(id, {
+    id,
     reg: Math.round(Number(e.reg || 0)),
     cdent: Math.round(Number(e.cdent || 0)),
     cpac: Math.round(Number(e.cpac || 0)),
@@ -495,10 +563,13 @@ for (const e of rawSeed.e23_misc ?? []) {
   });
 }
 for (const e of Object.values(runtimeChanges.ceramics ?? {})) {
-  ceramicsMap.set(e.id, e);
+  if (!deletedCeramicsSet.has(e.id)) ceramicsMap.set(e.id, e);
 }
 let maxCeramicId = Array.from(ceramicsMap.keys()).reduce((a, b) => Math.max(a, b), 0);
 
+// ---------------------------------------------------------------------------
+// Helpers gerais
+// ---------------------------------------------------------------------------
 export function parseValor(v: string | number | null | undefined): number {
   const s = String(v ?? '').trim();
   if (!s) return 0;
@@ -510,6 +581,31 @@ export function parseValor(v: string | number | null | undefined): number {
   }
   const n = Number(norm);
   return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeUniqueOptions<T extends { id: number }>(
+  items: T[],
+  getLabel: (item: T) => string
+): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = getLabel(item).trim().toUpperCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+function normalizeAntagonistId(rawId: number): number {
+  if (rawId === 3) return 1; // No DOS antigo, ID 3 era duplicado de "SIM"
+  return rawId;
+}
+
+function normalizeWaxId(rawId: number): number {
+  if (rawId === 3) return 2; // No DOS antigo, ID 3 era duplicado de "NAO"
+  return rawId;
 }
 
 function getOrderService(o: OrderRecord): OrderService | undefined {
@@ -529,6 +625,8 @@ function toOrderView(o: OrderRecord): OrderView {
   const desc1 = svc?.desc1 ?? '';
   const desc2 = svc?.desc2 ?? '';
   const dent = dentistById.get(o.cdent);
+  const normAnta = normalizeAntagonistId(o.canta);
+  const normWax = normalizeWaxId(o.ccera);
   return {
     id: o.id,
     datae: o.datae,
@@ -541,24 +639,35 @@ function toOrderView(o: OrderRecord): OrderView {
     desc2,
     servico: `${desc1} ${desc2}`.trim(),
     scor: o.scor,
-    cor: o.scor > 0 ? (colorById.get(o.scor) ?? '') : '',
-    canta: o.canta,
-    antagonico: o.canta > 0 ? (antagonistById.get(o.canta) ?? '') : '',
-    ccera: o.ccera,
-    cera: o.ccera > 0 ? (waxById.get(o.ccera) ?? '') : '',
+    cor: o.scor > 0 ? (colorsMap.get(o.scor)?.cor ?? '') : '',
+    canta: normAnta,
+    antagonico: normAnta > 0 ? (antagonistsMap.get(normAnta)?.anta ?? '') : '',
+    ccera: normWax,
+    cera: normWax > 0 ? (waxesMap.get(normWax)?.cera ?? '') : '',
     cmetal: o.cmetal,
-    metal: o.cmetal > 0 ? (metalById.get(o.cmetal) ?? '') : '',
+    metal: o.cmetal > 0 ? (metalsMap.get(o.cmetal)?.desc ?? '') : '',
     datas: o.datas,
     valor: o.valor,
     obs: o.obs,
+    pesoGrama: o.pesoGrama ?? '',
+    pesoPeca: o.pesoPeca ?? '',
     pendente: isOrderPending(o),
   };
 }
 
+// ---------------------------------------------------------------------------
+// Pedidos (Livro de Registro)
+// ---------------------------------------------------------------------------
 export interface OrderFilter {
   q?: string;
   cdent?: number;
-  status?: 'todos' | 'pendentes' | 'entregues';
+  cpac?: number;
+  scor?: number;
+  cmetal?: number;
+  status?: 'todos' | 'pendentes' | 'sem_entrega' | 'entregues';
+  de?: string;
+  ate?: string;
+  ordem?: 'recentes' | 'antigos' | 'maior_valor' | 'menor_valor';
   page?: number;
   pageSize?: number;
 }
@@ -566,6 +675,7 @@ export interface OrderFilter {
 export function listOrders(filter: OrderFilter): {
   rows: OrderView[];
   total: number;
+  totalValorFiltrado: number;
   mais: boolean;
   page: number;
 } {
@@ -573,17 +683,32 @@ export function listOrders(filter: OrderFilter): {
   const qLower = qTrim.toLowerCase();
   const num = /^\d+$/.test(qTrim) ? Number(qTrim) : -1;
   const cdent = filter.cdent && filter.cdent > 0 ? filter.cdent : 0;
+  const cpac = filter.cpac && filter.cpac > 0 ? filter.cpac : 0;
+  const scor = filter.scor && filter.scor > 0 ? filter.scor : 0;
+  const cmetal = filter.cmetal && filter.cmetal > 0 ? filter.cmetal : 0;
   const status = filter.status ?? 'todos';
+  const de = (filter.de ?? '').trim();
+  const ate = (filter.ate ?? '').trim();
+  const ordem = filter.ordem ?? 'recentes';
   const pageSize = filter.pageSize ?? 40;
   const page = Math.max(filter.page ?? 1, 1);
   const offset = (page - 1) * pageSize;
 
   const matched: OrderRecord[] = [];
+  let totalValorFiltrado = 0;
 
   for (const o of ordersDesc) {
     if (cdent && o.cdent !== cdent) continue;
+    if (cpac && o.cpac !== cpac) continue;
+    if (scor && o.scor !== scor) continue;
+    if (cmetal && o.cmetal !== cmetal) continue;
     if (status === 'pendentes' && !isOrderPending(o)) continue;
+    if (status === 'sem_entrega' && Boolean(o.datas)) continue;
     if (status === 'entregues' && isOrderPending(o)) continue;
+
+    const refDate = o.datas || o.datae || '';
+    if (de && (!refDate || refDate < de)) continue;
+    if (ate && (!refDate || refDate > ate)) continue;
 
     if (qTrim) {
       const dentista = dentistById.get(o.cdent)?.nome ?? '';
@@ -591,12 +716,14 @@ export function listOrders(filter: OrderFilter): {
       const svc = getOrderService(o);
       const desc1 = svc?.desc1 ?? '';
       const desc2 = svc?.desc2 ?? '';
-      const cor = o.scor > 0 ? (colorById.get(o.scor) ?? '') : '';
-      const metal = o.cmetal > 0 ? (metalById.get(o.cmetal) ?? '') : '';
+      const cor = o.scor > 0 ? (colorsMap.get(o.scor)?.cor ?? '') : '';
+      const metal = o.cmetal > 0 ? (metalsMap.get(o.cmetal)?.desc ?? '') : '';
 
       const hit =
         o.id === num ||
         o.codser === num ||
+        o.cpac === num ||
+        o.cdent === num ||
         dentista.toLowerCase().includes(qLower) ||
         paciente.toLowerCase().includes(qLower) ||
         desc1.toLowerCase().includes(qLower) ||
@@ -609,12 +736,22 @@ export function listOrders(filter: OrderFilter): {
     }
 
     matched.push(o);
+    totalValorFiltrado += parseValor(o.valor);
+  }
+
+  if (ordem === 'antigos') {
+    matched.sort((a, b) => a.id - b.id);
+  } else if (ordem === 'maior_valor') {
+    matched.sort((a, b) => parseValor(b.valor) - parseValor(a.valor) || b.id - a.id);
+  } else if (ordem === 'menor_valor') {
+    matched.sort((a, b) => parseValor(a.valor) - parseValor(b.valor) || b.id - a.id);
   }
 
   const slice = matched.slice(offset, offset + pageSize);
   return {
     rows: slice.map(toOrderView),
     total: matched.length,
+    totalValorFiltrado,
     mais: offset + pageSize < matched.length,
     page,
   };
@@ -659,6 +796,7 @@ export interface SaveOrderInput {
   datae?: string;
   datas?: string;
   cdent?: string;
+  cpac?: string;
   paciente?: string;
   desc1?: string;
   desc2?: string;
@@ -669,29 +807,49 @@ export interface SaveOrderInput {
   cmetal?: string;
   valor?: string;
   obs?: string;
+  pesoGrama?: string;
+  pesoPeca?: string;
 }
 
 export function saveOrder(input: SaveOrderInput): number {
-  const nome = (input.paciente ?? '').trim().toUpperCase();
+  // Resolve paciente por codigo numerico (cpac ou paciente sendo so digitos) ou por nome
+  const rawCpac = Number((input.cpac ?? '').trim() || 0) || 0;
+  const rawPacText = (input.paciente ?? '').trim();
   let pid = 0;
-  if (nome) {
-    const existingPid = patientIdByName.get(nome);
-    if (existingPid !== undefined) {
-      pid = existingPid;
+
+  if (/^\d+$/.test(rawPacText) && patientById.has(Number(rawPacText))) {
+    pid = Number(rawPacText);
+  } else if (rawCpac > 0 && patientById.has(rawCpac)) {
+    const knownName = (patientById.get(rawCpac) ?? '').trim().toUpperCase();
+    if (!rawPacText || rawPacText.toUpperCase() === knownName) {
+      pid = rawCpac;
+    }
+  }
+
+  if (pid === 0 && rawPacText) {
+    // Suporta formato "3832 · JOAO ALVES" se vier colado
+    const prefixMatch = /^(\d+)\s*[·\-–]\s*(.+)$/.exec(rawPacText);
+    if (prefixMatch && patientById.has(Number(prefixMatch[1]))) {
+      pid = Number(prefixMatch[1]);
     } else {
-      maxPatientId += 1;
-      pid = maxPatientId;
-      patientById.set(pid, nome);
-      patientIdByName.set(nome, pid);
-      runtimeChanges.patients = runtimeChanges.patients ?? {};
-      runtimeChanges.patients[String(pid)] = nome;
+      const upper = rawPacText.toUpperCase();
+      const existingPid = patientIdByName.get(upper);
+      if (existingPid !== undefined) {
+        pid = existingPid;
+      } else {
+        maxPatientId += 1;
+        pid = maxPatientId;
+        patientById.set(pid, upper);
+        patientIdByName.set(upper, pid);
+        runtimeChanges.patients = runtimeChanges.patients ?? {};
+        runtimeChanges.patients[String(pid)] = upper;
+      }
     }
   }
 
   const rawId = (input.id ?? '').trim();
   const isEdit = rawId !== '' && /^\d+$/.test(rawId);
   const oid = isEdit ? Number(rawId) : ++maxOrderId;
-
   const serviceId = oid;
 
   let d1 = (input.desc1 ?? '').trim();
@@ -714,31 +872,18 @@ export function saveOrder(input: SaveOrderInput): number {
     cpac: pid,
     codser: serviceId,
     scor: Number(input.scor || 0) || 0,
-    canta: Number(input.canta || 0) || 0,
-    ccera: Number(input.ccera || 0) || 0,
+    canta: normalizeAntagonistId(Number(input.canta || 0) || 0),
+    ccera: normalizeWaxId(Number(input.ccera || 0) || 0),
     cmetal: Number(input.cmetal || 0) || 0,
     datas: (input.datas ?? '').trim() || null,
     valor: (input.valor ?? '').trim(),
     obs: (input.obs ?? '').trim(),
+    pesoGrama: (input.pesoGrama ?? '').trim(),
+    pesoPeca: (input.pesoPeca ?? '').trim(),
   };
 
-  const existed = ordersById.has(oid);
   ordersById.set(oid, rec);
-
-  if (existed) {
-    const idx = ordersDesc.findIndex((item) => item.id === oid);
-    if (idx !== -1) {
-      ordersDesc[idx] = rec;
-    } else {
-      ordersDesc.push(rec);
-      ordersDesc.sort((a, b) => b.id - a.id);
-    }
-  } else {
-    ordersDesc.unshift(rec);
-    if (ordersDesc.length > 1 && ordersDesc[0].id < ordersDesc[1].id) {
-      ordersDesc.sort((a, b) => b.id - a.id);
-    }
-  }
+  rebuildOrdersDesc();
 
   const svc: OrderService = {
     id: serviceId,
@@ -756,67 +901,269 @@ export function saveOrder(input: SaveOrderInput): number {
   return oid;
 }
 
-export function getLookups() {
+export function markOrderDelivered(id: number): void {
+  const o = ordersById.get(id);
+  if (!o) return;
+  o.datas = new Date().toISOString().slice(0, 10);
+  if (!o.obs || o.obs.trim().toUpperCase() === 'EM ANDAMENTO') {
+    o.obs = 'OK';
+  }
+  runtimeChanges.orders = runtimeChanges.orders ?? {};
+  runtimeChanges.orders[String(id)] = o;
+  flushChanges();
+}
+
+export function deleteOrder(id: number): void {
+  ordersById.delete(id);
+  deletedOrdersSet.add(id);
+  runtimeChanges.deletedOrders = Array.from(deletedOrdersSet);
+  if (runtimeChanges.orders) delete runtimeChanges.orders[String(id)];
+  rebuildOrdersDesc();
+  flushChanges();
+}
+
+export function updateOrderWeights(id: number, pesoGrama: string, pesoPeca: string): void {
+  const o = ordersById.get(id);
+  if (!o) return;
+  o.pesoGrama = pesoGrama.trim();
+  o.pesoPeca = pesoPeca.trim();
+  runtimeChanges.orders = runtimeChanges.orders ?? {};
+  runtimeChanges.orders[String(id)] = o;
+  flushChanges();
+}
+
+// ---------------------------------------------------------------------------
+// Tabelas Tecnicas (E4, E5, E6, E7, E10)
+// ---------------------------------------------------------------------------
+export function getLookups(includeInactive = false) {
+  const colors = Array.from(colorsMap.values())
+    .filter((c) => includeInactive || c.ativo)
+    .sort((a, b) => a.id - b.id);
+  const metals = Array.from(metalsMap.values())
+    .filter((m) => includeInactive || m.ativo)
+    .sort((a, b) => a.id - b.id);
+  const paymentMethods = Array.from(paymentMethodsMap.values())
+    .filter((p) => includeInactive || p.ativo)
+    .sort((a, b) => a.id - b.id);
+
+  const rawAnt = Array.from(antagonistsMap.values()).sort((a, b) => a.id - b.id);
+  const antagonists = includeInactive
+    ? rawAnt
+    : normalizeUniqueOptions(rawAnt, (a) => a.anta);
+
+  const rawWax = Array.from(waxesMap.values()).sort((a, b) => a.id - b.id);
+  const waxes = includeInactive
+    ? rawWax
+    : normalizeUniqueOptions(rawWax, (w) => w.cera);
+
   return {
     dentists: getDentists(),
-    colors: [...colorsList],
-    antagonists: [...antagonistsList],
-    waxes: [...waxesList],
-    metals: [...metalsList],
-    paymentMethods: [...paymentMethodsList],
+    colors,
+    antagonists,
+    waxes,
+    metals,
+    paymentMethods,
   };
 }
 
-export function addLookupItem(
-  type: 'cor' | 'metal' | 'forma',
-  label: string
+export function saveLookupItem(
+  type: 'cor' | 'metal' | 'forma' | 'anta' | 'cera',
+  idInput: string | number | undefined,
+  label: string,
+  ativo = true
 ): void {
   const clean = label.trim().toUpperCase();
   if (!clean) return;
+  const rawId = String(idInput ?? '').trim();
+  const hasId = rawId !== '' && /^\d+$/.test(rawId);
+
   if (type === 'cor') {
-    const id = colorsList.reduce((m, x) => Math.max(m, x.id), 0) + 1;
-    const item = { id, cor: clean };
-    colorsList.push(item);
-    colorById.set(id, clean);
-    runtimeChanges.colors = [...(runtimeChanges.colors ?? []), item];
+    const id = hasId
+      ? Number(rawId)
+      : Array.from(colorsMap.keys()).reduce((m, x) => Math.max(m, x), 0) + 1;
+    const item: Color = { id, cor: clean, ativo };
+    colorsMap.set(id, item);
+    runtimeChanges.colors = runtimeChanges.colors ?? {};
+    runtimeChanges.colors[String(id)] = item;
   } else if (type === 'metal') {
-    const id = metalsList.reduce((m, x) => Math.max(m, x.id), 0) + 1;
-    const item = { id, desc: clean };
-    metalsList.push(item);
-    metalById.set(id, clean);
-    runtimeChanges.metals = [...(runtimeChanges.metals ?? []), item];
+    const id = hasId
+      ? Number(rawId)
+      : Array.from(metalsMap.keys()).reduce((m, x) => Math.max(m, x), 0) + 1;
+    const item: Metal = { id, desc: clean, ativo };
+    metalsMap.set(id, item);
+    runtimeChanges.metals = runtimeChanges.metals ?? {};
+    runtimeChanges.metals[String(id)] = item;
   } else if (type === 'forma') {
-    const id = paymentMethodsList.reduce((m, x) => Math.max(m, x.id), 0) + 1;
-    const item = { id, desc: clean };
-    paymentMethodsList.push(item);
-    paymentMethodById.set(id, clean);
-    runtimeChanges.paymentMethods = [...(runtimeChanges.paymentMethods ?? []), item];
+    const id = hasId
+      ? Number(rawId)
+      : Array.from(paymentMethodsMap.keys()).reduce((m, x) => Math.max(m, x), 0) + 1;
+    const item: PaymentMethod = { id, desc: clean, ativo };
+    paymentMethodsMap.set(id, item);
+    runtimeChanges.paymentMethods = runtimeChanges.paymentMethods ?? {};
+    runtimeChanges.paymentMethods[String(id)] = item;
+  } else if (type === 'anta') {
+    const id = hasId
+      ? Number(rawId)
+      : Array.from(antagonistsMap.keys()).reduce((m, x) => Math.max(m, x), 0) + 1;
+    const item: Antagonist = { id, anta: clean };
+    antagonistsMap.set(id, item);
+    runtimeChanges.antagonists = runtimeChanges.antagonists ?? {};
+    runtimeChanges.antagonists[String(id)] = item;
+  } else if (type === 'cera') {
+    const id = hasId
+      ? Number(rawId)
+      : Array.from(waxesMap.keys()).reduce((m, x) => Math.max(m, x), 0) + 1;
+    const item: Wax = { id, cera: clean };
+    waxesMap.set(id, item);
+    runtimeChanges.waxes = runtimeChanges.waxes ?? {};
+    runtimeChanges.waxes[String(id)] = item;
   }
   flushChanges();
 }
 
+export function toggleLookupActive(type: 'cor' | 'metal' | 'forma', id: number): void {
+  if (type === 'cor') {
+    const item = colorsMap.get(id);
+    if (!item) return;
+    item.ativo = !item.ativo;
+    runtimeChanges.colors = runtimeChanges.colors ?? {};
+    runtimeChanges.colors[String(id)] = item;
+  } else if (type === 'metal') {
+    const item = metalsMap.get(id);
+    if (!item) return;
+    item.ativo = !item.ativo;
+    runtimeChanges.metals = runtimeChanges.metals ?? {};
+    runtimeChanges.metals[String(id)] = item;
+  } else if (type === 'forma') {
+    const item = paymentMethodsMap.get(id);
+    if (!item) return;
+    item.ativo = !item.ativo;
+    runtimeChanges.paymentMethods = runtimeChanges.paymentMethods ?? {};
+    runtimeChanges.paymentMethods[String(id)] = item;
+  }
+  flushChanges();
+}
+
+// ---------------------------------------------------------------------------
+// Catalogo de Pecas e Servicos (E3)
+// ---------------------------------------------------------------------------
+export function listServices(q = '', page = 1, pageSize = 50): {
+  rows: ServiceSummary[];
+  total: number;
+  mais: boolean;
+} {
+  const counts = new Map<number, number>();
+  for (const o of ordersDesc) {
+    const sid = o.codser > 0 ? o.codser : o.id;
+    counts.set(sid, (counts.get(sid) ?? 0) + 1);
+  }
+
+  const qLower = q.trim().toLowerCase();
+  const num = /^\d+$/.test(q.trim()) ? Number(q.trim()) : -1;
+
+  const matched: ServiceSummary[] = [];
+  for (const s of servicesById.values()) {
+    if (
+      qLower &&
+      s.id !== num &&
+      !s.desc1.toLowerCase().includes(qLower) &&
+      !s.desc2.toLowerCase().includes(qLower)
+    ) {
+      continue;
+    }
+    matched.push({
+      ...s,
+      usosCount: counts.get(s.id) ?? 0,
+    });
+  }
+  matched.sort((a, b) => b.id - a.id);
+
+  const offset = (Math.max(page, 1) - 1) * pageSize;
+  return {
+    rows: matched.slice(offset, offset + pageSize),
+    total: matched.length,
+    mais: offset + pageSize < matched.length,
+  };
+}
+
+export function getService(id: number): OrderService | null {
+  return servicesById.get(id) ?? null;
+}
+
+export function saveService(idInput: string | number | undefined, desc1: string, desc2: string): number {
+  const rawId = String(idInput ?? '').trim();
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxServiceId;
+  if (id > maxServiceId) maxServiceId = id;
+  const svc: OrderService = {
+    id,
+    desc1: desc1.trim().toUpperCase(),
+    desc2: desc2.trim().toUpperCase(),
+  };
+  servicesById.set(id, svc);
+  runtimeChanges.services = runtimeChanges.services ?? {};
+  runtimeChanges.services[String(id)] = svc;
+  flushChanges();
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// Dentistas (E1)
+// ---------------------------------------------------------------------------
 export function getDentists(): Dentist[] {
   return Array.from(dentistById.values()).sort((a, b) =>
     a.nome.localeCompare(b.nome, 'pt-BR')
   );
 }
 
-export function listDentistSummaries(q = ''): DentistSummary[] {
-  const stats = new Map<number, { count: number; last: string | null; total: number }>();
+export interface DentistFilter {
+  q?: string;
+  cid?: string;
+  comPendentes?: boolean;
+  ordem?: 'nome' | 'codigo' | 'pedidos' | 'faturamento';
+}
+
+export function listDentistSummaries(filter: DentistFilter = {}): {
+  rows: DentistSummary[];
+  cidades: string[];
+} {
+  const stats = new Map<
+    number,
+    { count: number; pendentes: number; last: string | null; total: number }
+  >();
   for (const o of ordersDesc) {
-    const cur = stats.get(o.cdent) ?? { count: 0, last: null, total: 0 };
+    const cur = stats.get(o.cdent) ?? { count: 0, pendentes: 0, last: null, total: 0 };
     cur.count += 1;
+    if (isOrderPending(o)) cur.pendentes += 1;
     cur.total += parseValor(o.valor);
     const dt = o.datas || o.datae || null;
     if (dt && (!cur.last || dt > cur.last)) cur.last = dt;
     stats.set(o.cdent, cur);
   }
 
-  const qLower = q.trim().toLowerCase();
-  const num = /^\d+$/.test(q.trim()) ? Number(q.trim()) : -1;
+  const cidadesSet = new Set<string>();
+  for (const d of dentistById.values()) {
+    if (d.cid.trim()) cidadesSet.add(d.cid.trim());
+  }
+  const cidades = Array.from(cidadesSet).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
-  return getDentists()
+  const qLower = (filter.q ?? '').trim().toLowerCase();
+  const num = /^\d+$/.test((filter.q ?? '').trim()) ? Number((filter.q ?? '').trim()) : -1;
+  const cidFilter = (filter.cid ?? '').trim().toUpperCase();
+
+  const rows = getDentists()
+    .map((d) => {
+      const s = stats.get(d.id);
+      return {
+        ...d,
+        totalPedidos: s?.count ?? 0,
+        pendentesCount: s?.pendentes ?? 0,
+        ultimoPedido: s?.last ?? null,
+        totalValor: s?.total ?? 0,
+      };
+    })
     .filter((d) => {
+      if (cidFilter && d.cid.trim().toUpperCase() !== cidFilter) return false;
+      if (filter.comPendentes && d.pendentesCount === 0) return false;
       if (!qLower) return true;
       return (
         d.id === num ||
@@ -825,23 +1172,24 @@ export function listDentistSummaries(q = ''): DentistSummary[] {
         d.fone.toLowerCase().includes(qLower) ||
         d.coml.toLowerCase().includes(qLower)
       );
-    })
-    .map((d) => {
-      const s = stats.get(d.id);
-      return {
-        ...d,
-        totalPedidos: s?.count ?? 0,
-        ultimoPedido: s?.last ?? null,
-        totalValor: s?.total ?? 0,
-      };
     });
+
+  if (filter.ordem === 'codigo') rows.sort((a, b) => a.id - b.id);
+  else if (filter.ordem === 'pedidos') rows.sort((a, b) => b.totalPedidos - a.totalPedidos);
+  else if (filter.ordem === 'faturamento') rows.sort((a, b) => b.totalValor - a.totalValor);
+
+  return { rows, cidades };
 }
 
 export function getDentist(id: number): Dentist | null {
   return dentistById.get(id) ?? null;
 }
 
-export function getDentistReport(id: number): {
+export function getDentistReport(
+  id: number,
+  de = '',
+  ate = ''
+): {
   dentist: Dentist | null;
   orders: OrderView[];
   totalValor: number;
@@ -851,10 +1199,12 @@ export function getDentistReport(id: number): {
   const list: OrderView[] = [];
   let totalValor = 0;
   for (const o of ordersDesc) {
-    if (o.cdent === id) {
-      list.push(toOrderView(o));
-      totalValor += parseValor(o.valor);
-    }
+    if (o.cdent !== id) continue;
+    const ref = o.datas || o.datae || '';
+    if (de && (!ref || ref < de)) continue;
+    if (ate && (!ref || ref > ate)) continue;
+    list.push(toOrderView(o));
+    totalValor += parseValor(o.valor);
   }
   return { dentist, orders: list, totalValor };
 }
@@ -884,22 +1234,45 @@ export function saveDentist(input: Partial<Dentist> & { id?: string | number }):
   return id;
 }
 
-export function searchPatients(q: string): string[] {
+// ---------------------------------------------------------------------------
+// Pacientes (E2)
+// ---------------------------------------------------------------------------
+export interface PatientSearchItem {
+  id: number;
+  paciente: string;
+}
+
+export function searchPatients(q: string): PatientSearchItem[] {
   const t = q.trim().toUpperCase();
-  if (t.length < 2) return [];
-  const results: string[] = [];
-  for (const name of patientById.values()) {
-    if (name.toUpperCase().includes(t)) {
-      results.push(name);
+  if (!t) return [];
+  const isDigits = /^\d+$/.test(t);
+  if (!isDigits && t.length < 2) return [];
+
+  const exactId = isDigits ? Number(t) : -1;
+  const results: { item: PatientSearchItem; score: number }[] = [];
+
+  for (const [id, name] of patientById.entries()) {
+    const upperName = name.toUpperCase();
+    if (isDigits) {
+      if (id === exactId) {
+        results.push({ item: { id, paciente: name }, score: 0 });
+      } else if (String(id).startsWith(t)) {
+        results.push({ item: { id, paciente: name }, score: 1 });
+      } else if (upperName.includes(t)) {
+        results.push({ item: { id, paciente: name }, score: 2 });
+      }
+    } else if (upperName.includes(t)) {
+      const starts = upperName.startsWith(t) ? 0 : 1;
+      results.push({ item: { id, paciente: name }, score: starts });
     }
   }
+
   results.sort((a, b) => {
-    const aStarts = a.toUpperCase().startsWith(t) ? 0 : 1;
-    const bStarts = b.toUpperCase().startsWith(t) ? 0 : 1;
-    if (aStarts !== bStarts) return aStarts - bStarts;
-    return a.localeCompare(b, 'pt-BR');
+    if (a.score !== b.score) return a.score - b.score;
+    return a.item.paciente.localeCompare(b.item.paciente, 'pt-BR');
   });
-  return results.slice(0, 15);
+
+  return results.slice(0, 20).map((x) => x.item);
 }
 
 export function getPatient(id: number): Patient | null {
@@ -907,7 +1280,13 @@ export function getPatient(id: number): Patient | null {
   return nome !== undefined ? { id, paciente: nome } : null;
 }
 
-export function listPatients(q = '', page = 1, pageSize = 50): {
+export function listPatients(
+  q = '',
+  page = 1,
+  pageSize = 50,
+  filtro: 'todos' | 'com_pedidos' | 'sem_pedidos' = 'todos',
+  ordem: 'codigo_desc' | 'nome' | 'pedidos' = 'codigo_desc'
+): {
   rows: PatientSummary[];
   total: number;
   mais: boolean;
@@ -923,20 +1302,37 @@ export function listPatients(q = '', page = 1, pageSize = 50): {
   }
 
   const qLower = q.trim().toLowerCase();
-  const num = /^\d+$/.test(q.trim()) ? Number(q.trim()) : -1;
+  const isDigits = /^\d+$/.test(q.trim());
+  const num = isDigits ? Number(q.trim()) : -1;
 
   const all: PatientSummary[] = [];
   for (const [id, paciente] of patientById.entries()) {
-    if (qLower && id !== num && !paciente.toLowerCase().includes(qLower)) continue;
     const s = counts.get(id);
+    const totalPedidos = s?.count ?? 0;
+    if (filtro === 'com_pedidos' && totalPedidos === 0) continue;
+    if (filtro === 'sem_pedidos' && totalPedidos > 0) continue;
+
+    if (qLower) {
+      const matchId = isDigits && (id === num || String(id).startsWith(qLower));
+      const matchName = paciente.toLowerCase().includes(qLower);
+      if (!matchId && !matchName) continue;
+    }
+
     all.push({
       id,
       paciente,
-      totalPedidos: s?.count ?? 0,
+      totalPedidos,
       ultimoPedido: s?.last ?? null,
     });
   }
-  all.sort((a, b) => b.id - a.id);
+
+  if (ordem === 'nome') {
+    all.sort((a, b) => a.paciente.localeCompare(b.paciente, 'pt-BR'));
+  } else if (ordem === 'pedidos') {
+    all.sort((a, b) => b.totalPedidos - a.totalPedidos || b.id - a.id);
+  } else {
+    all.sort((a, b) => b.id - a.id);
+  }
 
   const offset = (Math.max(page, 1) - 1) * pageSize;
   return {
@@ -959,22 +1355,61 @@ export function savePatient(idInput: string | number | undefined, nomeInput: str
   return id;
 }
 
-export function listReceivables(filter: 'todos' | 'abertos' | 'pagos' = 'todos'): Receivable[] {
+// ---------------------------------------------------------------------------
+// Financeiro: Contas a Receber (E9) + Livro Caixa (E17)
+// ---------------------------------------------------------------------------
+export interface ReceivableFilter {
+  status?: 'todos' | 'abertos' | 'pagos';
+  ccli?: number;
+  cfor?: number;
+  q?: string;
+}
+
+export function listReceivables(filter: ReceivableFilter = {}): Receivable[] {
+  const qLower = (filter.q ?? '').trim().toLowerCase();
+  const status = filter.status ?? 'todos';
+  const ccli = filter.ccli || 0;
+  const cfor = filter.cfor || 0;
+
   return Array.from(receivablesMap.values())
     .sort((a, b) => b.id - a.id)
     .filter((r) => {
-      if (filter === 'abertos') return !r.datapg;
-      if (filter === 'pagos') return Boolean(r.datapg);
+      if (status === 'abertos' && r.datapg) return false;
+      if (status === 'pagos' && !r.datapg) return false;
+      if (ccli && r.ccli !== ccli) return false;
+      if (cfor && r.cfor !== cfor) return false;
+      if (qLower) {
+        const cli = (dentistById.get(r.ccli)?.nome ?? '').toLowerCase();
+        const forma = (paymentMethodsMap.get(r.cfor)?.desc ?? '').toLowerCase();
+        if (
+          !cli.includes(qLower) &&
+          !forma.includes(qLower) &&
+          !r.ref.toLowerCase().includes(qLower)
+        ) {
+          return false;
+        }
+      }
       return true;
     })
     .map((r) => ({
       ...r,
       cliente: dentistById.get(r.ccli)?.nome ?? '',
-      forma: paymentMethodById.get(r.cfor) ?? '',
+      forma: paymentMethodsMap.get(r.cfor)?.desc ?? '',
     }));
 }
 
+export function getReceivable(id: number): Receivable | null {
+  const r = receivablesMap.get(id);
+  if (!r) return null;
+  return {
+    ...r,
+    cliente: dentistById.get(r.ccli)?.nome ?? '',
+    forma: paymentMethodsMap.get(r.cfor)?.desc ?? '',
+  };
+}
+
 export function saveReceivable(input: {
+  id?: string;
   data?: string;
   ccli?: string;
   cfor?: string;
@@ -985,7 +1420,8 @@ export function saveReceivable(input: {
   datapg?: string;
   ref?: string;
 }): number {
-  const id = ++maxReceivableId;
+  const rawId = (input.id ?? '').trim();
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxReceivableId;
   const vv = parseValor(input.valorv);
   const vj = parseValor(input.valorj);
   const vt = vv + vj;
@@ -1022,22 +1458,49 @@ export function markReceivablePaid(id: number): void {
   }
 }
 
-export function listLedger(codFilter = 0): {
+export function deleteReceivable(id: number): void {
+  receivablesMap.delete(id);
+  deletedReceivablesSet.add(id);
+  runtimeChanges.deletedReceivables = Array.from(deletedReceivablesSet);
+  if (runtimeChanges.receivables) delete runtimeChanges.receivables[String(id)];
+  flushChanges();
+}
+
+export function listLedger(
+  codFilter = 0,
+  q = '',
+  de = '',
+  ate = ''
+): {
   entries: LedgerEntry[];
   totalEntradas: number;
   totalSaidas: number;
   saldo: number;
 } {
+  const qLower = q.trim().toLowerCase();
+  const entries = Array.from(ledgerMap.values())
+    .filter((e) => {
+      if (codFilter && e.cod !== codFilter) return false;
+      if (de && (!e.data || e.data < de)) return false;
+      if (ate && (!e.data || e.data > ate)) return false;
+      if (qLower) {
+        if (
+          !e.desc1.toLowerCase().includes(qLower) &&
+          !e.desc2.toLowerCase().includes(qLower)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => b.id - a.id);
+
   let totalEntradas = 0;
   let totalSaidas = 0;
-  const all = Array.from(ledgerMap.values());
-  for (const e of all) {
+  for (const e of entries) {
     if (e.cod === 1) totalEntradas += e.valor;
     else totalSaidas += e.valor;
   }
-  const entries = all
-    .filter((e) => (codFilter ? e.cod === codFilter : true))
-    .sort((a, b) => b.id - a.id);
 
   return {
     entries,
@@ -1047,14 +1510,20 @@ export function listLedger(codFilter = 0): {
   };
 }
 
-export function addLedgerEntry(input: {
+export function getLedgerEntry(id: number): LedgerEntry | null {
+  return ledgerMap.get(id) ?? null;
+}
+
+export function saveLedgerEntry(input: {
+  id?: string;
   data?: string;
   desc1?: string;
   desc2?: string;
   valor?: string;
   cod?: string;
 }): number {
-  const id = ++maxLedgerId;
+  const rawId = (input.id ?? '').trim();
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxLedgerId;
   const entry: LedgerEntry = {
     id,
     data: (input.data ?? '').trim() || new Date().toISOString().slice(0, 10),
@@ -1070,18 +1539,46 @@ export function addLedgerEntry(input: {
   return id;
 }
 
-export function listAgenda(): AgendaItem[] {
-  return Array.from(agendaMap.values()).sort((a, b) => b.id - a.id);
+export function deleteLedgerEntry(id: number): void {
+  ledgerMap.delete(id);
+  deletedLedgerSet.add(id);
+  runtimeChanges.deletedLedger = Array.from(deletedLedgerSet);
+  if (runtimeChanges.ledger) delete runtimeChanges.ledger[String(id)];
+  flushChanges();
 }
 
-export function addAgendaItem(input: {
+// ---------------------------------------------------------------------------
+// Agenda (E20), Telefones (E22) e Ceramica (E23)
+// ---------------------------------------------------------------------------
+export function listAgenda(q = '', de = '', ate = ''): AgendaItem[] {
+  const qLower = q.trim().toLowerCase();
+  return Array.from(agendaMap.values())
+    .filter((a) => {
+      if (de && (!a.data || a.data < de)) return false;
+      if (ate && (!a.data || a.data > ate)) return false;
+      if (qLower) {
+        const text = `${a.desc1} ${a.desc2} ${a.desc3}`.toLowerCase();
+        if (!text.includes(qLower)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.id - a.id);
+}
+
+export function getAgendaItem(id: number): AgendaItem | null {
+  return agendaMap.get(id) ?? null;
+}
+
+export function saveAgendaItem(input: {
+  id?: string;
   data?: string;
   hora?: string;
   desc1?: string;
   desc2?: string;
   desc3?: string;
 }): number {
-  const id = ++maxAgendaId;
+  const rawId = (input.id ?? '').trim();
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxAgendaId;
   const item: AgendaItem = {
     id,
     data: (input.data ?? '').trim() || new Date().toISOString().slice(0, 10),
@@ -1099,20 +1596,22 @@ export function addAgendaItem(input: {
 
 export function deleteAgendaItem(id: number): void {
   agendaMap.delete(id);
-  if (runtimeChanges.agenda) {
-    delete runtimeChanges.agenda[String(id)];
-    flushChanges();
-  }
+  deletedAgendaSet.add(id);
+  runtimeChanges.deletedAgenda = Array.from(deletedAgendaSet);
+  if (runtimeChanges.agenda) delete runtimeChanges.agenda[String(id)];
+  flushChanges();
 }
 
 export function getContact(id: number): Contact | null {
   return contactsMap.get(id) ?? null;
 }
 
-export function listContacts(q = ''): Contact[] {
+export function listContacts(q = '', cid = ''): Contact[] {
   const qLower = q.trim().toLowerCase();
+  const cidUpper = cid.trim().toUpperCase();
   return Array.from(contactsMap.values())
     .filter((c) => {
+      if (cidUpper && c.cid.trim().toUpperCase() !== cidUpper) return false;
       if (!qLower) return true;
       return (
         c.nome.toLowerCase().includes(qLower) ||
@@ -1120,6 +1619,7 @@ export function listContacts(q = ''): Contact[] {
         c.foner.toLowerCase().includes(qLower) ||
         c.fonec.toLowerCase().includes(qLower) ||
         c.fonece.toLowerCase().includes(qLower) ||
+        c.fonerc.toLowerCase().includes(qLower) ||
         c.obs.toLowerCase().includes(qLower)
       );
     })
@@ -1151,18 +1651,49 @@ export function saveContact(input: Partial<Contact> & { id?: string | number }):
   return id;
 }
 
-export function listCeramics(): CeramicFiring[] {
+export function deleteContact(id: number): void {
+  contactsMap.delete(id);
+  deletedContactsSet.add(id);
+  runtimeChanges.deletedContacts = Array.from(deletedContactsSet);
+  if (runtimeChanges.contacts) delete runtimeChanges.contacts[String(id)];
+  flushChanges();
+}
+
+export function listCeramics(q = ''): CeramicFiring[] {
+  const qLower = q.trim().toLowerCase();
   return Array.from(ceramicsMap.values())
     .sort((a, b) => b.id - a.id)
     .map((e) => ({
       ...e,
       dentista: dentistById.get(e.cdent)?.nome ?? '',
       paciente: patientById.get(e.cpac) ?? '',
-      cor: e.ccor > 0 ? (colorById.get(e.ccor) ?? '') : '',
-    }));
+      cor: e.ccor > 0 ? (colorsMap.get(e.ccor)?.cor ?? '') : '',
+    }))
+    .filter((e) => {
+      if (!qLower) return true;
+      return (
+        String(e.reg).includes(qLower) ||
+        e.dentista.toLowerCase().includes(qLower) ||
+        e.paciente.toLowerCase().includes(qLower) ||
+        e.cor.toLowerCase().includes(qLower) ||
+        `${e.desc1} ${e.desc2} ${e.desc3} ${e.desc4}`.toLowerCase().includes(qLower)
+      );
+    });
 }
 
-export function addCeramic(input: {
+export function getCeramic(id: number): CeramicFiring | null {
+  const item = ceramicsMap.get(id);
+  if (!item) return null;
+  return {
+    ...item,
+    dentista: dentistById.get(item.cdent)?.nome ?? '',
+    paciente: patientById.get(item.cpac) ?? '',
+    cor: item.ccor > 0 ? (colorsMap.get(item.ccor)?.cor ?? '') : '',
+  };
+}
+
+export function saveCeramic(input: {
+  id?: string;
   reg?: string;
   cdent?: string;
   paciente?: string;
@@ -1172,9 +1703,14 @@ export function addCeramic(input: {
   desc3?: string;
   desc4?: string;
 }): number {
-  const id = ++maxCeramicId;
+  const rawId = (input.id ?? '').trim();
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : ++maxCeramicId;
   const nomePac = (input.paciente ?? '').trim().toUpperCase();
-  const cpac = nomePac ? (patientIdByName.get(nomePac) ?? 0) : 0;
+  const cpac = /^\d+$/.test(nomePac) && patientById.has(Number(nomePac))
+    ? Number(nomePac)
+    : nomePac
+      ? (patientIdByName.get(nomePac) ?? 0)
+      : 0;
   const item: StoredCeramic = {
     id,
     reg: Number(input.reg || 0) || 0,
@@ -1191,4 +1727,12 @@ export function addCeramic(input: {
   runtimeChanges.ceramics[String(id)] = item;
   flushChanges();
   return id;
+}
+
+export function deleteCeramic(id: number): void {
+  ceramicsMap.delete(id);
+  deletedCeramicsSet.add(id);
+  runtimeChanges.deletedCeramics = Array.from(deletedCeramicsSet);
+  if (runtimeChanges.ceramics) delete runtimeChanges.ceramics[String(id)];
+  flushChanges();
 }

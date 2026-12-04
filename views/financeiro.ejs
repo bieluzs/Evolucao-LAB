@@ -3,7 +3,7 @@
 <div class="page-head">
   <div>
     <h1>Financeiro · Contas a Receber e Livro Caixa</h1>
-    <p>Controle de lançamentos a prazo e movimentação diária de entradas e saídas.</p>
+    <p>Controle completo de lançamentos a prazo, baixas, edição, exclusão e movimentação diária.</p>
   </div>
 </div>
 
@@ -14,19 +14,22 @@
 
 <% if (tab === 'receber') { %>
   <div class="panel">
-    <h2 style="margin:0 0 8px;font-size:17px">Novo Lançamento a Receber</h2>
+    <div class="panel-head">
+      <h2><%= editReceivable ? `Editar Lançamento nº ${editReceivable.id}` : 'Novo Lançamento a Receber' %></h2>
+    </div>
     <form method="post" action="/financeiro/receber/salvar">
+      <input type="hidden" name="id" value="<%= editReceivable ? editReceivable.id : '' %>">
       <div class="grid-4">
         <div>
           <label>Data Lançamento</label>
-          <input type="date" name="data" value="<%= hoje %>">
+          <input type="date" name="data" value="<%= editReceivable && editReceivable.data ? editReceivable.data : hoje %>">
         </div>
         <div>
           <label>Cliente / Dentista</label>
           <select name="ccli" required>
             <option value="">Selecione...</option>
             <% for (const d of dentistas) { %>
-              <option value="<%= d.id %>"><%= d.id %> · <%= d.nome %></option>
+              <option value="<%= d.id %>" <%= editReceivable && editReceivable.ccli === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
             <% } %>
           </select>
         </div>
@@ -35,46 +38,81 @@
           <select name="cfor">
             <option value="0">—</option>
             <% for (const f of formas) { %>
-              <option value="<%= f.id %>"><%= f.desc %></option>
+              <option value="<%= f.id %>" <%= editReceivable && editReceivable.cfor === f.id ? 'selected' : '' %>><%= f.desc %></option>
             <% } %>
           </select>
         </div>
         <div>
           <label>Vencimento</label>
-          <input type="date" name="venc" value="<%= hoje %>">
+          <input type="date" name="venc" value="<%= editReceivable && editReceivable.venc ? editReceivable.venc : hoje %>">
         </div>
       </div>
       <div class="grid-4">
         <div>
           <label>Valor Vencimento (R$)</label>
-          <input name="valorv" class="mono" placeholder="0,00" required>
+          <input name="valorv" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorv : '' %>" required>
         </div>
         <div>
           <label>Juros (R$)</label>
-          <input name="valorj" class="mono" placeholder="0,00">
+          <input name="valorj" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valorj : '' %>">
         </div>
         <div>
           <label>Desconto (R$)</label>
-          <input name="valord" class="mono" placeholder="0,00">
+          <input name="valord" class="mono" placeholder="0,00" value="<%= editReceivable ? editReceivable.valord : '' %>">
         </div>
         <div>
           <label>Data Pagamento (opcional)</label>
-          <input type="date" name="datapg">
+          <input type="date" name="datapg" value="<%= editReceivable && editReceivable.datapg ? editReceivable.datapg : '' %>">
         </div>
       </div>
       <label>Referência (Banco / Agência / Cheque / Obs)</label>
-      <input name="ref" placeholder="Nome / banco / agência / cheque...">
-      <div style="margin-top:16px">
-        <button class="btn">Salvar Lançamento</button>
+      <input name="ref" placeholder="Nome / banco / agência / cheque..." value="<%= editReceivable ? editReceivable.ref : '' %>">
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button type="submit" class="btn"><%= editReceivable ? 'Atualizar Lançamento' : 'Salvar Lançamento' %></button>
+        <% if (editReceivable) { %><a href="/financeiro?tab=receber" class="btn btn-sec">Cancelar Edição</a><% } %>
       </div>
     </form>
   </div>
 
-  <div class="segmented" style="margin-top:16px">
-    <a href="/financeiro?tab=receber&f=todos" class="<%= recFilter === 'todos' ? 'active' : '' %>">Todos</a>
-    <a href="/financeiro?tab=receber&f=abertos" class="<%= recFilter === 'abertos' ? 'active' : '' %>">Em Aberto</a>
-    <a href="/financeiro?tab=receber&f=pagos" class="<%= recFilter === 'pagos' ? 'active' : '' %>">Pagos</a>
-  </div>
+  <form method="get" action="/financeiro" class="filter-panel" style="margin-top:16px">
+    <input type="hidden" name="tab" value="receber">
+    <div class="filter-grid">
+      <div>
+        <label>Buscar texto / referência</label>
+        <input name="q" value="<%= q %>" placeholder="Cheque, banco, cliente...">
+      </div>
+      <div>
+        <label>Cliente / Dentista</label>
+        <select name="ccli">
+          <option value="">Todos os clientes</option>
+          <% for (const d of dentistas) { %>
+            <option value="<%= d.id %>" <%= ccli === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+          <% } %>
+        </select>
+      </div>
+      <div>
+        <label>Forma de Pagamento</label>
+        <select name="cfor">
+          <option value="">Todas as formas</option>
+          <% for (const f of formas) { %>
+            <option value="<%= f.id %>" <%= cfor === f.id ? 'selected' : '' %>><%= f.desc %></option>
+          <% } %>
+        </select>
+      </div>
+      <div>
+        <label>Situação</label>
+        <select name="f">
+          <option value="todos" <%= recFilter === 'todos' ? 'selected' : '' %>>Todos</option>
+          <option value="abertos" <%= recFilter === 'abertos' ? 'selected' : '' %>>Em Aberto</option>
+          <option value="pagos" <%= recFilter === 'pagos' ? 'selected' : '' %>>Pagos</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="submit" class="btn" style="flex:1">Filtrar</button>
+        <% if (q || ccli || cfor || recFilter !== 'todos') { %><a href="/financeiro?tab=receber" class="btn btn-sec">Limpar</a><% } %>
+      </div>
+    </div>
+  </form>
 
   <div class="table-wrap">
     <table>
@@ -87,7 +125,7 @@
           <th>Referência</th>
           <th class="num">Valor Líquido</th>
           <th>Situação</th>
-          <th>Ação</th>
+          <th>Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -106,14 +144,18 @@
                 <span class="state-warn">Em aberto</span>
               <% } %>
             </td>
-            <td>
+            <td class="action-links">
               <% if (!r.datapg) { %>
-                <form method="post" action="/financeiro/receber/<%= r.id %>/baixar" style="margin:0">
-                  <button class="btn btn-sec btn-sm">Dar Baixa</button>
+                <form method="post" action="/financeiro/receber/<%= r.id %>/baixar" style="margin:0;display:inline">
+                  <button type="submit" class="link-clean" style="color:var(--ok)">Baixar</button>
                 </form>
-              <% } else { %>
-                <span class="state-muted">—</span>
+                <span aria-hidden="true" style="color:var(--border-strong)">·</span>
               <% } %>
+              <a href="/financeiro?tab=receber&editar_rec=<%= r.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/financeiro/receber/<%= r.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir lançamento #<%= r.id %>?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
             </td>
           </tr>
         <% } %>
@@ -126,11 +168,11 @@
 <% } else { %>
   <div class="kpi-strip">
     <div class="kpi">
-      <div class="lbl">Entradas Acumuladas</div>
+      <div class="lbl">Entradas no Filtro</div>
       <div class="val" style="color:var(--ok)">R$ <%= money(ledger.totalEntradas) %></div>
     </div>
     <div class="kpi">
-      <div class="lbl">Saídas Acumuladas</div>
+      <div class="lbl">Saídas no Filtro</div>
       <div class="val" style="color:var(--danger)">R$ <%= money(ledger.totalSaidas) %></div>
     </div>
     <div class="kpi">
@@ -140,42 +182,70 @@
   </div>
 
   <div class="panel">
-    <h2 style="margin:0 0 8px;font-size:17px">Novo Lançamento no Livro Caixa</h2>
+    <div class="panel-head">
+      <h2><%= editLedger ? `Editar Movimento nº ${editLedger.id}` : 'Novo Lançamento no Livro Caixa' %></h2>
+    </div>
     <form method="post" action="/financeiro/caixa/salvar">
+      <input type="hidden" name="id" value="<%= editLedger ? editLedger.id : '' %>">
       <div class="grid-4">
         <div>
           <label>Data</label>
-          <input type="date" name="data" value="<%= hoje %>">
+          <input type="date" name="data" value="<%= editLedger && editLedger.data ? editLedger.data : hoje %>">
         </div>
         <div>
           <label>Tipo</label>
           <select name="cod">
-            <option value="1">1 — Entrada (Recebimento)</option>
-            <option value="2">2 — Saída (Pagamento)</option>
+            <option value="1" <%= !editLedger || editLedger.cod === 1 ? 'selected' : '' %>>1 — Entrada (Recebimento)</option>
+            <option value="2" <%= editLedger && editLedger.cod === 2 ? 'selected' : '' %>>2 — Saída (Pagamento)</option>
           </select>
         </div>
         <div>
           <label>Valor (R$)</label>
-          <input name="valor" class="mono" placeholder="0,00" required>
+          <input name="valor" class="mono" placeholder="0,00" value="<%= editLedger ? editLedger.valor : '' %>" required>
         </div>
         <div>
           <label>Descrição Principal</label>
-          <input name="desc1" required placeholder="Ex.: PAGAMENTO DR...">
+          <input name="desc1" required placeholder="Ex.: PAGAMENTO DR..." value="<%= editLedger ? editLedger.desc1 : '' %>">
         </div>
       </div>
       <label>Complemento</label>
-      <input name="desc2" placeholder="Detalhes / banco / cheque...">
-      <div style="margin-top:16px">
-        <button class="btn">Registrar no Caixa</button>
+      <input name="desc2" placeholder="Detalhes / banco / cheque..." value="<%= editLedger ? editLedger.desc2 : '' %>">
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button type="submit" class="btn"><%= editLedger ? 'Atualizar Lançamento' : 'Registrar no Caixa' %></button>
+        <% if (editLedger) { %><a href="/financeiro?tab=caixa" class="btn btn-sec">Cancelar Edição</a><% } %>
       </div>
     </form>
   </div>
 
-  <div class="segmented" style="margin-top:16px">
-    <a href="/financeiro?tab=caixa" class="<%= codFilter === 0 ? 'active' : '' %>">Todos</a>
-    <a href="/financeiro?tab=caixa&cod=1" class="<%= codFilter === 1 ? 'active' : '' %>">Somente Entradas</a>
-    <a href="/financeiro?tab=caixa&cod=2" class="<%= codFilter === 2 ? 'active' : '' %>">Somente Saídas</a>
-  </div>
+  <form method="get" action="/financeiro" class="filter-panel" style="margin-top:16px">
+    <input type="hidden" name="tab" value="caixa">
+    <div class="filter-grid">
+      <div>
+        <label>Buscar Descrição</label>
+        <input name="q" value="<%= q %>" placeholder="Nome, banco, motivo...">
+      </div>
+      <div>
+        <label>Tipo de Movimento</label>
+        <select name="cod">
+          <option value="0" <%= codFilter === 0 ? 'selected' : '' %>>Todos (Entradas e Saídas)</option>
+          <option value="1" <%= codFilter === 1 ? 'selected' : '' %>>Somente Entradas</option>
+          <option value="2" <%= codFilter === 2 ? 'selected' : '' %>>Somente Saídas</option>
+        </select>
+      </div>
+      <div>
+        <label>De (Data)</label>
+        <input type="date" name="de" value="<%= de %>">
+      </div>
+      <div>
+        <label>Até (Data)</label>
+        <input type="date" name="ate" value="<%= ate %>">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="submit" class="btn" style="flex:1">Filtrar</button>
+        <% if (q || codFilter || de || ate) { %><a href="/financeiro?tab=caixa" class="btn btn-sec">Limpar</a><% } %>
+      </div>
+    </div>
+  </form>
 
   <div class="table-wrap">
     <table>
@@ -186,6 +256,7 @@
           <th>Tipo</th>
           <th>Descrição</th>
           <th class="num">Valor (R$)</th>
+          <th>Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -205,7 +276,17 @@
               <% if (e.desc2) { %><div class="sub"><%= e.desc2 %></div><% } %>
             </td>
             <td class="num"><strong>R$ <%= money(e.valor) %></strong></td>
+            <td class="action-links">
+              <a href="/financeiro?tab=caixa&editar_caixa=<%= e.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/financeiro/caixa/<%= e.id %>/excluir" style="margin:0;display:inline" onsubmit="return confirm('Excluir movimento #<%= e.id %>?');">
+                <button type="submit" class="link-danger">Excluir</button>
+              </form>
+            </td>
           </tr>
+        <% } %>
+        <% if (ledger.entries.length === 0) { %>
+          <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhum lançamento encontrado no caixa.</td></tr>
         <% } %>
       </tbody>
     </table>

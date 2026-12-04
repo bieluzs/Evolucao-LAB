@@ -3,7 +3,7 @@
 <div class="page-head">
   <div>
     <h1>Livro de Registro</h1>
-    <p>Consulte pedidos antigos e atuais, acompanhe entregas e emita notas de serviço em segundos.</p>
+    <p>Consulte pedidos por texto, dentista, paciente, cor, metal, período ou situação e emita notas em 2 vias.</p>
   </div>
 </div>
 
@@ -21,42 +21,80 @@
     <div class="val"><%= stats.pendentesEntrega %></div>
   </div>
   <div class="kpi">
-    <div class="lbl">Dentistas</div>
-    <div class="val"><%= stats.dentistasAtivos %></div>
+    <div class="lbl">Em Andamento</div>
+    <div class="val"><%= stats.emAndamento %></div>
   </div>
   <div class="kpi">
-    <div class="lbl">Pacientes</div>
-    <div class="val"><%= stats.pacientesTotal.toLocaleString('pt-BR') %></div>
+    <div class="lbl">Total no Filtro Atual</div>
+    <div class="val">R$ <%= money(totalValorFiltrado) %></div>
   </div>
 </div>
 
-<form method="get" action="/" class="panel filter-bar">
-  <div style="flex:2;min-width:240px">
-    <label style="margin-top:0">Buscar pedido</label>
-    <input name="q" value="<%= q %>" placeholder="Nº da nota, dentista, paciente, serviço, cor ou metal..." autofocus>
-  </div>
-  <div style="flex:1.4;min-width:200px">
-    <label style="margin-top:0">Dentista</label>
-    <select name="dentista">
-      <option value="">Todos os dentistas</option>
-      <% for (const d of dentistas) { %>
-        <option value="<%= d.id %>" <%= cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+<form method="get" action="/" class="filter-panel">
+  <div class="filter-grid">
+    <div style="grid-column:span 2">
+      <label>Buscar pedido</label>
+      <input name="q" value="<%= q %>" placeholder="Nº da nota, código do paciente (ex: 3832), nome, serviço, obs..." autofocus>
+    </div>
+    <div>
+      <label>Dentista</label>
+      <select name="dentista">
+        <option value="">Todos os dentistas</option>
+        <% for (const d of dentistas) { %>
+          <option value="<%= d.id %>" <%= cdent === d.id ? 'selected' : '' %>><%= d.id %> · <%= d.nome %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Situação</label>
+      <select name="status">
+        <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos</option>
+        <option value="pendentes" <%= status === 'pendentes' ? 'selected' : '' %>>Pendentes / Em andamento</option>
+        <option value="sem_entrega" <%= status === 'sem_entrega' ? 'selected' : '' %>>Sem data de entrega</option>
+        <option value="entregues" <%= status === 'entregues' ? 'selected' : '' %>>Entregues / Concluídos</option>
+      </select>
+    </div>
+    <div>
+      <label>Cor</label>
+      <select name="cor">
+        <option value="">Todas as cores</option>
+        <% for (const c of cores) { %>
+          <option value="<%= c.id %>" <%= scor === c.id ? 'selected' : '' %>><%= c.id %> · <%= c.cor %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>Metal</label>
+      <select name="metal">
+        <option value="">Todos os metais</option>
+        <% for (const m of metais) { %>
+          <option value="<%= m.id %>" <%= cmetal === m.id ? 'selected' : '' %>><%= m.id %> · <%= m.desc %></option>
+        <% } %>
+      </select>
+    </div>
+    <div>
+      <label>De (Data)</label>
+      <input type="date" name="de" value="<%= de %>">
+    </div>
+    <div>
+      <label>Até (Data)</label>
+      <input type="date" name="ate" value="<%= ate %>">
+    </div>
+    <div>
+      <label>Ordenar por</label>
+      <select name="ordem">
+        <option value="recentes" <%= ordem === 'recentes' ? 'selected' : '' %>>Mais recentes</option>
+        <option value="antigos" <%= ordem === 'antigos' ? 'selected' : '' %>>Mais antigos</option>
+        <option value="maior_valor" <%= ordem === 'maior_valor' ? 'selected' : '' %>>Maior valor</option>
+        <option value="menor_valor" <%= ordem === 'menor_valor' ? 'selected' : '' %>>Menor valor</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <button type="submit" class="btn" style="flex:1">Filtrar</button>
+      <% if (q || cdent || cpac || scor || cmetal || de || ate || status !== 'todos' || ordem !== 'recentes') { %>
+        <a href="/" class="btn btn-sec">Limpar</a>
       <% } %>
-    </select>
-  </div>
-  <div style="width:190px">
-    <label style="margin-top:0">Situação</label>
-    <select name="status">
-      <option value="todos" <%= status === 'todos' ? 'selected' : '' %>>Todos</option>
-      <option value="pendentes" <%= status === 'pendentes' ? 'selected' : '' %>>Em andamento / Sem entrega</option>
-      <option value="entregues" <%= status === 'entregues' ? 'selected' : '' %>>Entregues</option>
-    </select>
-  </div>
-  <div style="display:flex;gap:8px">
-    <button type="submit" class="btn">Filtrar</button>
-    <% if (q || cdent || status !== 'todos') { %>
-      <a href="/" class="btn btn-sec">Limpar</a>
-    <% } %>
+    </div>
   </div>
 </form>
 
@@ -84,6 +122,7 @@
             <a href="/dentistas/<%= x.cdent %>/relatorio" class="link-clean" style="color:var(--ink)" title="Ver serviços deste dentista">
               <%= x.dentista || ('Código ' + x.cdent) %>
             </a>
+            <div class="sub mono">Cód. <%= x.cdent %></div>
           </td>
           <td>
             <div><%= x.paciente || '—' %></div>
@@ -91,9 +130,14 @@
           </td>
           <td>
             <div><%= x.servico || '—' %></div>
-            <% if (x.cor || x.metal) { %>
+            <% if (x.cor || x.metal || x.pesoGrama || x.pesoPeca) { %>
               <div class="sub">
-                <%= [x.cor ? 'Cor: ' + x.cor : '', x.metal ? 'Metal: ' + x.metal : ''].filter(Boolean).join(' · ') %>
+                <%= [
+                  x.cor ? 'Cor: ' + x.cor : '',
+                  x.metal ? 'Metal: ' + x.metal : '',
+                  x.pesoGrama ? 'Grama: ' + x.pesoGrama : '',
+                  x.pesoPeca ? 'Peça: ' + x.pesoPeca : ''
+                ].filter(Boolean).join(' · ') %>
               </div>
             <% } %>
           </td>
@@ -109,9 +153,15 @@
             <% } %>
           </td>
           <td class="action-links">
-            <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
-            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
             <a href="/nota/<%= x.id %>" class="link-clean">Nota</a>
+            <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+            <a href="/pedido/<%= x.id %>" class="link-clean" style="color:var(--muted)">Editar</a>
+            <% if (!x.datas) { %>
+              <span aria-hidden="true" style="color:var(--border-strong)">·</span>
+              <form method="post" action="/pedido/<%= x.id %>/entregar" style="margin:0;display:inline">
+                <button type="submit" class="link-clean" style="color:var(--ok)" title="Marcar entrega para hoje">Entregar</button>
+              </form>
+            <% } %>
           </td>
         </tr>
       <% } %>
@@ -128,9 +178,9 @@
 </div>
 
 <div class="pager">
-  <div class="sub">Exibindo <%= r.length %> de <%= total.toLocaleString('pt-BR') %> registros · Página <%= pg %></div>
+  <div class="sub">Exibindo <%= r.length %> de <%= total.toLocaleString('pt-BR') %> registros · Soma filtrada: <strong class="mono">R$ <%= money(totalValorFiltrado) %></strong> · Página <%= pg %></div>
   <div style="display:flex;gap:8px">
-    <% const qs = `q=${encodeURIComponent(q)}&dentista=${cdent || ''}&status=${status}`; %>
+    <% const qs = `q=${encodeURIComponent(q)}&dentista=${cdent || ''}&paciente_id=${cpac || ''}&cor=${scor || ''}&metal=${cmetal || ''}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}&status=${status}&ordem=${ordem}`; %>
     <% if (pg > 1) { %>
       <a class="btn btn-sec btn-sm" href="/?<%= qs %>&p=<%= pg - 1 %>">← Mais novos</a>
     <% } %>

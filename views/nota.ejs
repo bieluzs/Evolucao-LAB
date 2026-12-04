@@ -10,11 +10,11 @@
 <style>
 :root{--c:#0f766e;--bg:#f1f5f9;--t:#0f172a;--muted:#475569;--border:#cbd5e1}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;background:var(--bg);color:var(--t);font-variant-numeric:tabular-nums}
+body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;background:var(--bg);color:var(--t);font-variant-numeric:tabular-nums}
 .mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 .toolbar{
-  max-width:860px;
-  margin:16px auto;
+  max-width:980px;
+  margin:14px auto;
   background:#fff;
   border:1px solid var(--border);
   border-radius:8px;
@@ -26,20 +26,21 @@ body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;backgroun
   flex-wrap:wrap;
 }
 .toolbar-fields{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-.toolbar label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.toolbar label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
 .toolbar input,.toolbar select{
-  padding:8px 10px;
+  padding:7px 10px;
   border:1px solid var(--border);
   border-radius:6px;
   font:inherit;
   background:#fff;
   color:var(--t);
+  min-height:38px;
 }
 .btn{
   background:var(--c);
   color:#fff;
   border:1px solid var(--c);
-  padding:9px 16px;
+  padding:8px 15px;
   border-radius:6px;
   font:inherit;
   font-weight:600;
@@ -51,70 +52,119 @@ body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;backgroun
   white-space:nowrap;
 }
 .btn-sec{background:#fff;color:var(--t);border:1px solid var(--border)}
+.sheet-wrap{
+  max-width:790px;
+  margin:14px auto 36px;
+}
 .nota{
   background:#fff;
-  margin:18px auto 36px;
-  padding:30px 36px;
+  padding:20px 26px;
   border:2px solid #0f172a;
-  max-width:740px;
+  position:relative;
+  page-break-inside:avoid;
+  break-inside:avoid;
 }
-.nota.a5{
-  max-width:660px;
-  padding:22px 28px;
+.sheet-wrap.a5 .nota{max-width:640px;margin:0 auto}
+.sheet-wrap.a4 .nota{padding:28px 34px}
+.sheet-wrap.v2 .nota{padding:14px 20px}
+.via-tag{
+  position:absolute;
+  top:10px;
+  right:14px;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.04em;
+  color:#334155;
+  text-transform:uppercase;
 }
+.cut-line{
+  display:none;
+  margin:10px 0;
+  border-top:1.5px dashed #64748b;
+  text-align:center;
+  position:relative;
+  height:14px;
+}
+.cut-line span{
+  position:relative;
+  top:-9px;
+  background:var(--bg);
+  padding:0 10px;
+  font-size:11px;
+  color:#475569;
+  font-weight:600;
+}
+.sheet-wrap.v2 .cut-line{display:block}
+.sheet-wrap.v2 #via2{display:block}
+#via2{display:none}
+
 .nota-header{
   text-align:center;
   border-bottom:2px solid #0f172a;
-  padding-bottom:12px;
-  margin-bottom:14px;
+  padding-bottom:8px;
+  margin-bottom:8px;
 }
-.nota-header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.03em}
-.nota-header .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
-.nota-header .num-nota{margin-top:8px;font-size:16px;font-weight:700;letter-spacing:.02em}
+.nota-header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.03em}
+.nota-header .sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.nota-header .num-nota{margin-top:4px;font-size:14.5px;font-weight:700;letter-spacing:.02em}
 .row{
   display:flex;
-  gap:14px;
-  padding:8px 0;
+  gap:12px;
+  padding:5px 0;
   border-bottom:1px dotted #94a3b8;
 }
-.row .k{width:230px;font-weight:700;flex-shrink:0;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:#1e293b}
+.row .k{width:205px;font-weight:700;flex-shrink:0;font-size:11.5px;letter-spacing:.03em;text-transform:uppercase;color:#1e293b}
 .row .v{flex:1;font-weight:500}
+.peso-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px 24px;
+  padding:5px 0;
+  border-bottom:1px dotted #94a3b8;
+}
+.peso-cell{display:flex;gap:8px;align-items:baseline}
+.peso-cell .k{font-weight:700;font-size:11.5px;text-transform:uppercase;color:#1e293b}
 .fin-grid{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:8px 28px;
-  margin-top:12px;
-  padding-top:12px;
+  gap:4px 24px;
+  margin-top:8px;
+  padding-top:8px;
   border-top:2px solid #0f172a;
 }
-.fin-item{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
-.fin-item span:first-child{font-weight:700;font-size:12.5px;text-transform:uppercase;color:#1e293b}
+.fin-item{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:13px}
+.fin-item span:first-child{font-weight:700;font-size:11.5px;text-transform:uppercase;color:#1e293b}
 .total-box{
-  margin-top:12px;
-  padding:11px 14px;
+  margin-top:8px;
+  padding:7px 12px;
   background:#f8fafc;
   border:2px solid #0f172a;
   display:flex;
   justify-content:space-between;
   align-items:center;
-  font-size:17px;
+  font-size:15px;
   font-weight:700;
 }
 .ass{
-  margin-top:34px;
+  margin-top:18px;
   display:flex;
   justify-content:space-between;
   align-items:flex-end;
-  gap:24px;
+  gap:20px;
 }
-.ass-line{border-top:1px solid #0f172a;padding-top:5px;flex:1;font-size:12.5px;font-weight:600}
-.ass-date{font-size:12.5px;font-weight:600;white-space:nowrap}
-@page{size:A4;margin:12mm}
+.ass-line{border-top:1px solid #0f172a;padding-top:4px;flex:1;font-size:11.5px;font-weight:600}
+.ass-date{font-size:11.5px;font-weight:600;white-space:nowrap}
+@page{size:A4 portrait;margin:7mm 9mm}
 @media print{
-  body{background:#fff}
+  body{background:#fff;font-size:12.5px}
   .toolbar{display:none}
-  .nota{margin:0 auto;max-width:none;border:2px solid #000}
-  .nota.a5{max-width:148mm;padding:10mm 12mm}
+  .sheet-wrap{margin:0 auto;max-width:none;width:100%}
+  .sheet-wrap.a5{max-width:148mm}
+  .sheet-wrap.v2 .nota{padding:9px 14px}
+  .sheet-wrap.v2 .nota-header{padding-bottom:6px;margin-bottom:6px}
+  .sheet-wrap.v2 .row,.sheet-wrap.v2 .peso-row{padding:3.5px 0}
+  .sheet-wrap.v2 .ass{margin-top:14px}
+  .cut-line span{background:#fff}
   .total-box{background:#fff}
 }
 </style>
@@ -124,26 +174,36 @@ body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;backgroun
 <div class="toolbar">
   <div class="toolbar-fields">
     <div>
-      <label>Débito Anterior (R$)</label>
-      <input id="deb" class="mono" type="text" value="<%= money(debito) %>" style="width:120px">
+      <label>Peso da Grama</label>
+      <input id="gramaIn" class="mono" type="text" value="<%= pesoGrama %>" placeholder="Ex.: 35,00" style="width:105px">
     </div>
     <div>
-      <label>Crédito Anterior (R$)</label>
-      <input id="cred" class="mono" type="text" value="<%= money(credito) %>" style="width:120px">
+      <label>Peso da Peça</label>
+      <input id="pecaIn" class="mono" type="text" value="<%= pesoPeca %>" placeholder="Ex.: 0,8" style="width:95px">
+    </div>
+    <div>
+      <label>Débito Ant. (R$)</label>
+      <input id="deb" class="mono" type="text" value="<%= money(debito) %>" style="width:110px">
+    </div>
+    <div>
+      <label>Crédito Ant. (R$)</label>
+      <input id="cred" class="mono" type="text" value="<%= money(credito) %>" style="width:110px">
     </div>
     <div>
       <label>Formato da Folha</label>
       <select id="fmt">
-        <option value="a5" <%= formato === 'a5' ? 'selected' : '' %>>Meia Folha (A5)</option>
-        <option value="a4" <%= formato === 'a4' ? 'selected' : '' %>>Folha Inteira (A4)</option>
+        <option value="2vias" <%= formato === '2vias' ? 'selected' : '' %>>2 Vias na Mesma Folha (A4)</option>
+        <option value="a5" <%= formato === 'a5' ? 'selected' : '' %>>1 Via — Meia Folha (A5)</option>
+        <option value="a4" <%= formato === 'a4' ? 'selected' : '' %>>1 Via — Folha Inteira (A4)</option>
       </select>
     </div>
     <div style="display:flex;align-items:center;gap:6px;padding-bottom:8px">
-      <input id="chkSpecs" type="checkbox" <%= mostrarSpecs ? 'checked' : '' %> style="width:auto">
+      <input id="chkSpecs" type="checkbox" <%= mostrarSpecs ? 'checked' : '' %> style="width:auto;min-height:auto">
       <label for="chkSpecs" style="margin:0;cursor:pointer">Incluir Cor/Metal</label>
     </div>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <span id="saveStatus" class="mono" style="font-size:12px;color:#0f766e"></span>
     <button class="btn" onclick="window.print()">Imprimir Nota</button>
     <a class="btn btn-sec" href="/pedido/<%= o.id %>">Editar</a>
     <a class="btn btn-sec" href="/">Voltar</a>
@@ -153,88 +213,108 @@ body{margin:0;font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;backgroun
 <%
   const valServ = parseValor(o.valor);
   const valTotal = valServ + debito - credito;
+  const fmtClass = formato === '2vias' ? 'v2' : formato;
+  const specsList = [
+    o.cor ? 'Cor: ' + o.cor : '',
+    o.metal ? 'Metal: ' + o.metal : '',
+    o.antagonico ? 'Antagônico: ' + o.antagonico : '',
+    o.cera ? 'Cera: ' + o.cera : ''
+  ].filter(Boolean).join(' · ');
 %>
 
-<div id="notaCard" class="nota <%= formato %>">
-  <div class="nota-header">
-    <h1>EVOLUÇÃO — Laboratório de Prótese Dentária</h1>
-    <div class="sub">Rua Franca, 110 · Centro · Andradas/MG</div>
-    <div class="num-nota mono">NOTA DE SERVIÇOS — Nº <%= o.id %></div>
-  </div>
+<div id="sheetWrap" class="sheet-wrap <%= fmtClass %>">
+  <% for (const viaNum of [1, 2]) { %>
+    <% if (viaNum === 2) { %>
+      <div class="cut-line"><span>✂ RECORTAR AQUI — 2ª VIA LABORATÓRIO</span></div>
+    <% } %>
+    <div id="via<%= viaNum %>" class="nota">
+      <div class="via-tag mono"><%= viaNum === 1 ? '1ª VIA — DENTISTA' : '2ª VIA — LABORATÓRIO' %></div>
+      <div class="nota-header">
+        <h1>EVOLUÇÃO — Laboratório de Prótese Dentária</h1>
+        <div class="sub">Rua Franca, 110 · Centro · Andradas/MG</div>
+        <div class="num-nota mono">NOTA DE SERVIÇOS — Nº <%= o.id %></div>
+      </div>
 
-  <div class="row">
-    <span class="k">Data de Entrada dos Serviços</span>
-    <span class="v mono"><%= br(o.datae) || '—' %></span>
-  </div>
-  <div class="row">
-    <span class="k">Dentista</span>
-    <span class="v"><span class="mono"><%= o.cdent %></span> &nbsp; <%= o.dentista %></span>
-  </div>
-  <div class="row">
-    <span class="k">Paciente</span>
-    <span class="v"><% if (o.cpac) { %><span class="mono"><%= o.cpac %></span> &nbsp; <% } %><%= o.paciente || '—' %></span>
-  </div>
-  <div class="row">
-    <span class="k">Serviços</span>
-    <span class="v">
-      <div><strong class="mono"><%= o.codser %></strong> &nbsp; <%= o.desc1 || o.servico %></div>
-      <% if (o.desc2) { %><div><%= o.desc2 %></div><% } %>
-    </span>
-  </div>
+      <div class="row">
+        <span class="k">Data de Entrada</span>
+        <span class="v mono"><%= br(o.datae) || '—' %></span>
+      </div>
+      <div class="row">
+        <span class="k">Dentista</span>
+        <span class="v"><span class="mono"><%= o.cdent %></span> &nbsp; <%= o.dentista %></span>
+      </div>
+      <div class="row">
+        <span class="k">Paciente</span>
+        <span class="v"><% if (o.cpac) { %><span class="mono"><%= o.cpac %></span> &nbsp; <% } %><%= o.paciente || '—' %></span>
+      </div>
+      <div class="row">
+        <span class="k">Serviços</span>
+        <span class="v">
+          <strong class="mono"><%= o.codser %></strong> &nbsp; <%= o.desc1 || o.servico %>
+          <% if (o.desc2) { %> · <%= o.desc2 %><% } %>
+        </span>
+      </div>
 
-  <div id="specsRow" class="row" style="<%= mostrarSpecs && (o.cor || o.metal || o.antagonico || o.cera) ? '' : 'display:none' %>">
-    <span class="k">Especificações Técnicas</span>
-    <span class="v">
-      <%= [
-        o.cor ? 'Cor: ' + o.cor : '',
-        o.metal ? 'Metal: ' + o.metal : '',
-        o.antagonico ? 'Antagônico: ' + o.antagonico : '',
-        o.cera ? 'Cera: ' + o.cera : ''
-      ].filter(Boolean).join(' · ') %>
-    </span>
-  </div>
+      <div class="peso-row">
+        <div class="peso-cell">
+          <span class="k">Peso da Grama:</span>
+          <span class="mono js-grama-out"><%= pesoGrama || '_________' %></span>
+        </div>
+        <div class="peso-cell">
+          <span class="k">Peso da Peça:</span>
+          <span class="mono js-peca-out"><%= pesoPeca || '_________' %></span>
+        </div>
+      </div>
 
-  <div class="fin-grid">
-    <div class="fin-item">
-      <span>Data Entrega do Serviço:</span>
-      <span class="mono"><%= br(o.datas) || '—' %></span>
+      <div class="row js-specs-row" style="<%= mostrarSpecs && specsList ? '' : 'display:none' %>">
+        <span class="k">Especificações Técnicas</span>
+        <span class="v"><%= specsList %></span>
+      </div>
+
+      <div class="fin-grid">
+        <div class="fin-item">
+          <span>Data Entrega:</span>
+          <span class="mono"><%= br(o.datas) || '—' %></span>
+        </div>
+        <div class="fin-item">
+          <span>Valor do Serviço:</span>
+          <span class="mono">R$ <%= money(valServ) %></span>
+        </div>
+        <div class="fin-item">
+          <span>Débito Anterior:</span>
+          <span class="mono js-deb-out">R$ <%= money(debito) %></span>
+        </div>
+        <div class="fin-item">
+          <span>Crédito Anterior:</span>
+          <span class="mono js-cred-out">R$ <%= money(credito) %></span>
+        </div>
+      </div>
+
+      <div class="total-box">
+        <span>VALOR TOTAL A PAGAR</span>
+        <span class="mono js-tot-out">R$ <%= money(valTotal) %></span>
+      </div>
+
+      <div class="ass">
+        <div class="ass-line">RECEBIDO POR (ASS.):</div>
+        <div class="ass-date mono">EM: _____ / _____ / _________</div>
+      </div>
     </div>
-    <div class="fin-item">
-      <span>Valor do Serviço:</span>
-      <span class="mono">R$ <%= money(valServ) %></span>
-    </div>
-    <div class="fin-item">
-      <span>Débito Anterior:</span>
-      <span id="debOut" class="mono">R$ <%= money(debito) %></span>
-    </div>
-    <div class="fin-item">
-      <span>Crédito Anterior:</span>
-      <span id="credOut" class="mono">R$ <%= money(credito) %></span>
-    </div>
-  </div>
-
-  <div class="total-box">
-    <span>VALOR TOTAL A PAGAR</span>
-    <span id="totOut" class="mono">R$ <%= money(valTotal) %></span>
-  </div>
-
-  <div class="ass">
-    <div class="ass-line">RECEBIDO POR (ASS.):</div>
-    <div class="ass-date mono">EM: _____ / _____ / _________</div>
-  </div>
+  <% } %>
 </div>
 
 <script>
 const valServ = <%= valServ %>;
+const orderId = <%= o.id %>;
 const debIn = document.getElementById('deb');
 const credIn = document.getElementById('cred');
-const debOut = document.getElementById('debOut');
-const credOut = document.getElementById('credOut');
-const totOut = document.getElementById('totOut');
+const gramaIn = document.getElementById('gramaIn');
+const pecaIn = document.getElementById('pecaIn');
 const fmtSel = document.getElementById('fmt');
-const notaCard = document.getElementById('notaCard');
+const sheetWrap = document.getElementById('sheetWrap');
 const chkSpecs = document.getElementById('chkSpecs');
-const specsRow = document.getElementById('specsRow');
+const saveStatus = document.getElementById('saveStatus');
+const hasSpecs = <%= Boolean(specsList) %>;
 
 function parseNum(s) {
   let clean = String(s || '').replace(/[^\d,.-]/g, '').trim();
@@ -255,18 +335,48 @@ function fmtBRL(n) {
 function recalc() {
   const d = parseNum(debIn.value);
   const c = parseNum(credIn.value);
-  debOut.textContent = fmtBRL(d);
-  credOut.textContent = fmtBRL(c);
-  totOut.textContent = fmtBRL(valServ + d - c);
+  document.querySelectorAll('.js-deb-out').forEach((el) => { el.textContent = fmtBRL(d); });
+  document.querySelectorAll('.js-cred-out').forEach((el) => { el.textContent = fmtBRL(c); });
+  document.querySelectorAll('.js-tot-out').forEach((el) => { el.textContent = fmtBRL(valServ + d - c); });
+}
+
+let weightTimer = null;
+function syncWeights() {
+  const g = gramaIn.value.trim();
+  const p = pecaIn.value.trim();
+  document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g || '_________'; });
+  document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p || '_________'; });
+
+  clearTimeout(weightTimer);
+  weightTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/nota/' + orderId + '/pesos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pesoGrama: g, pesoPeca: p })
+      });
+      if (res.ok) {
+        saveStatus.textContent = 'Pesos salvos';
+        setTimeout(() => { saveStatus.textContent = ''; }, 1800);
+      }
+    } catch { /* ignore */ }
+  }, 350);
 }
 
 debIn.addEventListener('input', recalc);
 credIn.addEventListener('input', recalc);
+gramaIn.addEventListener('input', syncWeights);
+pecaIn.addEventListener('input', syncWeights);
+
 fmtSel.addEventListener('change', () => {
-  notaCard.classList.toggle('a5', fmtSel.value === 'a5');
+  sheetWrap.classList.remove('v2', 'a5', 'a4');
+  sheetWrap.classList.add(fmtSel.value === '2vias' ? 'v2' : fmtSel.value);
 });
+
 chkSpecs.addEventListener('change', () => {
-  specsRow.style.display = chkSpecs.checked ? '' : 'none';
+  document.querySelectorAll('.js-specs-row').forEach((el) => {
+    el.style.display = chkSpecs.checked && hasSpecs ? '' : 'none';
+  });
 });
 </script>
 </body>

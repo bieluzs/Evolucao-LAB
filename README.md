@@ -14,15 +14,16 @@ Evolucao-LAB/
 ├── views/                     # Telas HTML (EJS) da versão web
 │   ├── partials/header.ejs    # Barra lateral, menu, cores e CSS global
 │   ├── partials/footer.ejs    # Fechamento do layout e controle de menu mobile
-│   ├── lista.ejs              # Livro de Registro (lista principal de pedidos + filtros)
-│   ├── form.ejs               # Cadastro e edição de pedidos (com Cor, Metal, Cera, etc.)
-│   ├── nota.ejs               # Nota de Serviços para impressão (A5 ou A4 + Débito/Crédito)
+│   ├── lista.ejs              # Livro de Registro (lista principal de pedidos + filtros avançados)
+│   ├── form.ejs               # Cadastro e edição de pedidos (busca por código/nome, pesos, Cor, Metal)
+│   ├── nota.ejs               # Nota de Serviços (2 Vias na mesma folha A4, A5, A4 + Pesos e Débito/Crédito)
+│   ├── servicos.ejs           # Catálogo e edição de Peças e Serviços (E3)
 │   ├── dentistas.ejs          # Cadastro e listagem de dentistas/clientes
-│   ├── dentista_relatorio.ejs # Relatório de serviços por dentista
-│   ├── pacientes.ejs          # Cadastro e busca de pacientes
-│   ├── financeiro.ejs         # Contas a Receber e Livro Caixa
-│   ├── agenda.ejs             # Agenda, Telefones e Queima de Cerâmica
-│   ├── tabelas.ejs            # Cores, Metais, Antagônicos, Cera e Formas de Pagamento
+│   ├── dentista_relatorio.ejs # Relatório de serviços por dentista (com filtro de período)
+│   ├── pacientes.ejs          # Cadastro e busca de pacientes por código ou nome
+│   ├── financeiro.ejs         # Contas a Receber e Livro Caixa (edição, exclusão e filtros)
+│   ├── agenda.ejs             # Agenda, Telefones e Queima de Cerâmica (edição e filtros)
+│   ├── tabelas.ejs            # Cores, Metais (1–4 e 6 ativos), Antagônicos, Cera e Pagamento
 │   └── sair.ejs               # Tela de encerramento de sessão
 ├── data/
 │   └── seed.json              # Base completa exportada do evolucao.db (14 tabelas)

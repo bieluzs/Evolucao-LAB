@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Evolução Lab — Laboratório de Prótese Dentária' %></title>
-<meta name="description" content="Sistema de gestão para laboratório de prótese dentária: livro de registro, emissão de notas, dentistas, pacientes, caixa e agenda.">
+<meta name="description" content="Sistema de gestão para laboratório de prótese dentária: livro de registro, peças e serviços, emissão de notas em 2 vias, dentistas, pacientes, caixa e agenda.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,6 +17,7 @@
   --sidebar-active:rgba(20,184,166,.16);
   --accent:#0f766e;
   --accent-hover:#0d5f59;
+  --accent-soft:#f0fdfa;
   --ink:#0f172a;
   --muted:#475569;
   --subtle:#64748b;
@@ -42,7 +43,7 @@ body{
   min-height:100vh;
 }
 aside.sidebar{
-  width:252px;
+  width:256px;
   background:var(--sidebar);
   color:#e2e8f0;
   display:flex;
@@ -158,7 +159,7 @@ header.topbar{
 .breadcrumb strong{color:var(--ink);font-weight:600}
 main{
   width:100%;
-  max-width:1200px;
+  max-width:1260px;
   margin:0 auto;
   padding:24px 28px 48px;
 }
@@ -182,7 +183,7 @@ main{
 
 .kpi-strip{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(175px,1fr));
   gap:14px;
   margin-bottom:20px;
 }
@@ -190,12 +191,12 @@ main{
   background:var(--surface);
   border:1px solid var(--border);
   border-radius:8px;
-  padding:16px 18px;
+  padding:15px 18px;
 }
-.kpi .lbl{font-size:13px;color:var(--muted);font-weight:500}
+.kpi .lbl{font-size:12.5px;color:var(--muted);font-weight:500}
 .kpi .val{
   font-family:var(--font-mono);
-  font-size:22px;
+  font-size:21px;
   font-weight:600;
   color:var(--ink);
   margin-top:4px;
@@ -208,18 +209,28 @@ main{
   padding:20px;
 }
 .panel + .panel,.panel + .table-wrap{margin-top:16px}
+.panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.panel-head h2,.panel-head h3{margin:0;font-size:17px;font-weight:700}
 
 label{
   display:block;
   font-weight:600;
-  font-size:13.5px;
+  font-size:13px;
   margin:12px 0 5px;
   color:var(--ink);
 }
 input,select,textarea{
   font:inherit;
   font-size:14.5px;
-  padding:9px 12px;
+  min-height:40px;
+  padding:8px 12px;
   border:1px solid var(--border-strong);
   border-radius:6px;
   width:100%;
@@ -235,12 +246,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 16px}
 .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px}
+.grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 12px}
 
 .btn{
   background:var(--accent);
   color:#fff;
   border:1px solid var(--accent);
-  padding:9px 18px;
+  padding:8px 16px;
   border-radius:6px;
   font:inherit;
   font-size:14px;
@@ -260,8 +272,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn-sec{background:#fff;color:var(--ink);border:1px solid var(--border-strong)}
 .btn-sec:hover{background:#f1f5f9}
-.btn-sm{min-height:32px;padding:5px 12px;font-size:13px}
+.btn-danger{background:#fff;color:var(--danger);border:1px solid #fecaca}
+.btn-danger:hover{background:#fef2f2}
+.btn-sm{min-height:32px;padding:4px 10px;font-size:13px}
 
+.filter-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:16px 20px;
+  margin-bottom:16px;
+}
 .filter-bar{
   display:flex;
   gap:12px;
@@ -269,6 +290,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
   align-items:flex-end;
   margin-bottom:16px;
 }
+.filter-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:12px;
+  align-items:end;
+}
+.filter-grid label,.filter-bar label{margin-top:0}
 
 .segmented{
   display:inline-flex;
@@ -326,9 +354,47 @@ tbody tr:hover td{background:#f8fafc}
 .state-warn{color:var(--warn);font-weight:600;font-size:13.5px}
 .state-danger{color:var(--danger);font-weight:600;font-size:13.5px}
 .state-muted{color:var(--subtle);font-size:13.5px}
-.action-links{display:flex;gap:10px;align-items:center;white-space:nowrap}
-.link-clean{color:var(--accent);text-decoration:none;font-weight:600;font-size:13.5px}
+.action-links{display:flex;gap:10px;align-items:center;white-space:nowrap;flex-wrap:wrap}
+.link-clean{color:var(--accent);text-decoration:none;font-weight:600;font-size:13.5px;background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
 .link-clean:hover{text-decoration:underline}
+.link-danger{color:var(--danger);text-decoration:none;font-weight:600;font-size:13px;background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
+.link-danger:hover{text-decoration:underline}
+
+.combo-wrap{position:relative}
+.combo-list{
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  z-index:30;
+  margin-top:4px;
+  background:#fff;
+  border:1px solid var(--border-strong);
+  border-radius:6px;
+  box-shadow:0 8px 24px rgba(15,23,42,.12);
+  max-height:260px;
+  overflow-y:auto;
+  display:none;
+}
+.combo-list.open{display:block}
+.combo-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  text-align:left;
+  padding:9px 12px;
+  border:0;
+  border-bottom:1px solid #f1f5f9;
+  background:#fff;
+  font:inherit;
+  font-size:14px;
+  color:var(--ink);
+  cursor:pointer;
+}
+.combo-item:last-child{border-bottom:0}
+.combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent-hover)}
+.combo-item .cid{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);min-width:44px}
 
 .pager{
   display:flex;
@@ -351,7 +417,7 @@ tbody tr:hover td{background:#f8fafc}
   .menu-toggle{display:inline-flex;align-items:center}
   header.topbar{padding:0 16px}
   main{padding:18px 16px 40px}
-  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+  .grid-2,.grid-3,.grid-4,.grid-5{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important}
@@ -380,6 +446,10 @@ tbody tr:hover td{background:#f8fafc}
       <a href="/pedido/novo" class="<%= activeNav === 'novo' ? 'active' : '' %>">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
         Novo Pedido
+      </a>
+      <a href="/servicos" class="<%= activeNav === 'servicos' ? 'active' : '' %>">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        Peças e Serviços
       </a>
       <a href="/dentistas" class="<%= activeNav === 'dentistas' ? 'active' : '' %>">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
