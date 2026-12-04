@@ -1,0 +1,40 @@
+// SINTAXE ---> WRITE_FT arg1 qtde_pos
+// Onde  :
+//         arg1      = dado que deve ser exportado
+//                     pode ser do tipo campo, variavel ou janela
+//
+//         qtde_pos  = quantidade de posicoes que devem ser
+//                     consideradas na exportacao dos dados
+//                     este argumento e obrigatorio quando arg1 nao
+//                     for campo de arquivo
+//
+#COMMAND WRITE_FT #L
+    #IFDEF TMP$STR
+    #ELSE
+       STRING  TMP$STR  255  STR$_1 10
+       INTEGER INT_$TAM INT_$ARQ
+    #ENDIF
+    #IF !0>1
+       MOVE   !2   TO    INT_$TAM
+    #ELSE
+       #CHECK !1 _CVGWELOB#
+       #IFCLASS !1 "F"
+          MOVE "!1"   TO STR$_1
+          POS   ","   IN STR$_1
+          MID  STR$_1 TO INT_$ARQ 3 (STRMARK+1)
+          POS  "."    IN !1
+          LEFT  !1    TO STR$_1     (STRMARK-1)
+          #SET Q$ !1
+          #CHECK !1 _U
+          !A [] $82   |CI!q    FILENUMBER
+          !A [] $82   INT_$ARQ FIELDNUMBER
+          !A [] $345  STR$_1   INT_$TAM
+          IF STR$_1 EQ "1"  MOVE (STRLEN * 2 + 1) TO STRLEN
+          IF STR$_1 EQ "2"  MOVE 8                TO STRLEN
+          MOVE STRLEN       TO   INT_$TAM
+       #ENDIF
+    #ENDIF
+    TRIM !1     TO TMP$STR
+    PAD TMP$STR TO TMP$STR INT_$TAM
+    WRITE TMP$STR
+#ENDCOMMAND

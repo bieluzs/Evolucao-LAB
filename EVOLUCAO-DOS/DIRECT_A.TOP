@@ -1,0 +1,25 @@
+#REM -------------------------------------------------------------------------
+#REM->    Sequential I/O Commands
+#REM -------------------------------------------------------------------------
+
+#REM ** DIRECT_APPEND   AppEND output TO an existing file
+#REM :  DIRECT_APPEND   <path>
+#REM    This came from PDstuff on DAC BBS
+#COMMAND DIRECT_APPEND R   // Original from Brad Waddell  (Sep86)
+  #IFDEF tmp$str
+  #ELSE          // DEFINE VARIABLES (ONLY ONCE)
+    STRING tmp$str 255
+  #ENDIF
+  RENAMEFILE !1 TO "temp.ccc"
+  DIRECT_OUTPUT !1
+  DIRECT_INPUT "temp.ccc"
+  REPEAT
+    [~SEQEOF] BEGIN
+       READLN tmp$str
+       WRITELN tmp$str
+    END
+  UNTIL [SEQEOF]
+  CLOSE_INPUT
+  ERASEFILE "temp.ccc"
+#ENDCOMMAND
+

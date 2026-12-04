@@ -1,0 +1,55 @@
+/HEADER
+
+                RELATORIO DE DADOS CADASTRAIS POR CLIENTE
+                =========================================                                 
+ 
+ 
+/BODY RESIDENT
+       _______. ________________________________________________________ 
+                ________________________________________________________ 
+                ________________________________________________________
+                _____ ___   ___________________________________ __ 
+                Fone Res: ______________________ Coml: ______________________ 
+                Cobranca: ___________________________________________________ 
+                Data de Aniversario - dia: __  Mes: __
+      
+/TOTAL
+/SELECTION
+
+RELATORIO DE DADOS CADASTRAIS POR CLIENTE 
+                                       
+ 
+Selecione o Codigo do Cliente igual a _______.
+/*
+OPEN E1
+OUTFILE "CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  MOVE SELECTION.1 to E1.RECNUM //entrando no indice
+REPORT E1 BY RECNUM
+             INDICATE SELECT AS E1.RECNUM EQ SELECTION.1
+[NOT SELECT] RETURN END.OF.REPORT  //saindo do indice
+SECTION HEADER
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E1.RECNUM
+        PRINT E1.NOME
+        PRINT E1.END
+        PRINT E1.BAIRRO
+        PRINT E1.CEP1
+        PRINT E1.CEP2
+        PRINT E1.CID
+        PRINT E1.UF
+        PRINT E1.FONE
+        PRINT E1.COML
+        PRINT E1.ENDCOB
+        PRINT E1.DATA1
+        PRINT E1.DATA2
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+PAUSE
+ABORT
+

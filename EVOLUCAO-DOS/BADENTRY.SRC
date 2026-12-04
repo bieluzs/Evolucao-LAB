@@ -1,0 +1,43 @@
+/tela
++---------------------------------------------------------------------------+
+|                                                                           |
+|                                                                           |
+|  Este utilitario ira verificar se os arquivos cadastrados no FILELIST.CFG |
+|  existem, caso nao seja encontrado sera excluido do FILELIST.CFG.         |
+|                                                                           |
+|  Confirma Limpeza? _  <S/N>                                               |
+|                                                                           |
+|  Obs.: Faca uma copia do FILELIST.CFG e mensione no DFPATH todos os       |
+|        diretorios onde estao os arquivos de dados.                        |
+|                                                                           |
+|                                                                           |
+|                                                                           |
++---------------------------------------------------------------------------+
+/*
+integer vi_wwindow vi_cont
+string vs_nome vs_run
+
+repeat
+    accept tela.1      {capslock,check="SN"}
+until tela.1 eq "S"
+
+move 0 to windowindex
+
+for vi_cont from 1 to 255
+
+    filelist vi_cont to vs_nome
+    filelist pathname to vs_nome
+
+    indicate exclui as vs_nome ne ""
+
+    [ exclui] begin
+        append vs_nome ".dat"
+
+        direct_input vs_nome
+        [ seqeof] filelist$put "" "" ""
+    end
+
+loop
+keyproc key.escape
+        abort
+

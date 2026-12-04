@@ -1,0 +1,66 @@
+/HEADER
+                  
+                   EVOLUCAO - LABORATORIO DE PROTESE DENTARIA
+                   
+                   RELATORIO DE CAIXA POR CODIGO                                                  
+ 
+                   Codigo: __  _________________
+
+
+     LANC.  DESCRICAO                              
+ 
+/BODY RESIDENT
+ _______.   ___________________________________________________ 
+            ___________________________________________________  ___,___.__   
+
+/TOTAL
+                             
+                                              TOTAL . . . . . .  ___,___.__
+/SELECTION
+                  
+         	RELATORIO DE CAIXA POR CODIGO                                       
+ 
+
+Selecione o  CODIGO  igual a  ____.
+
+Selecione a  DATA inicial do relatorio igual a  __/__/____
+
+Selecione a  DATA final do relatorio   igual a  __/__/____
+
+/*
+OPEN E17 INDEX.1
+OUTFILE //////"CON: 
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  ACCEPT SELECTION.2
+  MOVE SELECTION.2 to E17.DATA //entrando no indice
+  ACCEPT SELECTION.3
+REPORT E17 BY INDEX.1
+             INDICATE SELECT AS E17.COD EQ SELECTION.1
+[    SELECT] INDICATE SELECT AS E17.DATA GE SELECTION.2
+[NOT SELECT] RETURN
+             INDICATE SELECT AS E17.DATA LE SELECTION.3
+[NOT SELECT] RETURN END.OF.REPORT  //saindo do indice
+SECTION HEADER
+	PRINT SELECTION.1 TO HEADER.1
+	IF SELECTION.1 EQ "1" BEGIN
+	MOVE "RECEBIMENTOS" TO HEADER.2
+	END
+	IF SELECTION.1 EQ "2" BEGIN
+	MOVE "PAGAMENTOS" TO HEADER.2
+	END
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E17.RECNUM
+        PRINT E17.DESC1
+        PRINT E17.DESC2
+        PRINT E17.VALOR
+        OUTPUT BODY
+SECTION TOTAL
+        SUBTOTAL BODY.4 TO TOTAL.1
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+/////pause
+ABORT
+

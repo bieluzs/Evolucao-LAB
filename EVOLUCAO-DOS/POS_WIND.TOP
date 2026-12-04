@@ -1,0 +1,39 @@
+//------------------------> COMANDO POS_WIND.TOP <------------------------\\
+//
+// Sintaxe : POS_WIND caracter tela.a thru tela.d tela.f thru tela.n
+//
+// Onde    : caracter = 'e o caracter ou uma sequencia de caracteres
+//                      a serem pesquisados nas janelas especificadas
+//                      na sintaxe do comando. Pode ser do tipo
+//                      constante ou variavel.
+//
+//           tela.a thru tela.d = primeiro intervalo de janelas considerado
+//           tela.f thru tela.n = segundo  intervalo de janelas considerado
+//
+#COMMAND POS_WIND R RUVCFL#G "THRU""THROUGH" RUVCFL#G
+             indicate key_ok group any [key.down key.up key.field]
+   [~key_ok] indicate key_ok as        [key.return               ]
+   [ key_ok] begin
+      indicate wind_ok false
+      [~key.up  ] indicate key.up   as [key.field]
+      POS_WINDY !2 !3 !4 !5 !6 !7 !8 !9
+      [wind_ok  key.up] move (current_window - 1) to windowindex
+      [wind_ok ~key.up] move (current_window + 1) to windowindex
+      [wind_ok        ] pos !1 in |WS0&           to cursor_set
+      [key.field] indicate key.up false
+   end
+#ENDCOMMAND
+
+#COMMAND POS_WINDY UVCFL#G """THRU""THROUGH" UVCFL#G
+   #IF !0>1
+      [~wind_ok] begin
+         #SET Q$ !1
+         [ key.up         ] indicate wind_ok as current_window ge (!q + 1)
+         [~key.up         ] indicate wind_ok as current_window ge (!q - 1)
+         #SET Q$ !3
+         [wind_ok  ~key.up] indicate wind_ok as current_window le (!q - 1)
+         [wind_ok   key.up] indicate wind_ok as current_window le (!q + 1)
+      end
+      POS_WINDY !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND

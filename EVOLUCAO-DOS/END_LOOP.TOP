@@ -1,0 +1,17 @@
+#REM END_LOOP.TOP, Copyright Salvation Army
+//This file is provide for use as public domain. It may be
+//altered provided that this notice is not modified or revoved.
+////////////////////////////coments////////////////////////////
+//This command allows the termination of loops withowt
+//using the GOTO command.
+//  REPEAT
+//     ACCEPT PAGE.1
+//     IF NOT PAGE.1 IN MATCHSTR END_LOOP
+//     .............etc.
+//  LOOP
+////////////////////////////comand////////////////////////////
+#COMMAND END_LOOP
+     #POP M$
+     #PUSH !m
+     GOTO END$!m
+#ENDCOMMAND

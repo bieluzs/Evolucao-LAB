@@ -1,0 +1,40 @@
+/HEADER
+
+                      COMPROMISSOS DO DIA: __/__/____    
+                                       
+ 
+/BODY RESIDENT
+               __.__     _______________________________________ 
+                         _______________________________________ 
+                         _______________________________________   
+
+/TOTAL
+/SELECTION
+
+COMPROMISSOS DO DIA
+                                       
+ 
+Selecione a DATA igual a __/__/____
+/*
+OPEN E20 INDEX.2
+OUTFILE "CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+REPORT E20 BY INDEX.2
+             INDICATE SELECT AS E20.DATA EQ SELECTION.1
+SECTION HEADER
+	MOVE SELECTION.1 TO HEADER.1
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E20.HORA
+        PRINT E20.DESC1
+        PRINT E20.DESC2
+        PRINT E20.DESC3
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+PAUSE
+ABORT
+

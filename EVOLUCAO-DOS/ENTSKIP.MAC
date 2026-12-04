@@ -1,0 +1,10 @@
+//Macro ENTSKIP
+
+#COMMAND ENTSKIP "ON""OFF"
+  #IFSAME !1 ON
+     !A [] $285
+  #ELSE
+     !A [] $286
+  #ENDIF 
+#ENDCOMMAND
+

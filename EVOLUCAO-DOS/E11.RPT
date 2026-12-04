@@ -1,0 +1,84 @@
+/HEADER
+************************************************************************
+*								       *		
+*               EVOLUCAO - Laboratorio de Protese Dentaria             *
+*                                                                      *                                 
+*               NOTA DE SERVICOS - No ______                           *            
+************************************************************************
+/BODY RESIDENT						  	       *
+*								       *
+* DATA DE ENTRADA DOS SERVICOS: __/__/____          		       *
+*								       *
+* DENTISTA: ______. ________________________________________________   * 
+*								       *
+* PACIENTE: ______. ________________________________________________   *
+*								       *	
+* SERVICOS: ______. ________________________________________________   * 
+*								       *
+*                   ________________________________________________   *
+*								       *
+* DATA ENTREGA DO SERVICO: __/__/____   VALOR D/ SERVICO: ___,___.__   *
+*                                                                      *
+* DEBITO ANTERIOR : ___,___.__         CREDITO ANTERIOR : ___,___.__   *
+* 								       *
+*                                   VALOR TOTAL A PAGAR : ___,___.__   *
+*                                                                      *
+* RECEBIDO POR (ASS.):                                EM:              *
+*                                                                      * 
+************************************************************************
+/TOTAL
+/SELECTION
+
+EMISSAO DE NOTA                                       
+ 
+Selecione o Numero de Registro
+da Tela de Lancamentos igual a _______.
+
+Valor do Debito Anterior  ___,___.__
+
+Valor do Credito Anterior ___,___.__
+/*
+number a1 a2 a5
+STRING FLAG
+OPEN E1
+OPEN E2
+OPEN E3
+OPEN E8
+MOVE 26 TO PAGEEND
+OUTFILE //////////"CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  accept selection.2
+  accept selection.3
+  MOVE SELECTION.1 to E8.RECNUM //entrando no indice
+REPORT E8 BY RECNUM
+             INDICATE SELECT AS E8.RECNUM EQ SELECTION.1
+[NOT SELECT] RETURN END.OF.REPORT  //saindo do indice
+SECTION HEADER
+	MOVE SELECTION.1 TO HEADER.1
+        OUTPUT HEADER
+SECTION BODY
+	move selection.2 to a1
+	move selection.3 to a5
+        PRINT E8.DATAE
+        PRINT E1.RECNUM
+        PRINT E1.NOME
+        PRINT E2.RECNUM
+        PRINT E2.PACIENTE
+        PRINT E3.RECNUM
+        PRINT E3.DESC1
+        PRINT E3.DESC2
+        PRINT E8.DATAS
+        PRINT E8.VALOR
+	print a1
+	print a5
+	calc (( e8.valor + a1) - a5 ) to a2
+	print a2
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+/////FORMFEED
+PAUSE
+ABORT
+

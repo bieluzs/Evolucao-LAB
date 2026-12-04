@@ -1,0 +1,86 @@
+//---------------------------> Comando SUMX <-----------------------------\\
+//
+// Sintaxe :
+//
+// SUMX    arquivo USING     camp1  to    var1  ... campn  to    varn  ;
+//                COMPARING campo1 modo1 comp1 ... campon modon compn
+//
+// Onde    :
+//
+// arquivo = arquivo que sera pesquisado
+// campn   = campo a ser totalizado
+// varn    = variaveis que conterao a totalizacao dos campos
+// campon  = campo do arquivo a ser comparado
+// modon   = modo de comparacao, obrigatoriamente deve ser uma string
+//           comparacoes validas  LT LE EQ GT GE NE IN MATCH
+// compn   = valor a ser comparado com o campo
+//
+#COMMAND SUMX _RSNWDILO# "USING"
+    ZERAX !5 !6 !7 !8 !9
+    CLEAR !1
+    #PUSH !R
+    SUMOUTRO!r:
+    FIND GT !1 BY RECNUM
+    [FOUND] BEGIN
+        #POP S$
+        #POP G$
+        #PUSH !s
+        #IF !0>6
+            COMPARX !6 !7 !8 !9
+            [NOT SELECT] GOTO SUMOUTRO!g
+        #ENDIF
+        TOTALIZAX !3 !4 !5 !6 !7 !8 !9
+        GOTO SUMOUTRO!g
+    END
+#ENDCOMMAND
+
+
+#COMMAND ZERAX
+    MOVE 0 TO !1
+    #IFSAME !2 COMPARING
+    #ELSE
+       ZERAX !4 !5 !6 !7 !8 !9
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND COMPARX
+   #IFSAME !1 COMPARING
+      INDICATE SELECT TRUE
+      SELECTP !2 !3 !4 !5 !6 !7 !8 !9
+   #ELSE
+      COMPARX !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND
+
+#COMMAND SELECTP
+   #CHECK !2 #NDIGELOB
+   INDICATE IND_$LT AS !2 IN "LT@lt"
+   INDICATE IND_$LE AS !2 IN "LE@le"
+   INDICATE IND_$NE AS !2 IN "NE@ne"
+   INDICATE IND_$EQ AS !2 IN "EQ@eq"
+   INDICATE IND_$GE AS !2 IN "GE@ge"
+   INDICATE IND_$GT AS !2 IN "GT@gt"
+   INDICATE IND_$MA AS !2 IN "MATCH@match"
+   INDICATE IND_$IN AS !2 IN "IN@in"
+   [IND_$LT SELECT] INDICATE SELECT AS !1 LT    !3
+   [IND_$LE SELECT] INDICATE SELECT AS !1 LE    !3
+   [IND_$NE SELECT] INDICATE SELECT AS !1 NE    !3
+   [IND_$EQ SELECT] INDICATE SELECT AS !1 EQ    !3
+   [IND_$GE SELECT] INDICATE SELECT AS !1 GE    !3
+   [IND_$GT SELECT] INDICATE SELECT AS !1 GT    !3
+   [IND_$MA SELECT] INDICATE SELECT AS !1 MATCH !3
+   [IND_$IN SELECT] INDICATE SELECT AS !1 IN    !3
+   #IF !0>3
+      SELECTP !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND
+
+#COMMAND TOTALIZAX
+     #CHECK !2 "TO"
+     MOVE (!1+!3) TO !3
+     #IFSAME !4 COMPARING
+     #ELSE
+        TOTALIZAX !4 !5 !6 !7 !8 !9
+     #ENDIF
+#ENDCOMMAND
+

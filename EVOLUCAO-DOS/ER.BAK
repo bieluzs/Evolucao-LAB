@@ -1,0 +1,63 @@
+/HEADER
+                            RELATORIO DE FECHAMENTO
+                            =======================
+
+                          ENTRADAS NO MES - ____________          
+                          ===============   ============
+
+                         PERIODO __/__/__  a  __/__/__
+
+
+     COD  DESCRICAO                                        N.F.       QTDE             VALOR       
+     ---  ---------                                        ----       ----             -----           
+/BODY RESIDENT
+    ___.  ___________________________________________ ________.  ______.__    ___,___,___.__   
+
+/TOTAL
+                                                                              --------------
+
+                                                                              ___,___,___.__     
+/SELECTION
+                            RELATORIO DE FECHAMENTO MENSAL
+                            ==============================           
+ 
+Selecione o codigo do lancamento igual a  __.
+
+Selecione a DATA maior  que   ou igual a  __/__/__
+
+Selecione a DATA menor que ou igual a  __/__/__
+
+formulario de 80 colunas - 12 cpi
+/*
+OPEN CMEDIO INDEX.2
+open cadmat
+OUTFILE "CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  ACCEPT SELECTION.2
+  ACCEPT SELECTION.3
+REPORT CMEDIO BY INDEX.2
+             INDICATE SELECT AS CMEDIO.RECLAN EQ SELECTION.1
+[    SELECT] INDICATE SELECT AS CMEDIO.DATA GE SELECTION.2
+[    SELECT] INDICATE SELECT AS CMEDIO.DATA LE SELECTION.3
+SECTION HEADER
+	print selection.2 TO HEADER.2
+	print selection.3 TO HEADER.3
+	IF CMEDIO.RECLAN EQ 1 MOVE "COMPRAS" TO HEADER.1
+	IF CMEDIO.RECLAN EQ 6 MOVE "RET DE EXP" TO HEADER.1
+	IF CMEDIO.RECLAN EQ 7 MOVE "RET DE CONS" TO HEADER.1
+        OUTPUT HEADER
+SECTION BODY
+        PRINT cadmat.recnum  ////CMEDIO.RECMAT
+        PRINT cadmat.desc    ////CMEDIO.DESC
+	print cmedio.nf
+        PRINT CMEDIO.QTDE
+        PRINT CMEDIO.VALOR
+        OUTPUT BODY
+SECTION TOTAL
+        subtotal body.5 to total.1
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+ABORT
+

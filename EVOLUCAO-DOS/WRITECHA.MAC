@@ -1,0 +1,16 @@
+#COMMAND WRITECHAR #DOBLGR
+   #IFDEF W$CHAR
+   #ELSE
+      STRING W$CHAR 1
+   #ENDIF
+   #IFTYPE !1 "S"
+      !A [] $080 !1 W$CHAR
+   #ELSE
+      !A [] $248 !1 W$CHAR
+   #ENDIF
+   !A [] $106 W$CHAR
+   #IF (!0>1)
+      WRITECHAR !2 !3 !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND
+

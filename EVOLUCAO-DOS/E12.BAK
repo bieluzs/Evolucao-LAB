@@ -1,0 +1,81 @@
+/HEADER
+                     RELATORIO DE CLIENTES POR MES DE ANIVERSARIO
+                                       
+                     MES: _________  
+ 
+/BODY RESIDENT
+         __    __    ________________________________________________________ 
+                     ________________________________________________________ 
+                     ________________________________________________________ 
+                     _____ ___         ___________________________________ __   
+/TOTAL
+/SELECTION
+
+RELATORIO DE CLIENTES POR MES DE ANIVERSARIO
+                                       
+ 
+Selecione o mes igual a  __
+
+/*
+OPEN E1 INDEX.3
+OUTFILE /////"con:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+REPORT E1 BY INDEX.3
+             INDICATE SELECT AS SELECTION.1 MATCH E1.DATA2
+SECTION HEADER
+	IF SELECTION.1 EQ 1 BEGIN
+	MOVE "JANEIRO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 2 BEGIN
+	MOVE "FEVEREIRO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 3 BEGIN
+	MOVE "MARCO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 4 BEGIN
+	MOVE "ABRIL" TO HEADER.1
+END
+	IF SELECTION.1 EQ 5 BEGIN
+	MOVE "MAIO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 6 BEGIN
+	MOVE "JUNHO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 7 BEGIN
+	MOVE "JULHO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 8 BEGIN
+	MOVE "AGOSTO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 9 BEGIN
+	MOVE "SETEMBRO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 10 BEGIN
+	MOVE "OUTUBRO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 11 BEGIN
+	MOVE "NOVEMBRO" TO HEADER.1
+END
+	IF SELECTION.1 EQ 12 BEGIN
+	MOVE "DEZEMBRO" TO HEADER.1
+END
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E1.DATA1
+        PRINT E1.DATA2
+        PRINT E1.NOME
+        PRINT E1.END
+        PRINT E1.BAIRRO
+        PRINT E1.CEP1
+        PRINT E1.CEP2
+        PRINT E1.CID
+        PRINT E1.UF
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+/////pause
+ABORT
+

@@ -1,0 +1,33 @@
+//------------------------> COMANDO IFWINDOW <------------------------\\
+//                                                                    \\
+// Sintaxe : IFWINDOW modo imagem inicio step vezes    COMANDO/BEGIN  \\
+//                                                                    \\
+// Onde    : modo    = Modo de comparacao        : LT/LE/EQ/NE/GE/GT  \\
+//                                                                    \\
+//           imagem  = Nome da imagem            : TELA               \\
+//                                                                    \\
+//           inicio  = Numero da primeira janela : 5                  \\
+//                                                                    \\
+//           step    = Intervalo de janelas      : 2                  \\
+//                                                                    \\
+//           vezes   = Quantidade de repeticoes  : 3                  \\
+//                                                                    \\
+//           comando = Comando a ser executado   : PAGE HELP1         \\
+//                                                                    \\
+// Exemplo : IFWINDOW EQ TELA 5 2 3 PAGE HELP1                        \\
+//                                                                    \\
+//                                                                    \\
+#COMMAND IFWINDOW "$0""$1""$2""$3""$4""$5" E#OBLCFVGR
+     #IFDEF INT_1$
+     #ELSE
+        INTEGER INT_1$
+     #ENDIF
+     #SET E$ !3
+     #SET E$ !2.!e
+     INDICATE COR_WIN FALSE
+     FOR INT_1$ FROM !e TO (!e + (!4 * (!5 - 1))) STEP !4
+          [~COR_WIN] INDICATE COR_WIN AS CURRENT_WINDOW !1 INT_1$
+     [~COR_WIN] LOOP
+     [ COR_WIN] MOVE 99999999 TO INT_1$
+     IF INT_1$  EQ   99999999 !6 !7 !8 !9
+#ENDCOMMAND

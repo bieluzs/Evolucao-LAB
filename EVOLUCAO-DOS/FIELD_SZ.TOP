@@ -1,0 +1,66 @@
+////////////////////////////////////////////////////////////////////////////////
+//                             FIELD_SIZE                  (for DataFlex 2.3)
+//------------------------------------------------------------------------------
+//   SYNTAX: FIELD_SIZE num_file num_field TO type size decimal
+//
+//   WHERE : num_file   is the DataFlex file number (in Filelist)
+//           num_field  is the field number
+//           type       returns the field type
+//           size       returns the field size
+//           decimal    returns the decimal part in NUMERIC fields
+//
+//------------------------------------------------------------------------------
+// Written by Henrique P. Cecci in Sep  19, 1990                 release 1.00
+// Revised by Henrique P. Cecci in July 13, 1991                 release 1.01
+////////////////////////////////////////////////////////////////////////////////
+#COMMAND FIELD_SIZE RU#LG RU#LG "TO" R R R .
+#IFDEF STR$TMP1                           // Define Vars
+#ELSE
+  #STR V$ 40
+  #REPLACE STR$TMP1 |VS!v
+  #STR V$ 2
+  #REPLACE STR$TMP2 |VS!v
+  #SET H$ !v
+  #STR V$ 2
+  #REPLACE STR$TMP3 |VS!v
+#ENDIF
+  !A [] $082 !1 FILENUMBER                // Open File
+  !A [] $300 STR$TMP1 STR$TMP2
+  !A [] $302 STR$TMP1
+  !A [] $24B STR$TMP1 STR$TMP1
+  !A [] $243 STR$TMP1 |CS".dat"
+  !A [] $100 STR$TMP1
+  !A [|125] $047 |CI75
+  !A [] $109 STR$TMP1 |CI198             // Jump Header Area
+  !A [] $082 |CI1 STRMARK
+  WHILE STRMARK LT !2                    // Jump Other Fields
+    !A [] $109 STR$TMP1 |CI8
+    !A [] $083 STRMARK  |CI0
+  END
+  !A [] $109 STR$TMP3 |CI1               // Read Fields
+  !A [] $109 STR$TMP2 |CI1
+  !A [] $247 STR$TMP2 !5
+  !A [] $109 STR$TMP2 |CI1
+  !A [] $247 STR$TMP2 |VI26
+  !A [] $082 |CI0     !6
+  !A [] $086 |CS"ASCII  NUMERICDATE   OVERLAP" STR$TMP1
+  !A [] $082 |CI7 STRLEN
+  !A [] $086 |CE((|VI26*7)+1) STRMARK
+  !A [] $245 STR$TMP1 !4
+  IF_ |VI26 EQ 1 BEGIN                      // Calc decimal part
+    !A [] $247 STR$TMP3 STR$TMP3
+    !A [] $082 |CI1     STRLEN
+    !A [] $086 |CE(INTEGER(|VS!v)/16+1)     STRMARK
+    !A [] $245 |CS"0123456789ABCDEF"        STR$TMP2
+    !A [] $086 |CE(INTEGER(|VS!v) AND 15+1) STRMARK
+    !A [] $245 |CS"0123456789ABCDEF"        STR$TMP1
+    !A [] $082 |CI2     STRMARK
+    !A [] $24C STR$TMP2 STR$TMP1
+    !A [] $082 |CI1     STRLEN
+    !A [] $242 STR$TMP2 STR$TMP2
+    !A [] $086 |CE(INTEGER(|VS!h)*2)   !6
+    !A [] $086 |CE((!5*2)-INTEGER(!6)) !5
+  END
+  !A [] $100 |CS'CON:'
+#ENDCOMMAND
+

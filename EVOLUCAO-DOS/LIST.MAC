@@ -1,0 +1,117 @@
+//      *********************************
+//                   LIST
+//      *********************************
+//
+//The LIST command is always used with the ENDLIST command. It works just
+//like the SCAN command except it STARTS the loop at the asked for value
+//but continues looping through the database even when the asked for value
+//has changed, until it reaches the end of the database or is interupted
+//by other commands. You use the keyword STARTING instead of FOR.
+//
+//LIST NAMES FIRST STARTING "JOE"
+//   SHOW NAMES.FIRST " "
+//   SHOWLN NAMES.LAST
+//   IF NAMES.FIRST GE "M" GOTO FINISHED
+//ENDLIST NAMES FIRST
+//FINISHED:
+//
+//Will loop through the NAMES database once for each record starting with
+//"JOE" in the field NAMES.FIRST and print NAMES.FIRST followed by
+//NAMES.LAST on your console. It will exit when NAMES.FIRST becomes greater
+//than "M".
+//
+//Joe Jones
+//Joe Morgan
+//Joe Samms
+//Joe Williams
+//Keidi Johnson
+//Lllya Kuriakyn
+//Mona Mone
+//
+//
+//      *********************************
+//                   list
+//      Scans through an entire database
+//      starting on an indexed field value
+//
+//            USE WITH ENDLIST!!!
+//      Example
+//
+//              LIST DATEBASE ELEMENT STARTING "GEORGE"
+//              ... statements ...
+//              ENDLIST DATABASE.ELEMENT
+//
+//      This will execute the ...statements..
+//      for every record in DATABASE starting
+//      with DATABASE.ELEMENT equal to george
+//      LIST TEST FIELD FOR "JOE" (NOTE TEST.FIELD, PERIOD IS
+//      INTENTIONALLY MISSING
+//      *********************************
+
+                //FILE ELEMENT "STARTING" VALUE "ENDING" VALUE
+#COMMAND LIST   //FILE ELEMENT "STARTING" VALUE "BY" INDEX
+   if status !1 clear !1
+   #IFSAME !2 RECNUM
+      move !4 to !1.RECNUM
+   #ELSE
+      move !4 to !1.!2
+   #ENDIF
+   #IF (!0>4)
+      #IFSAME !5 BY
+         find ge !1 by !6
+      #ELSE
+         #IFSAME !2 RECNUM
+            find ge !1
+         #ELSE
+            find ge !1.!2
+         #ENDIF
+      #ENDIF
+   #ENDIF
+   #IF (!0<5)
+      #IFSAME !2 RECNUM
+         find ge !1
+      #ELSE
+         find ge !1.!2
+      #ENDIF
+   #ENDIF
+   #IF (!0>4)
+      #IFSAME !5 ENDING
+         if !1.!2 gt !6 indicate found false
+      #ENDIF
+   #ENDIF
+   [not found] clear !1
+   while [found]
+#ENDCOMMAND
+
+//      *********************************
+//              ENDLIST
+//      *********************************
+
+#COMMAND ENDLIST
+   #IF (!0>4)
+      #IFSAME !5 BY
+         find gt !1 by !6
+      #ELSE
+         #IFSAME !2 RECNUM
+            find gt !1
+         #ELSE
+            find gt !1.!2
+         #ENDIF
+      #ENDIF
+   #ENDIF
+   #IF (!0<5)
+      #IFSAME !2 RECNUM
+         find gt !1
+      #ELSE
+         find gt !1.!2
+      #ENDIF
+   #ENDIF
+   #IF (!0>4)
+      #IFSAME !5 ENDING
+         if !1.!2 gt !6 indicate found false
+      #ENDIF
+   #ENDIF
+   end
+clear !1
+#ENDCOMMAND
+

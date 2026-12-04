@@ -1,0 +1,58 @@
+//////////////////////////////////////////////////////////////////////////////
+//                                SET_IND                                   //
+//--------------------------------------------------------------------------//
+//   Objetivo : Estabelecer indicadores atraves de Operadores Logicos       //
+//                                                                          //
+//   Sintaxe  : SET_IND ind0 AS ind1  OPERADOR  ind2  [OPERADOR  indn ... ] //
+//                                                                          //
+//   Onde     : ind0  - Indicador a ser estabelecido                        //
+//              ind1,ind2...indn - Indicadores a serem verificados          //
+//                                                                          //
+//              OPERADOR - Operadores  Logicos : NOT, AND, OR e XOR         //
+//                                                                          //
+//   Nota     : O sentido da 'analise' sera da esquerda para a direita.     //
+//                                                                          //
+//               Ex.: SET_IND x AS a AND b OR c AND d NOT x XOR e           //
+//                            ^    `-----'    |     |     |     |           //
+//                            |       `-------'     |     |     |           //
+//                            |           `---------'     |     |           //
+//                            |                `----------'     |           //
+//                            |                      `----------'           //
+//                            `---------------------------'                 //
+//                                                                          //
+//              Os operadores respeitarao as tabelas :                      //
+//                                                                          //
+//   X | NOT X     X | Y | X AND Y      X | Y | X OR Y     X | Y | X XOR Y  //
+//   --+------     --+---+--------      --+---+-------     --+---+--------  //
+//   F |  V        F | F |    F         F | F |   F        F | F |   F      //
+//   V |  F        F | V |    F         F | V |   V        F | V |   V      //
+//                 V | F |    F         V | F |   V        V | F |   V      //
+//                 V | V |    V         V | V |   V        V | V |   F      //
+//                                                                          //
+//  Nota 2   : Quando utilizamos a opcao NOT o proximo indicador devera ser //
+//             o indicador que sera estabelecido.                           //
+//             Ex.: SET_IND x AS y NOT x   (para y NOT x)                   //
+//////////////////////////////////////////////////////////////////////////////
+#REM SET_IND, by Henrique P.Cecci  (8-Jul-91)                    Release 1.00
+
+#COMMAND SET_IND _I "AS" _I
+#IFSAME !4 ~
+   !A [] $4020 |GB[~!3] |GB[0] !1 |3
+#ELSE
+  #IFSAME !4 AND
+  !A [] $4020 |GB[!3 !5] |GB[0] !1 |4 |3
+  #ELSE
+    #IFSAME !4 OR
+    !A [] $4020 |GB[!3 !5] |GB[0] !1 |0 |3
+    #ELSE
+      #IFSAME !4 XOR
+      !A [] $4020 |GB[!3 !5] |GB[0] !1 |0 |3
+      !A [!3 !5] $4028 |CI0 |CI0 !1
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDIF
+#IF (!0>5)
+ SET_IND !1 AS !1 !6 !7 !8 !9
+#ENDIF
+#ENDCOMMAND

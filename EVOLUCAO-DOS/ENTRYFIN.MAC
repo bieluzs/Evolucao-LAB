@@ -1,0 +1,61 @@
+//      *********************************
+//              ENTRYFIND
+//      *********************************
+//
+//ENTRYFIND makes validation of screen entries easier. Sometimes if you
+//want to check a screen entry window AUTOFIND does not work because you
+//want to check the entry in a DIFFERENT file than you are doing the
+//ENTER on. So you can use ENTRYFIND.
+//
+//ENTRYFIND <dbase.field> <window> <{entryoptions}> <file> <field> <errornum>
+//
+//Its just like ENTRY except you add the extra 3 parameters. Those extra
+//parameters are FILE YOU WANT TO LOOK IN, FIELD YOU WANT TO CHECK and ERROR
+//NUMBER if the findequal fails.
+//
+//So for example:
+//
+//ENTRYFIND DBASE.NAME DATA.1 {CAPSLOCK} CUSTOMER NAME 156
+//
+//This would accept entry into DBASE.NAME from window number 1 in the screen
+//called DATA. All input would be uppercased. It would look up the entry
+//in the file CUSTOMER field NAME and signal error 156 if DATA.1 was not
+//found in CUSTOMER.NAME. It also returns the user to the ENTRY to correct
+//their entry.
+//
+//NOTE: There is no period between the lookup file named and field. This
+//is the correct syntax.
+//
+//      *********************************
+//              ENTRYFIND
+//      *********************************
+
+#COMMAND ENTRYFIND //DATABASE.FIELD WINDOW FILE FIELD ERRORNUM
+begin
+   indicate found false
+   while [not found]
+      indicate found true
+      #IF (!0<5)
+         #REM NOT ENOUGH PARAMETERS IN ENTRYFIND STATEMENT
+      #ENDIF
+      #IF (!0=5)
+         entry !1 !2
+         if !2 ne "" begin
+            findfirst !3 !4 for !2
+            [not found] begin
+               error !5
+            end
+         end
+      #ENDIF
+      #IF (!0=6)
+         entry !1 !2 !3
+         if !2 ne "" begin
+            findfirst !4 !5 for !2
+            [not found] begin
+               error !6
+            end
+         end
+      #ENDIF
+   end
+end
+#ENDCOMMAND

@@ -1,0 +1,45 @@
+//------------------------> Comando INTERRUPT <-------------------------\\
+//                                                                      \\
+// Sintaxes: INTERRUPT                                                  \\
+//           INTERRUPT String                                           \\
+//           INTERRUPT POS ll cc                                        \\
+//           INTERRUPT POS ll cc String                                 \\
+//                                                                      \\
+// Onde    : String        = Variavel ou Contante com a Mensagem        \\
+//         : ll            = Numero da Linha                            \\
+//         : cc            = Numero da Coluna                           \\
+//                                                                      \\
+//                                                                      \\
+//----------------------------------------------------------------------\\
+#COMMAND INTERRUPT # # # # .
+        #IFDEF VS$$STRING
+        #ELSE
+            STRING VS$$STRING 1
+        #ENDIF
+
+        #IF (!0>1)
+           #CHECK  !1 "POS"
+           #CHECK  !2 #GSNDF
+           #CHECK  !3 #GSNDF
+           KEYCHECK BEGIN
+               GOTOXY !2 !3
+        #ELSE
+           KEYCHECK BEGIN
+               GOTOXY (SCREENEND - 1) 5
+        #ENDIF
+
+        #IF  (!0=1)
+             SHOW !1
+        #ELSE
+             #IF  (!0>3)
+                  SHOW !4
+             #ELSE
+                  SHOW "Deseja Interromper? (S/N) "
+             #ENDIF
+        #ENDIF
+
+            INKEY VS$$STRING
+            IF  VS$$STRING IN "sS" ABORT
+        END
+#ENDCOMMAND
+

@@ -1,0 +1,58 @@
+//--------------------------> Comando COUNTX <----------------------------\\
+//
+// Sintaxe :
+//
+// COUNTX arquivo TO var COMPARING campo1 modo1 comp1 ... campon modon compn
+//
+// Onde    :
+//
+// arquivo = arquivo que sera pesquisado
+// var     = variavel que contera a quantidade de registros validos
+// campon  = campo do arquivo a ser comparado
+// modon   = modo de comparacao, obrigatoriamente deve ser uma string
+//           comparacoes validas  LT LE EQ GT GE NE IN MATCH
+// compn   = valor a ser comparado com o campo
+//
+#COMMAND COUNTX _RSNWDILO# "TO" _S "COMPARING"
+    MOVE 0 TO !3
+    CLEAR !1
+    #PUSH !R
+    COUNTOUTRO!r:
+    FIND GT !1 BY RECNUM
+    [FOUND] BEGIN
+        #POP S$
+        #POP G$
+        #PUSH !s
+        #IF !0>3
+            INDICATE SELECT TRUE
+            SELECTZ !5 !6 !7 !8 !9
+            [NOT SELECT] GOTO COUNTOUTRO!g
+        #ENDIF
+        MOVE (!3+1) TO !3
+        GOTO COUNTOUTRO!g
+    END
+#ENDCOMMAND
+
+
+#COMMAND SELECTZ
+   #CHECK !2 #NDIGELOB
+   INDICATE IND_$LT AS !2 IN "LT@lt"
+   INDICATE IND_$LE AS !2 IN "LE@le"
+   INDICATE IND_$NE AS !2 IN "NE@ne"
+   INDICATE IND_$EQ AS !2 IN "EQ@eq"
+   INDICATE IND_$GE AS !2 IN "GE@ge"
+   INDICATE IND_$GT AS !2 IN "GT@gt"
+   INDICATE IND_$MA AS !2 IN "MATCH@match"
+   INDICATE IND_$IN AS !2 IN "IN@in"
+   [IND_$LT SELECT] INDICATE SELECT AS !1 LT    !3
+   [IND_$LE SELECT] INDICATE SELECT AS !1 LE    !3
+   [IND_$NE SELECT] INDICATE SELECT AS !1 NE    !3
+   [IND_$EQ SELECT] INDICATE SELECT AS !1 EQ    !3
+   [IND_$GE SELECT] INDICATE SELECT AS !1 GE    !3
+   [IND_$GT SELECT] INDICATE SELECT AS !1 GT    !3
+   [IND_$MA SELECT] INDICATE SELECT AS !1 MATCH !3
+   [IND_$IN SELECT] INDICATE SELECT AS !1 IN    !3
+   #IF !0>3
+      SELECTZ !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND

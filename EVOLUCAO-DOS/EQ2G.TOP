@@ -1,0 +1,25 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                    EQ2G                                    //
+//----------------------------------------------------------------------------//
+//  Objetivo : Resolucao de equacoes do segundo grau.                         //
+//                                                                            //
+//  Sintaxe  : EQ2G  A B C  TO  X1 X2                                         //
+//                                                                            //
+//  Onde     : A, B, C - equivale a  Ax^2 + Bx + C = 0                        //
+//                                                                            //
+//             X1, X2  - Solucoes da Equacao                                  //
+//                                                                            //
+//  Nota     : Quando nao existir solucao no campo dos reais sera informado o //
+//             erro "RAIZES COMPLEXAS !".                                     //
+////////////////////////////////////////////////////////////////////////////////
+#REM EQ2G, by Henrique P. Cecci (16-Fev-91)                       release 1.00
+
+#COMMAND EQ2G UGLR# UGLR# UGLR# "TO" GLR# GLR# .
+ #NUM V$
+ !A [] $081  |CE(!2 * !2 - (4* !1 * !3 )) |VN!v
+ !A [] $4028 |CI0 |CI0 |127
+ IF_  |VN!v LT 0 ERROR 999 "RAIZES COMPLEXAS ! "
+ !A [~|127] $086 |CE((-1* !2 +(SQRT(|VN!v)))/(2* !1 )) !5
+ !A [~|127] $086 |CE((-1* !2 -(SQRT(|VN!v)))/(2* !1 )) !6
+#ENDCOMMAND
+

@@ -1,0 +1,31 @@
+#COMMAND RANDOM "UPTO" SD#L "INTO" USDE#L //command name and type checking
+//sintax is RANDOM "upto" integer "into" variable
+//exemple: RANDOM upto 75 into Our_Number
+
+#IFDEF RNUM                       // if variable RNUM is not
+#ELSE                             // definde, use the
+   STRING RNUM                    // string command to define it
+#ENDIF
+#IFDEF NUM                        // if variable NUM is not
+#ELSE                             // definde, use the
+   STRING NUM 1                   // string command to define it
+#ENDIF
+#IFDEF SEED                       // if variable SEED is not
+#ELSE                             // definde, use the
+   NUMBER SEED                    // number command to define it
+   SYSDATE SEED SEED SEED SEED    // set the ramdom number seed
+#ENDIF
+#IFDEF LVAR                       // if variable LVAR is not
+#ELSE                             // definde, use the
+   INTEGER LVAR                   // integer command to define it
+#ENDIF
+
+Move "." to RNUM
+For LVAR from 1 to 5
+   Move (SEED * 13579 / 8642) to SEED
+   Right SEED to NUM 1
+   Append Rnum Num
+Loop
+move (!2 + 1 * RNUM) to !4
+#ENDCOMMAND
+

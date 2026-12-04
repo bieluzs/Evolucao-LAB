@@ -1,0 +1,19 @@
+//-----------------> Comando CLEAR_OPTIONS <-------------------\\
+//
+// Sintaxe : CLEAR_OPTIONS opcao1 opcao2 ... opcaon
+//
+// Onde    : opcao1 = primeira opcao de formatacao de janela
+//         : opcaon = demais opcoes  de formatacao de janela
+//
+//
+#COMMAND CLEAR_OPTIONS #LGR   // Desativa as opcoes de janela
+    #IFCLASS !1 _C            // que foram ativadas pelo comando
+    #SET Q$ !1                // set option.
+     !A [] $04B |CI!q |CI0
+    #ELSE
+     !A [] $04B !1 |CI0
+    #ENDIF
+    #IF !0>1
+       CLEAR_OPTIONS !2 !3 !4 !5 !6 !7 !8 !9
+    #ENDIF
+#ENDCOMMAND

@@ -1,0 +1,16 @@
+#COMMAND CHECK_CHAR NDIE#OBLCG$R .
+         #IFDEF CH$CHAR
+         #ELSE
+            STRING CH$CHAR 255
+            STRING POS$CHAR 1
+            INTEGER LENGTH$CHAR
+         #ENDIF
+         !A [] $080 !1 CH$CHAR
+         MOVE (LENGTH(CH$CHAR)) TO LENGTH$CHAR
+         !A [] $082 |CI1 STRLEN
+         FOR STRMARK FROM 1 TO LENGTH$CHAR
+             !A [] $245 CH$CHAR POS$CHAR
+             INDICATE NOT ERR AS POS$CHAR IN '0123456789'
+         [NOT ERR] LOOP
+#ENDCOMMAND
+

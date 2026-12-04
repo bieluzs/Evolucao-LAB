@@ -1,0 +1,42 @@
+
+//-----------------------> Comando POS_CHAR <-------------------------------\\
+//                                                                          \\
+// Sintaxe : POS_CHAR SubString IN String BEFORE/AFTER Posicao TO Destino   \\
+//                                                                          \\
+// Onde    : SubString  = Caracter ou Palavra a ser pesquisada.             \\
+//         : String     = Variavel on se encontra o caracter ou palavra.    \\
+//         : Posicao    = Posicao inicial de Pesquisa.                      \\
+//         : Destino    = Variavel que ira receber a posicao em que se      \\
+//                        encontra o caracter ou palavra.                   \\
+//                                                                          \\
+//--------------------------------------------------------------------------\\
+
+#COMMAND POS_CHAR LG#OBU "IN" LG#OBU "BEFORE""AFTER" LSDG#OBU "TO" CLSDG#OBUR .
+    #IFDEF VS$PRT1
+    #ELSE
+        STRING VS$PRT1 255 VS$PRT2 255 VS$PRT3
+        INTEGER VI$INT1 VI$INT2
+    #ENDIF
+    MOVE !3 TO VS$PRT2
+    LEFT VS$PRT2 TO VS$PRT1 !5
+
+    REPLACE VS$PRT1 IN VS$PRT2 WITH ""
+
+    #IFSAME !4 BEFORE
+        LENGTH !1 TO VI$INT1
+        WHILE VS$PRT1 NE ""
+                RIGHT VS$PRT1 TO VS$PRT3 VI$INT1
+                INDICATE END$SEARCH AS !1 EQ VS$PRT3
+                [~END$SEARCH] LEFT VS$PRT1 TO VS$PRT1 ((LENGTH(VS$PRT1))-1)
+        [~END$SEARCH] END
+        [ END$SEARCH] MOVE ((LENGTH(VS$PRT1))-VI$INT1+1) TO !7
+        [~END$SEARCH] MOVE 0                         TO !7
+    #ELSE
+        indicate was$found as [found]
+        pos !1 in vs$prt2 to vi$int2
+        [ found] move (vi$int2 + (length(vs$prt1))) to !7
+        [~FOUND] MOVE 0                             TO !7
+        indicate found as [was$found]
+    #ENDIF
+#ENDCOMMAND
+

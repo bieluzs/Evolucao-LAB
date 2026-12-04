@@ -1,0 +1,36 @@
+#COMMAND SECXX
+#REM лллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллл
+#REM ллллллллллллллллллллллллллллл MACRO SECXX лллллллллллллллллллллллллллллллл
+#REM лллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллл
+IF SECAO.2 EQ "2" BEGIN
+MOVE "2" TO BOA.5
+END
+
+IF SECAO.2 EQ "3" BEGIN
+MOVE "3" TO BOA.5
+END
+
+
+IF SECAO.2 EQ "4" BEGIN
+MOVE "4" TO BOA.5
+END
+
+IF SECAO.2 EQ "5" BEGIN
+MOVE "5" TO BOA.5
+END
+
+IF SECAO.2 EQ "6" BEGIN
+MOVE "6" TO BOA.5
+END
+
+IF SECAO.2 EQ "8" BEGIN
+MOVE "8" TO BOA.5
+END
+
+IF SECAO.2 EQ "9" BEGIN
+MOVE "10" TO BOA.5
+MOVE "29" TO FLUXO.3
+END
+#ENDCOMMAND
+
+

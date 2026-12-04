@@ -1,0 +1,36 @@
+//------------------------> COMANDO DOWNUPH.TOP <---------------------------\\
+//
+// Sintaxe : DOWNYPH tela.a thru tela.d  tela.h thru tela.m
+//
+// Onde    : tela.a thru tela.d = primeiro intervalo entre janelas considerado
+//           tela.h thru tela.m = segundo  intervalo entre janelas considerado
+//
+// Objetivo : quando pressionadas as teclas <key.field> <key.up> <key.down>
+//            nos intervalos de janelas especificados na sintaxe do comando
+//            a posicao da janela origem 'e mantida na destino.
+//
+// Observacao : este comando deve ser usado dentro da rotina KEYPROC KEY.ANY
+//              como mostrado no program exemplo DOWNUPH.FRM
+//
+#COMMAND DOWNUPH RUVCFL#G "THRU""THROUGH" RUVCFL#G
+   indicate key_ok group any [key.down key.up key.field]
+   [key_ok] begin
+      indicate wind_ok false
+      DOWNUPY !1 !2 !3 !4 !5 !6 !7 !8 !9
+      [wind_ok] move cursor_return to cursor_set
+   end
+#ENDCOMMAND
+
+#COMMAND DOWNUPY UVCFL#G """THRU""THROUGH" UVCFL#G
+   #IF !0>1
+      [~wind_ok] begin
+         #SET Q$ !1
+         [~key.up          ] indicate wind_ok as current_window ge !q
+         [ key.up          ] indicate wind_ok as current_window ge (!q + 1)
+         #SET Q$ !3
+         [wind_ok ~key.down] indicate wind_ok as current_window le !q
+         [wind_ok  key.down] indicate wind_ok as current_window le (!q - 1)
+      end
+      DOWNUPY !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND

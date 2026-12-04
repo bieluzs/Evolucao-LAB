@@ -1,0 +1,33 @@
+////////////////////////////////////////////////////////////////////////////////
+//                              CLEAR_INTEGERS
+//------------------------------------------------------------------------------
+//  Objetivo: Zerar ou mover um determinado valor para todas as variaveis
+//            inteiras definidas no programa.
+//
+//  Sintaxe : CLEAR_INTEGERS num
+//
+//  Onde    : num - e o numero que devera ser movido para as variaveis. Se for
+//                  omitido sera atribuido o valor 0 (zero)
+//
+//------------------------------------------------------------------------------
+// Escrito por Henrique P. Cecci em  Jun 03, 1991                release 1.00
+////////////////////////////////////////////////////////////////////////////////
+
+#COMMAND CLEAR_INTEGERS %UGL#
+ #IF (!i<128)
+   #SET H$ !d
+ #ENDIF
+ #SET I$ !d
+ #IF (!i>128)
+   #IFDEF !1
+     !A [] $082 !1   |VI!d
+   #ELSE
+     !A [] $082 |CI0 |VI!d
+   #ENDIF
+   #SET I$ (!i-1)
+   #SET D$ !i
+   CLEAR_INTEGERS !1
+ #ELSE
+ #SET D$ !h
+ #ENDIF
+#ENDCOMMAND

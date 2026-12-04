@@ -1,0 +1,23 @@
+#COMMAND ROUNDALL SD#U SD#L "TO" CD#UISR .
+         #IFDEF TMP$
+         #ELSE
+            NUMBER TMP$AUX
+            NUMBER TMP$
+            INTEGER POS$PONTO
+            INTEGER QTDDIG$
+         #ENDIF
+         INDICATE LT$ AS !2 LT 0
+         INDICATE GT$ AS !2 GT 0
+         INDICATE EQ$ AS !2 EQ 0
+         MOVE (5 / (10. ^ (!2 + 1))) TO TMP$
+         [NOT EQ$] MOVE (!1 + TMP$)  TO TMP$
+         POS "." IN TMP$
+         [NOT FOUND] MOVE (LENGTH (TMP$) ) TO STRMARK
+         [LT$] [    FOUND] LEFT TMP$ TO QTDDIG$  ((STRMARK - 1) + !2)
+         [LT$] [NOT FOUND] LEFT TMP$ TO QTDDIG$  ((STRMARK    ) + !2)
+         [LT$] MOVE (QTDDIG$ * (10. ^ (ABS(!2)))) TO !4
+         [GT$] MOVE (STRMARK + (ABS(!2))) TO STRMARK
+         [GT$] LEFT TMP$ TO !4
+         [EQ$] [    FOUND] MOVEINT (!1 + TMP$) TO !4
+         [EQ$] [NOT FOUND] MOVE !1 TO !4
+#ENDCOMMAND

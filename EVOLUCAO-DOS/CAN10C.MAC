@@ -1,0 +1,20 @@
+#COMMAND CAN10C
+#REM
+#REM ллллллллллллллллл CONFIGURANDO IMPRESSORA 10CPI NORMAL   ллллллллллллллллл
+#REM
+STRING CANCEL
+#REM
+#REM ллллллллллллллллллллллл REDUZINDO EM 10CPI ллллллллллллллллллллллллллллллл
+#REM
+CHARACTER 27 TO CANCEL
+#REM
+#REM лллллллллллллллллллллл DESCONDENCANDO IMPRESSORA ллллллллллллллллллллллллл
+#REM
+APPEND CANCEL '@'
+WRITE BEEP
+WRITE BEEP
+WRITE CANCEL
+#REM
+#REM ллллллллллллллллллллллллллл FINAL DA MACRO ллллллллллллллллллллллллллллллл
+#REM
+#ENDCOMMAND

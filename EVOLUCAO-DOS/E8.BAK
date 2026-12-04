@@ -1,0 +1,61 @@
+/E8
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±±±±±± TELA DE LANCAMENTOS       ±±±±±±±±±±       REGISTRO No. (______.) ±±±±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ DATA DE ENTRADA: __/__/____                                             ³±±
+±±³                                                                         ³±±
+±±³ DENTISTA : ______. ____________________________________________________ ³±±
+±±³                                                                         ³±±
+±±³ PACIENTE : ______. _________________________________________________    ³±±
+±±³                                                                         ³±±
+±±³ SERVICOS : ______. _________________________________________________    ³±±
+±±³                                                                         ³±±
+±±³                    _________________________________________________    ³±±
+±±³                                                                         ³±±
+±±³ COR : ______. _________________  ANTAGONICO: ______. _________________  ³±±
+±±³                                                                         ³±±
+±±³ CERA: ______. _________________  METAL: ______. ______________________  ³±±
+±±³                                                                         ³±±
+±±³ DATA DA ENTREGA: __/__/____      VALOR: ___,___.__                      ³±±
+±±³                                                                         ³±±
+±±³ OBS: _________________________________________________________________  ³±±
+±±³                                                                         ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+/*
+PAGE E8
+OPEN E1
+OPEN E2
+OPEN E3
+OPEN E4
+OPEN E5
+OPEN E6
+OPEN E7
+OPEN E8
+ENTER E8
+AUTOPAGE E8
+  ENTRY E8.RECNUM	{AUTOFIND}
+  ENTRY E8.DATAE 
+  ENTRY E1.RECNUM 	{AUTOFIND} 
+  ENTRY E1.NOME		{AUTOFIND,SKIPFOUND} 
+  ENTRY E2.RECNUM	{AUTOFIND} 
+  ENTRY E2.PACIENTE	{AUTOFIND,SKIPFOUND} 
+  ENTRY E3.RECNUM 	{AUTOFIND} 
+  ENTRY E3.DESC1	{AUTOFIND,SKIPFOUND} 
+  ENTRY E3.DESC2 	{AUTOFIND,SKIPFOUND}
+  ENTRY E4.RECNUM	{AUTOFIND} 
+  ENTRY E4.COR		{AUTOFIND,SKIPFOUND} 
+  ENTRY E5.RECNUM 	{AUTOFIND} 
+  ENTRY E5.ANTA		{AUTOFIND,SKIPFOUND} 
+  ENTRY E6.RECNUM	{AUTOFIND} 
+  ENTRY E6.CERA		{AUTOFIND,SKIPFOUND} 
+  ENTRY E7.RECNUM	{AUTOFIND} 
+  ENTRY E7.DESC		{AUTOFIND,SKIPFOUND} 
+  ENTRY E8.DATAS 
+  ENTRY E8.VALOR 
+  ENTRY E8.OBS 
+  RETURN
+ENTEREND
+ABORT
+

@@ -1,0 +1,37 @@
+//      *********************************
+//              FINDACCEPT
+//      *********************************
+//
+//FINDACCEPT is just an accept that does a lookup and prints an error if
+//the accepted value isn't found. It handles the common situation where
+//the user has to enter a value that is already in the database in order
+//to continue. The basic structure of FINDACCEPT is as follows:
+//
+//FINDACCEPT WINDOW.1 {OPTONS} FILENAME ELEMENTNAME ERRORNUM TO VARIABLE
+//
+//Window 1 is prompted for accept with enter OPTIONS and checked against
+//FILENAME.ELEMENTNAME and if not found ERRORNUM is called. Optionally
+//you can add a TO after the whole mess and the found value will be
+//place in VARIABLE.
+//
+//I wish there were a less messy way to do this. Tell me is you come
+//up with one.
+/////////////////////////////////////////////////////////////////////////
+
+//      *********************************
+//              FINDACCEPT
+//      *********************************
+
+#COMMAND FINDACCEPT //WINDOW OPTIONS FILE FIELD ERRORNUM TO OPTIONALVAR
+begin
+   indicate found false
+   while [not found]
+       ACCEPT !1 !2
+       FINDFIRST !3 !4 FOR !1
+       [NOT FOUND] ERROR !5
+   end
+   #IFSAME !6 TO
+      move !1 to !7
+   #ENDIF
+end
+#ENDCOMMAND

@@ -1,0 +1,43 @@
+//                             NEWCHAIN
+//-----------------------------------------------------------------------------
+//   SYNTAXE: NEWCHAIN [wait] programa opcao1 opcao2
+//
+//   ONDE : wait     - 'e opcional e tem a mesma funcao quando usado no comando
+//                     chain
+//          programa - nome do programa a ser executado, deve ser string
+//          opcaon   - opcoes validas para o comando chain
+//
+//-----------------------------------------------------------------------------
+///////////////////////////////////////////////////////////////////////////////
+#COMMAND NEWCHAIN RNDEIG#L NDEG#L
+#IFDEF PROG$NAME$DESTIN$
+#ELSE
+   STRING PROG$NAME$DESTIN$ 255
+#ENDIF
+#IFSAME !1 WAIT
+      MOVE !2 TO PROG$NAME$DESTIN$
+#ELSE
+      MOVE !1 TO PROG$NAME$DESTIN$
+#ENDIF
+TRIM PROG$NAME$DESTIN$ TO PROG$NAME$DESTIN$
+POS " " IN PROG$NAME$DESTIN$
+[FOUND ] LEFT PROG$NAME$DESTIN$ TO PROG$NAME$DESTIN$
+
+APPEND PROG$NAME$DESTIN$ ".flx"
+DIRECT_INPUT PROG$NAME$DESTIN$
+[SEQEOF] INDICATE ERR TRUE
+
+#SET Q$ 0
+#IFSAME !1 WAIT
+  [NOT SEQEOF] BEGIN
+     CHAIN$HELP !3 !4 !5 !6 !7 !8 !9
+     !A [] $049 !2 |CI!q
+  END
+#ELSE
+  #CHECK !1 _U
+  [NOT SEQEOF] BEGIN
+     CHAIN$HELP !2 !3 !4 !5 !6 !7 !8 !9
+     !A [] $045 !1 |CI!q
+  END
+#ENDIF
+#ENDCOMMAND

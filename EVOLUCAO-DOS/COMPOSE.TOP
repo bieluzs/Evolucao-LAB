@@ -1,0 +1,25 @@
+// Macro Comando COMPOSE_DATE
+// Sintaxe:
+//           COMPOSE_DATE dia mes ano TO data
+// Onde   :
+//           dia  - dia a ser usado, deve estar entre 1 e 31.
+//           mes  - mes a ser usado, deve estar entre 1 e 12.
+//           ano  - ano a ser usado, deve estar entre 1 e 99.
+//           data - resultado do comando, deve ser do tipo data.
+//
+#COMMAND COMPOSE_DATE RUD#OLG RUD#OLG RUD#OLG "TO" RUSNIE#OLCG
+     #IFDEF Z_$DIA
+     #ELSE
+        INTEGER Z_$DIA Z_$MES Z_$ANO Z_$TIPO
+        STRING   Z_$STR
+     #ENDIF
+     DATA_MOD Z_$TIPO
+     MOVE "" TO Z_$STR
+     INDICATE ZEURO AS Z_$TIPO EQ 1
+     INDICATE ZAMER AS Z_$TIPO EQ 2
+     INDICATE ZMILI AS Z_$TIPO EQ 3
+     [ZEURO] APPEND Z_$STR !1 "/" !2 "/" !3
+     [ZAMER] APPEND Z_$STR !2 "/" !1 "/" !3
+     [ZMILI] APPEND Z_$STR !3 "." !2 "." !1
+     MOVE Z_$STR TO !5
+#ENDCOMMAND

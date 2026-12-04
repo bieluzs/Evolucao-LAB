@@ -1,0 +1,46 @@
+//-----------------> Comando IND_CHANGE <---------------------------\\
+//
+// Sintaxe : IND_CHANGE ind Arg1 Arg2 ... ArgN  ou
+//           IND_CHANGE ind janela1 THRU janelaN
+//
+// Onde    : ind     = indicador
+//         : Arg1    = janela ou arquivo
+//         : ArgN    = janela ou arquivo
+//         : janela1 = primeira janela a checar
+//         : janelaN = ultima   janela
+//
+//
+
+#COMMAND IND$$CHANGE
+    #IFSAME !3 THRU
+        #CHECK !2 RUVCFL#G
+        IND$$CHANGE !1 !2
+        #IF (!2<!4)
+            #SET Q$ (!2+1)
+            IND$$CHANGE !1 |WS!q THRU !4
+        #ENDIF
+    #ELSE
+        [~!1] IFCHANGE !2 INDICATE !1 TRUE
+        #IF (!0>2)
+            IND$$CHANGE !1 !3 !4 !5 !6 !7 !8 !9
+        #ENDIF
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND IND_CHANGE R
+  #IFSAME !1 ~
+    #IFDEF !2
+      #CHECK !2 _X
+    #ENDIF
+    INDICATE !2 FALSE
+    IND$$CHANGE !2 !3 !4 !5 !6 !7 !8 !9
+    INDICATE !2 AS [~!2]
+  #ELSE
+    #IFDEF !1
+      #CHECK !1 _X
+    #ENDIF
+    INDICATE !1 FALSE
+    IND$$CHANGE !1 !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+

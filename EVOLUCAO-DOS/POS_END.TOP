@@ -1,0 +1,46 @@
+//------------------------> COMANDO POS_END.TOP <------------------------\\
+//
+// Sintaxe : POS_END tela.a thru tela.d tela.f thru tela.n
+//
+// Onde    : tela.a thru tela.d = primeiro intervalo de janelas considerado
+//           tela.f thru tela.n = segundo  intervalo de janelas considerado
+//
+// Objetivo : posicionar o cursor no fim do conteudo das janelas especificadas
+//            na sintaxe do comando.
+//
+// Observacao : Este macro comando deve ser usado na rotina KEYPROC KEY.ANY
+//
+#COMMAND POS_END RUVCFL#G "THRU""THROUGH" RUVCFL#G
+   #IFDEF STR_$_T
+   #ELSE
+      string STR_$_T 255
+   #ENDIF
+             indicate key_ok group any [key.down key.up key.field]
+   [~key_ok] indicate key_ok as        [key.return               ]
+   [ key_ok] begin
+      indicate wind_ok false
+      [~key.up  ] indicate key.up   as [key.field]
+      POS_ENDY !1 !2 !3 !4 !5 !6 !7 !8 !9
+      [wind_ok  key.up] move (current_window - 1) to windowindex
+      [wind_ok ~key.up] move (current_window + 1) to windowindex
+      [wind_ok        ] begin
+         move |WS0&  to str_$_t
+         move (length (str_$_t) +1) to cursor_set
+      end
+      [key.field] indicate key.up false
+   end
+#ENDCOMMAND
+
+#COMMAND POS_ENDY UVCFL#G """THRU""THROUGH" UVCFL#G
+   #IF !0>1
+      [~wind_ok] begin
+         #SET Q$ !1
+         [ key.up         ] indicate wind_ok as current_window ge (!q + 1)
+         [~key.up         ] indicate wind_ok as current_window ge (!q - 1)
+         #SET Q$ !3
+         [wind_ok  ~key.up] indicate wind_ok as current_window le (!q - 1)
+         [wind_ok   key.up] indicate wind_ok as current_window le (!q + 1)
+      end
+      POS_ENDY !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND

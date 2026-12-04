@@ -1,0 +1,15 @@
+// Sintaxe: DATA_MOD var_dest
+//    Onde: var_dest = a variavel que tem o resultado do comando podendo ser :
+//                                1  =  Europeu
+//                                2  =  Americano
+//                                3  =  Militar
+//
+#COMMAND DATA_MOD RCFD#GELOB .
+   #IFDEF DATE$FORMAT
+   #ELSE
+      DATE DATE$FORMAT
+   #ENDIF
+   MOVE 1127 TO DATE$FORMAT
+   POS "01" IN DATE$FORMAT
+   MID "11/22/33" TO !1 1 STRMARK
+#ENDCOMMAND

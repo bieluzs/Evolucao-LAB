@@ -1,0 +1,25 @@
+//-----------------------> COMANDO REMOVE_P <-------------------------\\
+//                                                                    \\
+// Sintaxe : REMOVE_P str_origem TO str_destino inicio qtde           \\
+//                                                                    \\
+// Onde    : str_origem  = string origem                      : STR1  \\
+//                                                                    \\
+//           str_destino = string destino                     : STR2  \\
+//                                                                    \\
+//           inicio      = posicao inicial a ser removida     : 8     \\
+//                                                                    \\
+//           qtde        = quantidade de caracteres           : 6     \\
+//                                                                    \\
+// Exemplo : REMOVE STR1 TO STR2 8 6                                  \\
+//                                                                    \\
+//                                                                    \\
+#COMMAND REMOVE_P R "TO" R R R .
+   #IFDEF STR_1$
+   #ELSE
+      STRING STR_1$ 255 STR_2$ 255
+   #ENDIF
+   LEFT   !1     TO STR_1$ (!4 - 1)
+   RIGHT  !1     TO STR_2$ ((LENGTH (!1)) - (!4 + !5 -1))
+   MOVE   STR_1$ TO !3
+   APPEND !3     STR_2$
+#ENDCOMMAND

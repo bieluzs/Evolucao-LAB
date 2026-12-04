@@ -1,0 +1,40 @@
+// macro to put different attributes into a single window
+// PARAMETERS PASSED
+// !1 WINDOW TO PUT MESSAGE INTO
+// !2 MESSAGE
+// !3 WINDOW LENGTH
+// !4 COLOR FOR TITLES
+// !5 BACKGROUND COLOR
+// / MARKERS TO INPUT ATTRIBUTE
+// *
+// the macro substitutes the caracteres '/' and '*' for the attributes
+#COMMAND SHOW_WITH_ATTRIBUTE
+      #IFDEF  ESCAPE$
+      #ELSE
+          INTEGER POS$
+          INTEGER LE$NM
+          STRING  ESCAPE$
+          STRING  C$TITULOS 1 C$TECLAS 1
+          STRING  CARACTER$ 1
+      #ENDIF
+
+      CHARACTER 27 TO ESCAPE$
+      LENGTH !2 to LE$NM
+      STRING  MENSAGEM!G !3
+      CHARACTER !4 TO C$TITULOS
+      CHARACTER !5 TO C$TECLAS
+      MOVE '' TO MENSAGEM!g
+      FOR POS$ FROM 1 TO LE$NM
+        MID !2 TO CARACTER$ 1 POS$
+        IF CARACTER$ EQ "/" BEGIN
+                             APPEND MENSAGEM!g ESCAPE$ C$TECLAS
+                           END
+        ELSE BEGIN
+               IF CARACTER$ EQ "*" APPEND MENSAGEM!g ESCAPE$ C$TITULOS
+               ELSE APPEND MENSAGEM!g CARACTER$
+        END
+      END
+      PAD MENSAGEM!g TO MENSAGEM!g !3
+      DISPLAY MENSAGEM!g TO !1
+#ENDCOMMAND
+

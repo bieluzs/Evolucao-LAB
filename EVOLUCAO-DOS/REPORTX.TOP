@@ -1,0 +1,139 @@
+//---------------------> COMANDO REPORTX.TOP <----------------------------\\
+//                                                                        \\
+// Sintaxe : REPORTX arquivo BY/DOWN arquivo.campo&                       \\
+//                                                                        \\
+// Onde    : arquivo = arquivo principal de leitura           : CLIENTE   \\
+//                                                                        \\
+//           BY/DOWN = ordem crescente/decrescente de leitura : BY        \\
+//                                                                        \\
+// arquivo.campo& = campo de referencia para FIELDINDEX : cliente.recnum& \\
+//                                                                        \\
+//                                                                        \\
+// Exemplo : REPORTX cliente BY cliente.recnum&                           \\
+//                                                                        \\
+//                                                                        \\
+#COMMAND REPORTX T "BY""DOWN" VW%LGR "BREAK"""
+  #CHECK !1.RECNUM _UVCWGL
+  INTEGER RECCOUNT
+  #SET P$ 0
+  //          MOVEINT 20000 TO LINECOUNT  // start with a full page
+  !A [] $82 |CI20000 |VI10
+  //          MOVE 0 TO RECCOUNT
+  !A [] $82 |CI0 RECCOUNT
+  //          BREAKINIT                   // init breakpoints
+  !A [] $207
+  //          INDICATE FIRSTREC TRUE      // used for subtotals
+  #IFDEF FIRSTREC
+  #ELSE
+    #REPLACE FIRSTREC |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 FIRSTREC~
+
+  #IFCLASS !3 "F"
+    #IFSAME !2 BY
+      !A [] $0C0 !3 |CI$3
+    #ELSE
+      !A [] $0C0 !3 |CI$1
+    #ENDIF
+  #ELSE
+    #SET Q$ !1.RECNUM
+    #SET Y$ !3
+    #IFSAME !2 BY
+      !A [] $0C06 |FS!q.!y |CI$3
+    #ELSE
+      !A [] $0C06 |FS!q.!y |CI$1
+    #ENDIF
+  #ENDIF
+
+  [~FOUND] GOTO END$OF$REPORT
+  RPT.LOOP://   INDICATE SELECT TRUE      // default for SELECT
+  #IFDEF SELECT
+  #ELSE
+    #REPLACE SELECT |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 SELECT~
+  //          GOSUB RPT.SELECTION         // go to user selection
+  !A [] $42 |CL0
+  #FREF RPT.SELECTION !a
+  //[NOT SELECT] GOTO RPT.CONT            // test SELECT
+  !A [~ SELECT] $41 |CL0
+  #FREF RPT.CONT !a
+  BREAK$X !5 !6 !7 !8 !9       // set breakpoints
+  #SET X$ !p                              // set up to break down
+  [NOT FIRSTREC] BREAK$DOWN RPT.SUBTOTAL  // break down for SUBTOTAL
+  #SET X$ 0                               // set up to break up
+  //          RELATE !1                   // get related records
+  !A [] $C4 !1.RECNUM
+  BREAK$UP RPT.SUBHEADER      // break up for SUBHEADER
+  //          INCREMENT RECCOUNT
+  !A [] $083 RECCOUNT |CI0
+  //          GOSUB RPT.BODY              // print body
+  !A [] $42 |CL0
+  #FREF RPT.BODY !a
+  //          INDICATE FIRSTREC FALSE     // not first any more
+  !A [] $4028 |CI0 |CI0 FIRSTREC
+  RPT.CONT:
+
+  #IFCLASS !3 "F"
+    #IFSAME !2 BY
+      !A [] $0C0 !3 |CI$4
+    #ELSE
+      !A [] $0C0 !3 |CI$0
+    #ENDIF
+  #ELSE
+    #SET Q$ !1.RECNUM
+    #SET Y$ !3
+    #IFSAME !2 BY
+      !A [] $0C06 |FS!q.!y |CI$4
+    #ELSE
+      !A [] $0C06 |FS!q.!y |CI$0
+    #ENDIF
+  #ENDIF
+
+  //          KEYCHECK                    // check keyboard
+  !A [] $46
+  //[FOUND NOT KEYPRESS] GOTO RPT.LOOP    // if ok, loop
+  !A [FOUND ~ KEYPRESS] $41 RPT.LOOP
+  //[FOUND KEYPRESS]  GOSUB RPT.KEYPRESS        // user can disable KEYPRESS
+  !A [FOUND KEYPRESS]   $42 |CL0
+  #FREF RPT.KEYPRESS !a
+  #SET X$ !p                              // set up for break down
+  END.OF.REPORT:
+  [~ FIRSTREC]  BREAK$DOWN RPT.SUBTOTAL $X    // break down for last subtotals
+  //[FIRSTREC]  GOSUB RPT.TOTAL           // print TOTAL
+  !A [~ FIRSTREC] $42 |CL0
+  #FREF RPT.TOTAL !a
+  //          GOTO END$OF$REPORT          // GOTO end
+  !A [] $41 |CL0
+  #FREF END$OF$REPORT !a
+  NEWPAGE://    GOSUB RPT.HEADER          // new page, print HEADER
+  !A [] $42 |CL0
+  #FREF RPT.HEADER !a
+  #SET X$ 0    // this will reprint the page headers if included //
+  [NOT FIRSTREC] BREAK$PRT SUBHEADER      // reprint pages
+  //          RETURN                      // end of NEWPAGE
+  !A [] $43 |CI0
+    //KEYPROC KEY.ESCAPE
+    !A [] $040   // ABORT
+    #KEYPROC 3 !a
+    // KEYPROC KEY.UP
+    // KEYPROC KEY.FIELD
+    !A [] $288         // BACKFIELD
+    #KEYPROC 16 !a
+    #KEYPROC 6  !a
+    !A [] $043 |CL0    // RETURN
+  RPT.SELECTION:                          // selection starts after REPORT
+#ENDCOMMAND
+
+#COMMAND BREAK$X                        // does breakpoint for all
+  #IF (!0>0)
+    #IFDEF NOBREAK$!P
+    #ELSE
+      #REPLACE NOBREAK$!p |!C
+    #ENDIF
+    [NOT NOBREAK$!p] BREAKPOINT |CI!p !1
+  #ENDIF
+  #IF (!0>1)
+    BREAK$ !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND

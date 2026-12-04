@@ -1,0 +1,62 @@
+/HEADER
+                           RELATORIO DE CONTAS A RECEBER
+
+                           Emitido ate : __/__/____
+                                       
+ 
+REGISTRO    CLIENTE  NOME                                             VALOR                                                  
+/SUBHEADER1
+
+                           Data de Vencimento : __/__/____
+
+/BODY RESIDENT
+ _______. ________.  __________________________________________  ___,___.__ 
+                     __________________________________________   
+/subtotal1
+                                                                 ----------
+                                       Total neste Dia           ___,___.__     
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -                                         
+/total
+                                                                 ----------
+                                       Total no Periodo          ___,___.__
+
+/SELECTION
+                   Relatorio de Contas a Receber
+                                       
+ 
+Mostre ate que dia voce quer o relatorio  __/__/____
+/*
+OPEN E1 INDEX.1
+open E9
+open E10
+OUTFILE ////"CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+REPORT E9 BY INDEX.6 break E9.venc
+             INDICATE SELECT AS E9.VENC LE SELECTION.1
+[NOT SELECT] RETURN END.OF.REPORT  //saindo do indice
+INDICATE SELECT AS E9.DATAPG EQ 00/00/0000
+SECTION HEADER
+	print selection.1
+        OUTPUT HEADER
+Section Subheader1
+	print E9.venc
+	Output subheader1
+SECTION BODY
+        PRINT E9.RECNUM
+        PRINT E1.recnum
+        PRINT E1.nome
+        PRINT E9.VALORV
+        PRINT E10.desc
+        OUTPUT BODY
+section subtotal1
+	subtotal body.4 to subtotal1.1
+	output subtotal1
+SECTION TOTAL
+	subtotal subtotal1.1 to total.1
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+////PAUSE
+ABORT
+

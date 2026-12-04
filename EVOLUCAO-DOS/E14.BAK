@@ -1,0 +1,58 @@
+/HEADER
+
+
+                RELATORIO DE CLIENTES - GERAL
+                =============================                                 
+ 
+ 
+/BODY RESIDENT
+       _______. ________________________________________________________ 
+                ________________________________________________________ 
+                ________________________________________________________
+                _____ ___   ___________________________________ __ 
+                Fone Res: ______________________ Coml: ______________________ 
+                Cobranca: ___________________________________________________ 
+                Data de Aniversario - dia: __  Mes: __                                       
+ 
+/TOTAL
+/SELECTION
+
+
+ESTE RELATORIO IMPRIME TODOS OS CLIENTES
+
+EM ORDEM ALFABETICA
+
+TEM CERTEZA QUE DESEJA CONTINUAR?
+ 
+ENTER para Continuar - ESC para voltar  __
+
+/*
+OPEN E1 INDEX.3
+OUTFILE "CON:
+PAGE SELECTION
+ACCEPT SELECTION.1
+REPORT E1 BY INDEX.3
+SECTION HEADER
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E1.RECNUM
+        PRINT E1.NOME
+        PRINT E1.END
+        PRINT E1.BAIRRO
+        PRINT E1.CEP1
+        PRINT E1.CEP2
+        PRINT E1.CID
+        PRINT E1.UF
+        PRINT E1.FONE
+        PRINT E1.COML
+        PRINT E1.ENDCOB
+        PRINT E1.DATA1
+        PRINT E1.DATA2
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+PAUSE
+ABORT
+

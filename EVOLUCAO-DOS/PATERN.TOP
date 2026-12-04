@@ -1,0 +1,38 @@
+// SINTAXE --> PATERN arq1 campo1 arq2 campo2 indice
+// onde  :
+//        arq1   - nome do arquivo pai
+//        campo1 - nome do campo do arquivo pai alvo do relacionamento
+//        arq2   - nome do arquivo filho
+//        campo1 - nome do campo do arquivo filho relacionado ao pai
+//        indice - indice a ser usado na pesquisa do arquivo filho
+//
+// Exemplo : PATERN pai cod_pai filho cod_filho index.1
+//
+#COMMAND PATERN  R R R R R .
+  #IFDEF VI_$RECNUM
+  #ELSE
+     INTEGER VI_$RECNUM
+  #ENDIF
+  IF STATUS !1 BEGIN
+     INDICATE ERR FALSE
+     INDICATE REG_ATIVO STATUS !3
+     [REG_ATIVO] BEGIN
+         MOVE !3.RECNUM TO VI_$RECNUM
+         CLEAR !3
+     END
+     #IFDEF !3
+       !A [] $C5 !3
+     #ELSE
+       #CHECK !3.RECNUM _CVWLR#GU
+       !A [] $C5 !3.RECNUM
+     #ENDIF
+     FIND GE !3 BY !5
+     INDICATE ERR AS !1.!2 EQ !3.!4
+     [REG_ATIVO] BEGIN
+        CLEAR !3
+        MOVE VI_$RECNUM TO !3.RECNUM
+        FIND EQ !3 BY RECNUM
+     END
+  END
+  ELSE ERROR 71
+#ENDCOMMAND

@@ -1,0 +1,52 @@
+//     *********    SCAN - ENDSCAN   *********
+//
+// Sintaxe : SCAN arq modo indice FOR campo FROM vl_inicial THRU vl_final
+//
+// Onde    : arq = nome do arquivo a ser pesquisado
+//          modo = BY (p/ ordem crescente) ou DOWN (p/ ordem decrescente)
+//        indice = INDEX.# ou RECNUM
+//         campo = nome do campo que sera utilizado para selecao
+//    vl_inicial = parametro inferior do intervalo desejado
+//      vl_final = parametro superior do intervalo desejado
+//
+// Exemplo:
+//    SCAN CLIENTES DOWN INDEX.5 FOR CLIENTES.FILIAL    FROM 1   THRU 2
+// ou SCAN PRODUTOS BY   RECNUM  FOR PRODUTOS.DESCRICAO FROM "A" THRU "F"
+//
+#COMMAND SCAN R "DOWN""BY" RLGED "FOR" RLG "FROM" RLG "THRU" RLG
+    #IFDEF _MODO1
+    #ELSE
+        INTEGER _MODO1 _MODO2 _MODO
+    #ENDIF
+    #IFSAME !2 BY
+        MOVE "3" TO _MODO1
+        MOVE "4" TO _MODO2
+    #ELSE
+        MOVE "1" TO _MODO1
+        MOVE "0" TO _MODO2
+    #ENDIF
+    CLEAR !1
+    INDICATE _PRIMEIRA_VEZ TRUE
+    MOVE _MODO1  TO _MODO
+    #IFSAME !2 BY
+        MOVE !7 TO !5
+    #ELSE
+        MOVE !9 TO !5
+    #ENDIF
+    REPEAT
+        FIND _MODO !1 BY !3
+        INDICATE _SERVE STATUS !1
+        [_SERVE] INDICATE _SERVE AS !5 LE !9
+        [_SERVE] INDICATE _SERVE AS !5 GE !7
+        [_SERVE] BEGIN
+#ENDCOMMAND
+
+#COMMAND ENDSCAN .
+        END
+        [ _PRIMEIRA_VEZ] BEGIN
+            INDICATE _PRIMEIRA_VEZ FALSE
+            MOVE _MODO2 TO _MODO
+        END
+    UNTIL [NOT _SERVE]
+#ENDCOMMAND
+

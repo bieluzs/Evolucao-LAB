@@ -1,0 +1,48 @@
+//HELP_DEF SOURCE_IMAGE HELPSCREEN1 HELPSCREEN2 ... HELPSCREENN
+//Defines sequences of helpscreens to an image.
+//SOURCE_IMAGE is the image you want attach helpscreens
+//HELPSCREEN1 ... HELPSCREENN are the help screens
+
+//HELP_DEF WINDOW1 THRU WINDOW2 HELPSCREEN1 HELPSCREEN2 ... HELPSCREENN
+//Define sequences of helpscreens to a range of windows.
+//WINDOW1 and WINDOW2 defines the range of windows you want attach helpscreens
+//HELPSCREEN1 ... HELPSCREENN are the help screens
+
+//HELP_DEF WINDOW HELPSCREEN1 HELPSCREEN2 ... HELPSCREENN
+//Defines sequences of helpscreens to a window.
+//WINDOW is the window you want attach helpscreens
+//HELPSCREEN1 ... HELPSCREENN are the help screens
+
+#COMMAND HELP$IMG RT
+   [KEY.HELP] PAGE !1
+   [KEY.HELP] INKEY HELP$KEY
+   #IF !0>1
+     HELP$IMG !2 !3 !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND
+
+
+#COMMAND HELP_DEF R RT
+   #IFDEF HELP$KEY
+   #ELSE
+     STRING HELP$KEY 1
+   #ENDIF
+   #IFCLASS !1 "W"
+     #SET G$ !1
+     #IFSAME !2 THRU
+        #CHECK ! #CFVG
+        INDICATE LASTIF AS CURRENT_WINDOW GE !g
+        #SET G$ !3
+        [LASTIF] INDICATE LASTIF AS CURRENT_WINDOW LE !g
+        [LASTIF] HELP$IMG !4 !5 !6 !7 !8 !9
+     #ELSE
+        INDICATE LASTIF AS CURRENT_WINDOW EQ !g
+        [LASTIF] HELP$IMG !2 !3 !4 !5 !6 !7 !8 !9
+     #ENDIF
+   #ELSE
+     IF CURRENT_IMAGE EQ !1.N BEGIN
+        HELP$IMG !2 !3 !4 !5 !6 !7 !8 !9
+     END
+   #ENDIF
+#ENDCOMMAND
+

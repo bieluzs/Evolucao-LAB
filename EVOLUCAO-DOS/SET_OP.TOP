@@ -1,0 +1,19 @@
+//------------------> Comando SET_OPTIONS <--------------------\\
+//
+// Sintaxe : SET_OPTIONS opcao1 opcao2 ... opcaon
+//
+// Onde    : opcao1 = primeira opcao de formatacao de janela
+//         : opcaon = demais opcoes  de formatacao de janela
+//
+//
+#COMMAND SET_OPTIONS #LGR  // Formata opcoes de janela
+   #IFCLASS !1 _C          // Estas opcoes permanecem ativas
+   #SET Q$ !1              // ate serem desativadas pelos comandos
+    !A [] $04A |CI!q |CI0  // CLEAR OPTION ou CLEAR_OPTIONS.
+   #ELSE
+    !A [] $04A !1 |CI0
+   #ENDIF
+   #IF !0>1
+      SET_OPTIONS !2 !3 !4 !5 !6 !7 !8 !9
+   #ENDIF
+#ENDCOMMAND

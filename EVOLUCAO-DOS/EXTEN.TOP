@@ -1,0 +1,124 @@
+//--------------------------> Comando EXTEN <---------------------------\\
+//                                                                      \\
+// Sintaxe : EXTEN Numero TO String                                     \\
+//                                                                      \\
+// Onde    : Numero        = Numero a ser convertido para extenso       \\
+//         : String        = Variavel que recebera o extenso.           \\
+//                                                                      \\
+//----------------------------------------------------------------------\\
+#COMMAND TRADUZ
+        MID    !2                        TO VS$$AUXILIAR 13 (!1*13+1)
+        TRIM   VS$$AUXILIAR              TO VS$$AUXILIAR
+        IF  VS$$AUXILIAR NE "" APPEND VS$$AUXILIAR " "
+        APPEND VS$$EXTENSO VS$$AUXILIAR
+        MOVE   ""                        TO VS$$AUXILIAR
+#ENDCOMMAND
+
+#COMMAND EXTEN #LGD "TO" #LGCDNIEC .
+        #IFDEF VS$$EXTENSO
+        #ELSE
+                #REPLACE VS$$UNIDADE "             UM           DOIS         TRES         QUATRO       CINCO        SEIS         SETE         OITO         NOVE         "
+                #REPLACE VS$$DEZENAX "             DEZ          ONZE         DOZE         TREZE        QUATORZE     QUINZE       DEZESSEIS    DEZESSETE    DEZOITO      DEZENOVE     "
+                #REPLACE VS$$DEZENAY "             VINTE        TRINTA       QUARENTA     CINQUENTA    SESSENTA     SETENTA      OITENTA      NOVENTA      "
+                #REPLACE VS$$CENTENA "             CENTO        DUZENTOS     TREZENTOS    QUATROCENTOS QUINHENTOS   SEISCENTOS   SETECENTOS   OITOCENTOS   NOVECENTOS   "
+                #REPLACE VS$$MILHAR  "SEXTILHAO    QUINQUILHAO  QUADRILHAO   TRILHAO      BILHAO       MILHAO       MIL          "
+                #REPLACE VS$$MILHARS "SEXTILHOES   QUINQUILHOES QUADRILHOES  TRILHOES     BILHOES      MILHOES      MIL          "
+
+                STRING   VS$$EXTENSO  255
+                STRING   VS$$INTEIRO
+                STRING   VS$$DECIMAL
+                STRING   VS$$PEDACO
+                STRING   VS$$AUXILIAR
+                INTEGER  VI$$POSICAO
+                INTEGER  VI$$POSIT
+        #ENDIF
+
+        MOVE   !1                      TO VS$$EXTENSO
+        POS    "." IN VS$$EXTENSO      TO VI$$POSICAO
+        [ FOUND] LEFT VS$$EXTENSO      TO VS$$INTEIRO   (VI$$POSICAO-1)
+        [ FOUND] MID  VS$$EXTENSO      TO VS$$DECIMAL 2 (VI$$POSICAO +1)
+        [~FOUND] MOVE VS$$EXTENSO      TO VS$$INTEIRO
+        [~FOUND] MOVE "00"             TO VS$$DECIMAL
+        MOVE   ""                      TO VS$$EXTENSO
+        INSERT "0000000000000000000000000" IN VS$$INTEIRO AT 1
+        RIGHT  VS$$INTEIRO             TO VS$$INTEIRO 24
+        TRIM   VS$$DECIMAL             TO VS$$DECIMAL
+        APPEND VS$$DECIMAL "00"
+        LEFT   VS$$DECIMAL             TO VS$$DECIMAL 2
+        FOR VI$$POSICAO FROM 1 TO 22 STEP 3
+            MID VS$$INTEIRO TO VS$$PEDACO 3 VI$$POSICAO
+            IF  VS$$PEDACO NE "000" BEGIN
+                IF  VS$$EXTENSO NE ""  BEGIN
+                    TRIM   VS$$EXTENSO TO VS$$EXTENSO
+                    APPEND VS$$EXTENSO ", "
+                END
+                IF  VS$$PEDACO EQ "001" APPEND VS$$EXTENSO "UM "
+                ELSE BEGIN
+                    IF  VS$$PEDACO EQ "100" APPEND VS$$EXTENSO "CEM "
+                    ELSE BEGIN
+                        LEFT   VS$$PEDACO                TO VI$$POSIT 1
+                        TRADUZ VI$$POSIT VS$$CENTENA
+                        RIGHT  VS$$PEDACO                TO VI$$POSIT 2
+                        IF  VI$$POSIT LT 20 BEGIN
+                            IF  VI$$POSIT LT 10 BEGIN
+                                IF  VI$$POSIT NE 0 IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                                TRADUZ VI$$POSIT VS$$UNIDADE
+                            END
+                            ELSE BEGIN
+                                MOVE   (VI$$POSIT-9)           TO VI$$POSIT
+                                IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                                TRADUZ VI$$POSIT VS$$DEZENAX
+                            END
+                        END
+                        ELSE BEGIN
+                            MOVE  (INTEGER(VI$$POSIT/10))  TO VI$$POSIT
+                            IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                            MOVE  (VI$$POSIT-1)            TO VI$$POSIT
+                            TRADUZ VI$$POSIT VS$$DEZENAY
+                            RIGHT  VS$$PEDACO              TO VI$$POSIT 1
+                            IF  VI$$POSIT NE 0 IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                            TRADUZ VI$$POSIT VS$$UNIDADE
+                        END
+                    END
+                END
+                IF  VI$$POSICAO LE 19 BEGIN
+                    MOVE  (VI$$POSICAO-1/3)      TO  VI$$POSIT
+                    IF  VS$$PEDACO NE "001" TRADUZ VI$$POSIT VS$$MILHARS
+                    ELSE                    TRADUZ VI$$POSIT VS$$MILHAR
+                END
+            END
+        LOOP
+        IF  (REAL(VS$$INTEIRO)) GT 0 BEGIN
+            IF  (REAL(VS$$INTEIRO)) GT 1   APPEND VS$$EXTENSO "CRUZEIROS REAIS "
+            ELSE                           APPEND VS$$EXTENSO "CRUZEIRO REAL "
+        END
+
+        IF  VS$$DECIMAL NE "00" BEGIN
+            MOVE VS$$DECIMAL         TO VI$$POSIT
+            IF  VI$$POSIT LT 20 BEGIN
+                IF  VI$$POSIT LT 10 BEGIN
+                    IF  VI$$POSIT NE 0 IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                    TRADUZ VI$$POSIT VS$$UNIDADE
+                END
+                ELSE BEGIN
+                    MOVE   (VI$$POSIT-9)           TO VI$$POSIT
+                    IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                    TRADUZ VI$$POSIT VS$$DEZENAX
+                END
+            END
+            ELSE BEGIN
+                MOVE  (INTEGER(VI$$POSIT/10))  TO VI$$POSIT
+                IF  VI$$POSIT NE 0 IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "  //
+                MOVE  (VI$$POSIT-1)            TO VI$$POSIT
+                TRADUZ VI$$POSIT VS$$DEZENAY
+                RIGHT  VS$$DECIMAL             TO VI$$POSIT 1
+                IF  VI$$POSIT NE 0 IF  VS$$EXTENSO NE "" APPEND VS$$EXTENSO "E "
+                TRADUZ VI$$POSIT VS$$UNIDADE
+            END
+            IF  VS$$DECIMAL GT 1 APPEND VS$$EXTENSO  "CENTAVOS"
+            ELSE                 APPEND VS$$EXTENSO  "CENTAVO"
+        END
+
+        MOVE VS$$EXTENSO   TO !3
+#ENDCOMMAND
+

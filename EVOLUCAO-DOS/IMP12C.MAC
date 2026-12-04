@@ -1,0 +1,24 @@
+#COMMAND IMP12C
+#REM
+#REM ллллллллллллллллллл CONFIGURANDO IMPRESSORA 12CPI C лллллллллллллллллллллл
+#REM
+STRING BEEP REDUZ REDUZ12 S
+CHARACTER 7 TO BEEP
+#REM
+#REM ллллллллллллллллллллллл REDUZINDO EM 12CPI ллллллллллллллллллллллллллллллл
+#REM
+CHARACTER 27 TO REDUZ
+#REM
+#REM ллллллллллллллллллллллл CONDENCANDO IMPRESSORA ллллллллллллллллллллллллллл
+#REM
+CHARACTER 15 TO REDUZ12
+APPEND REDUZ 'M'
+WRITE BEEP
+WRITE BEEP
+WRITE REDUZ
+WRITE REDUZ12
+#REM
+#REM ллллллллллллллллллллллллллл FINAL DA MACRO ллллллллллллллллллллллллллллллл
+#REM
+#ENDCOMMAND
+

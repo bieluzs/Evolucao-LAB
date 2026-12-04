@@ -1,0 +1,50 @@
+//-------------------> Comando LEAP_YEAR_CALC <-------------------------\\
+//                                                                      \\
+// Sintaxe : LEAP_YEAR_CALC Data1 FROM Data2 TO Var                     \\
+//                                                                      \\
+// Onde    : Data1         = Data Inicial                               \\
+//         : Data2         = Data Final                                 \\
+//         : Var           = Diferenca em dias correta.                 \\
+//                                                                      \\
+//----------------------------------------------------------------------\\
+#COMMAND LEAP_YEAR_CALC R#L "FROM" R#L "TO" R#L
+      #IFDEF D$DATA1
+      #ELSE
+         DATE D$DATA1 D$DATA2 D$DATA
+         INTEGER N$DIAS N$ANO1 N$ANO2 N$RESTO N$ANO
+         STRING S$ANO 4 DS$DATA
+      #ENDIF
+
+      MOVE !1 TO DS$DATA
+      MID DS$DATA TO S$ANO 4 7
+      MOVE (LENGTH(S$ANO)) TO S$ANO
+      IF S$ANO LT 3 INSERT "19" IN DS$DATA AT 7
+      MID DS$DATA TO N$ANO1 4 7
+      MOVE DS$DATA TO D$DATA1
+
+      MOVE !3 TO DS$DATA
+      MID DS$DATA TO S$ANO 4 7
+      MOVE (LENGTH(S$ANO)) TO S$ANO
+      IF S$ANO LT 3 INSERT "19" IN DS$DATA AT 7
+      MID DS$DATA TO N$ANO2 4 7
+      MOVE DS$DATA TO D$DATA2
+
+      MOVE (D$DATA2 - D$DATA1) TO N$DIAS
+
+      RIGHT N$ANO1 TO S$ANO 2
+      IF  S$ANO NE "00" BEGIN
+          LEFT N$ANO1 TO S$ANO 2
+          CALC (S$ANO +1) TO S$ANO
+          MOVE  S$ANO TO N$ANO1
+          APPEND N$ANO1 "00"
+      END
+
+      FOR N$ANO FROM N$ANO1 TO N$ANO2 STEP 100
+          MOD 400 FROM N$ANO TO N$RESTO
+          IF N$RESTO NE 0 MOVE (N$DIAS - 1) TO N$DIAS
+      LOOP
+
+      MOVE N$DIAS TO !5
+
+#ENDCOMMAND
+

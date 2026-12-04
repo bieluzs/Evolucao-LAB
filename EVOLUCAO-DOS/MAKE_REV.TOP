@@ -1,0 +1,31 @@
+#REM ** MAKE_REVERSE Make fileds reverse permanently
+#REM :  MAKE_REVERSE  <window1> <window2> ... <window9>
+#COMMAND MAKE_REVERSE R
+  SCREENMODE 96 ON
+  MOVE !1 TO !1
+  #IF !0>1
+    MOVE !2 TO !2
+  #ENDIF
+  #IF !0>2
+    MOVE !3 TO !3
+  #ENDIF
+  #IF !0>3
+    MOVE !4 TO !4
+  #ENDIF
+  #IF !0>4
+    MOVE !5 TO !5
+  #ENDIF
+  #IF !0>5
+    MOVE !6 TO !6
+  #ENDIF
+  #IF !0>6
+    MOVE !7 TO !7
+  #ENDIF
+  #IF !0>7
+    MOVE !8 TO !8
+  #ENDIF
+  #IF !0>8
+    MOVE !9 TO !9
+  #ENDIF
+  SCREENMODE 1 OFF
+#ENDCOMMAND

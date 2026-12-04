@@ -1,0 +1,11 @@
+#COMMAND REMOVE_CHAR R .
+         REPEAT
+            REMOVE "." FROM !1
+         UNTIL [NOT FOUND]
+         REPEAT
+            REMOVE "-" FROM !1
+         UNTIL [NOT FOUND]
+         REPEAT
+            REMOVE "/" FROM !1
+         UNTIL [NOT FOUND]
+#ENDCOMMAND

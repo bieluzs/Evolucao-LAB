@@ -1,0 +1,41 @@
+// Sintaxe do macro comando INKEY_TIME
+//
+// INKEY_TIME JANELA MINUTOS
+//
+// Onde : JANELA 'e a janela que recebera
+//        o primeiro caractere digitado.
+//
+//        MINUTOS 'e a quantidade de minutos
+//        de espera se nada for digitado
+//        para abortar o programa
+//
+// Este macro comando deve ser usado dentro do
+// programa no local que fica parado mais
+// tempo a espera de teclado.
+#COMMAND INKEY_TIME
+   #IFDEF VI$DATA
+   #ELSE
+      DATE    VD$DATA
+      STRING  VS$ENT 2  VS$WDOW
+      INTEGER VI$HORA   VI$MIN     VI$MINI
+   #ENDIF
+   SYSDATE VD$DATA VI$HORA VI$MIN
+   MOVE ((VI$HORA*60)+VI$MIN) TO VI$MINI
+
+   MOVE !1 TO VS$WDOW
+   MOVE 0  TO TERMCHAR
+
+   REPEAT
+      INKEY$ VS$ENT
+      IF TERMCHAR GT 31 IF TERMCHAR LT 127 BEGIN
+         APPEND VS$WDOW VS$ENT
+         MOVE VS$WDOW TO !1
+      END
+      ELSE BEGIN
+        SYSDATE VD$DATA VI$HORA VI$MIN
+        IF (((VI$HORA*60)+VI$MIN)-VI$MINI) GE !2 ABORT
+     END
+  UNTIL TERMCHAR GT 0
+
+IF (LENGTH(!1)) GT 0 MOVE 2 TO CURSOR_SET
+#ENDCOMMAND

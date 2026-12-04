@@ -1,0 +1,43 @@
+//-----------------> Comando SYSDATA <---------------------------\\
+//                                                               \\
+// Sintaxe : SYSDATA Data Hora Minuto Segundo                    \\
+//                                                               \\
+// Onde    : Data    = variavel para a data                      \\
+//         : Hora    = variavel para as horas                    \\
+//         : Minuto  = variavel para os minutos                  \\
+//         : Segundo = variavel para os segundos                 \\
+//                                                               \\
+//---------------------------------------------------------------\\
+#COMMAND SYSDATA #RCUGL #CUGLED #CUGLED #CUGLED .
+    !A [] $2C9 !1
+    #IF (!0>1)
+        #IFTYPE !2 S
+            #IFDEF VI$HORA
+            #ELSE
+              INTEGER VI$HORA
+            #ENDIF
+            MOVE STRLEN TO VI$HORA
+            RIGHT (VI$HORA + 100) TO !2 2
+        #ELSE
+            SYS$CHK STRLEN !2
+        #ENDIF
+        #IF (!0>2)
+            SYS$CHK STRMARK !3
+            #IF (!0>3)
+                SYS$CHK |VI37 !4
+            #ENDIF
+        #ENDIF
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND SYS$CHK #UGLD #UGLRECD .
+    #IFTYPE !2 S
+        RIGHT (!1 + 100) TO !2 2
+    #ELSE
+        #IFCLASS !2 W
+            PRINT !1 TO !2  {FILL="0"}
+        #ELSE
+            MOVE !1 TO !2
+        #ENDIF
+    #ENDIF
+#ENDCOMMAND

@@ -1,0 +1,45 @@
+// ---------------------< Comando FATORIAL >------------------------//
+//
+//     Sintaxe:
+//                FATORIAL Arg1 TO Arg2
+//
+//                ONDE: Arg1 numero do qual deseja o FATORIAL
+//                      Arg2 o    RESULTADO
+//
+//     Observacoes: O tipo do Arg2 limita a FATORIAL:
+//                     . Se Arg2 e' Inteiro, o limite de Arg1 = 12
+//                     . Se Arg2 e' Numerico, o limite de Arg1 = 16
+//                     . Se Arg2 e' Real, o limite de Arg1 = 170
+//
+//
+#COMMAND FATORIAL #%ROBLGS "TO" E#OBLCGUR .
+    #IFDEF I$$INTEIRO
+    #ELSE
+         INTEGER I$$INTEIRO
+    #ENDIF
+    #IFDEF R$$REAL
+    #ELSE
+         REAL    R$$REAL
+    #ENDIF
+    MOVE    0           TO R$$REAL
+           INDICATE ERR AS !1                 LT 0
+    [~ERR] INDICATE ERR AS (!1-(INTEGER(!1))) NE 0
+    #IFTYPE !3 "ID"
+        [~ERR] INDICATE ERR AS !1             GT 12
+    #ELSE
+        #IFTYPE !3 "N"
+            [~ERR] INDICATE ERR AS !1         GT 16
+        #ELSE
+            [~ERR] INDICATE ERR AS !1         GT 170
+        #ENDIF
+    #ENDIF
+
+    [ ERR] ERROR 17
+    [~ERR] BEGIN
+           MOVE     1  TO R$$REAL
+           FOR I$$INTEIRO FROM 2 TO !1
+               CALC  (R$$REAL*I$$INTEIRO) TO R$$REAL
+           LOOP
+    END
+    MOVE   R$$REAL     TO !3
+#ENDCOMMAND

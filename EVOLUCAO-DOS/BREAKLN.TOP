@@ -1,0 +1,43 @@
+
+//--------------------------> Comando BREAKLN <-------------------------\\
+//                                                                      \\
+// Sintaxe : BREAKLN String Origem LEN Tamanho TO Destino1 Destino2 ... \\
+//                                                                      \\
+// Onde    : String Origem = Variavel que deseja dividir.               \\
+//         : Tamanho       = Tamanho de cada divisao.                   \\
+//         : Destino1...   = Variaveis que receberao a divisao.         \\
+//                                                                      \\
+//----------------------------------------------------------------------\\
+
+#COMMAND BREAKLN LGNDIE#OBU "LEN" GSD#OBLU "TO" CGNIE#OBLR
+        #IFDEF VS$AUX1
+        #ELSE
+                STRING VS$AUX1 255
+                INTEGER VI$TAM1 VI$TAM2
+        #ENDIF
+
+        MOVE !1 TO VS$AUX1
+        BREAK$LN !3 !4 !5 !6 !7 !8 !9
+#ENDCOMMAND
+
+#COMMAND BREAK$LN GSD#OBLU "TO" CGNIE#OBLR
+        IF (LENGTH(VS$AUX1)) LE !1 BEGIN
+            MOVE VS$AUX1 TO !3
+            MOVE "" TO VS$AUX1
+        END
+        ELSE BEGIN
+            POS_CHAR " " IN VS$AUX1 BEFORE !1 TO VI$TAM1
+            POS_CHAR " " IN VS$AUX1 AFTER  !1 TO VI$TAM2
+
+            IF VI$TAM1 EQ !1 LEFT VS$AUX1 TO !3 !1
+            ELSE IF VI$TAM2 EQ (!1+1) LEFT VS$AUX1 TO !3 !1
+            ELSE LEFT VS$AUX1 TO !3 VI$TAM1
+        END
+        #IF (!0>3)
+                REPLACE !3 IN VS$AUX1 WITH ""
+                trim vs$aux1 to vs$aux1
+                BREAK$LN !1 !2 !4 !5 !6 !7 !8 !9
+        #ENDIF
+        INDICATE ERR AS VS$AUX1 NE ""
+#ENDCOMMAND
+

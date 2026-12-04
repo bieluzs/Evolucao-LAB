@@ -1,0 +1,25 @@
+//--------------------------> Comando RESTORE <-------------------------\\
+//                                                                      \\
+// Sintaxe : RESTORE Janela TO Destino                                  \\
+//                                                                      \\
+// Onde    : Janela        = Janela numerica a ser restaurada           \\
+//         : Destino       = Variavel que recebera o valor.             \\
+//                                                                      \\
+//----------------------------------------------------------------------\\
+#COMMAND RESTORE #GIDSECFL "TO" #GDECL .
+    #IFDEF VS$RESTORE1
+    #ELSE
+        STRING VS$RESTORE1
+    #ENDIF
+
+    MOVESTR !1 TO VS$RESTORE1
+    REPEAT
+       REPLACE "." IN VS$RESTORE1 WITH ""
+    UNTIL [~FOUND]
+    REPEAT
+       REPLACE "," IN VS$RESTORE1 WITH "."
+    UNTIL [~FOUND]
+    MOVESTR VS$RESTORE1 TO !3
+    MOVE !3             TO !3
+#ENDCOMMAND
+

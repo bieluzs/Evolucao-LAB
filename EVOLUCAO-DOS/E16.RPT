@@ -1,0 +1,50 @@
+/HEADER
+
+       RELATORIO DE POSICAO DE PAGAMENTOS POR CLIENTE
+
+       DATA DE EMISSAO DO RELATORIO: __/__/____
+                                       
+ 
+HISTORICO                                    VENCTO       VALOR   PAGAMENTO                 
+/BODY RESIDENT
+________________________________________ 
+________________________________________  __/__/____  __,___.__  __/__/____   
+
+
+/TOTAL
+/SELECTION
+
+RELATORIO DE POSICAO DE PAGAMENTOS POR CLIENTE
+                                       
+ 
+Selecione o Codigo do Cliente igual a _______.
+
+Selecione a Data de Hoje p/ emissao do Relatorio __/__/____
+/*
+OPEN E1
+OPEN E10
+OPEN E9 INDEX.1
+OUTFILE //////"CON:
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  accept selection.2
+REPORT E9 BY INDEX.6 BREAK E9.VENC
+RELATE E9
+             INDICATE SELECT AS E1.RECNUM EQ SELECTION.1
+SECTION HEADER
+	MOVE SELECTION.2 TO HEADER.1
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E1.NOME
+        PRINT E10.DESC
+        PRINT E9.VENC
+        PRINT E9.VALORV
+        PRINT E9.DATAPG
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+/////PAUSE
+ABORT
+

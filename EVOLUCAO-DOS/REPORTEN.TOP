@@ -1,0 +1,159 @@
+#COMMAND N_REPORTEND                      // end of REPORT
+
+  #IFDEF RPT.FOOTER
+  #ELSE
+     #IFDEF RPT.FOOTER_COMPLETE
+        RETURN
+        RPT.FOOTER:
+        GOSUB RPT.FOOTER_COMPLETE
+     #ENDIF
+  #ENDIF
+
+  #IFDEF RPT.FOOTERI
+  #ELSE
+     RPT.FOOTERI:
+     MOVE 0 TO FOOTER.LINE
+  #ENDIF
+
+  MAKEDEF$ RPT.HEADER RPT.SELECTION RPT.BODY RPT.TOTAL RPT.FOOTER RPT.FOOTER_COMPLETE
+
+  #SET X$ 0
+  BREAK$T3
+  // RETURN
+  !A [] $43 |CI0
+  #IFDEF RPT.KEYPRESS
+  #ELSE
+    RPT.KEYPRESS:
+    REPEAT             // CLEAR KEYBOARD BUFFER
+    KEYCHECK LOOP
+    // STRING AKEY$ 1
+    #IFDEF AKEY$
+    #ELSE
+      #STR V$ 1
+      #REPLACE AKEY$ |VS!v
+    #ENDIF
+        //     SHOWLN 'UMA tecla foi pressionada !'
+        !A [] $142 |CS'UMA tecla foi pressionada !'
+        !A [] $143
+        //     SHOW   'Voce deseja interromper o relatorio (S/N) ? '
+        !A [] $142 |CS'Voce deseja interromper o relatorio (S/N) ? '
+        // INKEY AKEY$
+        !A [] $147 AKEY$
+        !A [] $141 AKEY$
+        // IF NOT AKEY$ IN 'Ss' RETURN RPT.LOOP
+        INDCT$AS SELECT AS AKEY$ IN 'Ss'
+    [~ SELECT] RETURN RPT.LOOP
+    RETURN END$OF$REPORT  // Necessary to pop stack
+  #ENDIF
+  END$OF$REPORT:
+
+//------------------- Trocado por Ivan ------------------------\\
+  !A [] $42 RPT.FOOTER_COMPLETE
+  !A [] $42 RPT.FOOTER
+
+#ENDCOMMAND
+
+
+#COMMAND N_SECTION RT #LGU .
+    #IFSAME !1 SELECTION                 // SELECTION is null SECTION
+    #ELSE
+       // RETURN                                 // RETURN from last routine
+       !A [] $43 |CI0
+
+       #IFDEF FOOTER.LINE
+       #ELSE
+          INTEGER FOOTER.LINE CONT_RPT_
+       #ENDIF
+
+       #IFSAME !1 FOOTER
+           RPT.FOOTERI:
+           #IFDEF !2
+               MOVE !2 TO FOOTER.LINE
+           #ELSE
+               #CHECK FOOTER.N U
+               #IFDEF FOOTER.LINES
+                  MOVE FOOTER.LINES TO FOOTER.LINE
+               #ENDIF
+           #ENDIF
+           RETURN
+        #ENDIF
+
+        RPT.!1:                           // label SECTION
+
+        #IFSAME !1 FOOTER
+           MOVE LINECOUNT TO CONT_RPT_
+           #IFDEF RPT.FOOTER_COMPLETE
+              !A [] $042 RPT.FOOTER_COMPLETE
+           #ELSE
+              !A [] $042 |CL0             //GOSUB RPT.FOOTER_COMPLETE
+              #FREF RPT.FOOTER_COMPLETE !a
+           #ENDIF
+           IF LINECOUNT EQ CONT_RPT_ BEGIN
+              WHILE LINECOUNT LT (PAGEEND - FOOTER.LINE)
+                 WRITELN
+              END
+           END
+        #ENDIF
+
+
+        #IFSAME !1 FOOTER_COMPLETE
+           WHILE LINECOUNT LT (PAGEEND - FOOTER.LINE)
+               MOVE LINECOUNT TO CONT_RPT_
+               !A [] $042 |CL0
+               #FREF RPT.FOOTER_COMPLETI !a
+           IF CONT_RPT_ NE LINECOUNT END
+           IF CONT_RPT_ EQ LINECOUNT BEGIN
+              WHILE LINECOUNT LT (PAGEEND - FOOTER.LINE)
+                 WRITELN
+              END
+           END
+           RETURN
+           RPT.FOOTER_COMPLETI:
+        #ENDIF
+
+        #IFSAME !1 HEADER
+        #ELSE
+           #IFSAME !1 FOOTER_COMPLETE
+           #ELSE
+              #IFSAME !1 FOOTER
+              #ELSE
+                 #IFDEF !1.LINES
+                 #ELSE
+                    INTEGER !.LINES
+                    #CHECK !2 U
+                    MOVE !2 TO !.LINES
+                 #ENDIF
+                 #IFDEF RPT.FOOTERI
+                     !A [FIRSTREC] $42 RPT.FOOTERI
+                 #ELSE
+                     !A [FIRSTREC] $042 |CL0
+                     #FREF RPT.FOOTERI !a
+                 #ENDIF
+                 #IF !0>1
+                     INDICATE PAGEBREAK AS LINECOUNT GT (PAGEEND-FOOTER.LINE-!2)
+                 #ELSE
+                     INDICATE PAGEBREAK AS LINECOUNT GT (PAGEEND-FOOTER.LINE-!1.LINES)
+                 #ENDIF
+                 //[PAGEBREAK][~ FIRSTREC] GOSUB RPT.FOOTER
+                 #IFDEF RPT.FOOTER
+                     !A [PAGEBREAK ~FIRSTREC] $42 RPT.FOOTER
+                 #ELSE
+                     !A [PAGEBREAK ~FIRSTREC] $042 |CL0
+                     #FREF RPT.FOOTER !a
+                 #ENDIF
+                 #IF !0>1
+                     !A [] $203 !2 |CI0
+                 #ELSE
+                     !A [] $203 !1.LINES |CI0     // PAGECHECK !1.LINES
+                 #ENDIF
+                 !A [PAGEBREAK] $042 NEWPAGE  //[PAGEBREAK] GOSUB NEWPAGE
+              #ENDIF
+           #ENDIF
+        #ENDIF
+        // AUTOPAGE !1                         // start default page
+        #IFDEF !1.N
+           #SET F$ !1.N
+           #SET E$ 0
+        #ENDIF
+    #ENDIF
+#ENDCOMMAND

@@ -1,0 +1,4 @@
+
+#COMMAND GETENV R "TO" CR .
+   !A [] $2CF !1 !3
+#ENDCOMMAND

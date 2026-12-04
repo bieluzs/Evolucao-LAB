@@ -1,0 +1,37 @@
+// Sintaxe ==>  LOWERCASE [STRING]  Converte a string de maiuscula p/ minuscula
+//
+//              LOWERCASE [ORIGEM] TO [DESTINO] Converte conteudo da origem em
+//                                              maiuscula p/ destino em
+//                                              minuscula
+//
+//
+//    POR FLAVIO E MARCIA 04/09/90
+//
+
+#COMMAND LOWERCASE CGNDIE#OBLRU "TO""" CGNDIE#OBLU
+    #IFDEF VS$LOWER
+    #ELSE
+        STRING VS$LOWER 26 VS$UPPER 26 VS$LL 1 VS$LU VS$STRING 255
+        INTEGER VI$COUNT
+        MOVE "abcdefghijklmnopqrstuvwxyz" TO VS$LOWER
+        UPPERCASE VS$LOWER                TO VS$UPPER
+    #ENDIF
+
+    MOVE !1 TO VS$STRING
+
+    FOR VI$COUNT FROM 1 TO (LENGTH(VS$UPPER))
+        MID VS$UPPER TO VS$LU 1 VI$COUNT
+        MID VS$LOWER TO VS$LL 1 VI$COUNT
+        REPEAT
+            REPLACE VS$LU IN VS$STRING WITH VS$LL
+        UNTIL [~FOUND]
+    LOOP
+
+    #IF (!0>1)
+        MOVE VS$STRING TO !3
+    #ELSE
+        MOVE VS$STRING TO !1
+    #ENDIF
+#ENDCOMMAND
+
+

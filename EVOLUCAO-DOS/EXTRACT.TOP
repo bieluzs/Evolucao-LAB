@@ -1,0 +1,34 @@
+//     *********    EXTRACT   *********
+//
+// Sintaxe : EXTRACT variavel "TO" destino "N" "A"
+//
+// Onde    : var = nome da variavel origem  (deve ser do tipo string)
+//       destino = nove da varivel  destino (deve ser do tipo string)
+//       selecao = N (p/ dados numericos) A (p/ dados Alfabeticos)
+//
+// Exemplo: EXTRACT VAR1 TO VAR2 "A"
+//          EXTRACT VAR3 TO VAR4 "N"
+//
+#COMMAND EXTRACT RUD#OGN "TO" RN "N""A" .
+#IFDEF TIRA$CHA
+#ELSE
+  STRING  TIRA$CHA  255
+  INTEGER TIRA$LEN
+  STRING  TIRA$POS 1
+#ENDIF
+!A [] $080 !1 TIRA$CHA
+MOVE (LENGTH(!1)) TO TIRA$LEN
+!A [] $082 |CI1 STRLEN
+MOVE ""  TO TIRA$CHA
+FOR STRMARK FROM 1 TO TIRA$LEN
+    !A [] $245 !1 TIRA$POS
+    INDICATE _NUM AS TIRA$POS IN "0123456789"
+    #IFSAME !4 N
+        [    _NUM] APPEND TIRA$CHA TIRA$POS
+    #ELSE
+        [NOT _NUM] APPEND TIRA$CHA TIRA$POS
+    #ENDIF
+LOOP
+MOVE TIRA$CHA TO !3
+#ENDCOMMAND
+

@@ -1,0 +1,24 @@
+//--------------------------> COMANDO RTRIM <-------------------------\\
+//                                                                    \\
+// Sintaxe : RTRIM str_origem TO str_destino                          \\
+//                                                                    \\
+// Onde    : str_origem  = string origem                      : STR1  \\
+//                                                                    \\
+//           str_destino = string destino                     : STR2  \\
+//                                                                    \\
+//                                                                    \\
+// Exemplo : RTRIM STR1 TO STR2                                       \\
+//                                                                    \\
+//                                                                    \\
+#COMMAND RTRIM R "TO" R .
+   #IFDEF STR_1$
+   #ELSE
+      STRING STR_1$
+   #ENDIFR
+   MOVE !1 TO !3
+   REPEAT
+      RIGHT !3     TO STR_1$ 1
+      INDICATE FOUND AS STR_1$ EQ " "
+      [FOUND] LEFT !3 TO !3 (LENGTH (!3) - 1)
+   [FOUND] LOOP
+#ENDCOMMAND

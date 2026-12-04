@@ -1,0 +1,70 @@
+/HEADER
+                   EVOLUCAO - LABORATORIO DE PROTESE DENTARIA
+                   RUA
+                   CENTRO - ANDRADAS/MG
+
+
+          LIVRO CAIXA DO PERIODO DE: __/__/____  ate __/__/____ 
+                                                                    1 - Entr.  
+                                                                    2 - Saida  
++-----------------------------------------------------------------------------+ 
+|  DATA    | DESCRICAO                           | SALDO  | VALOR |CD| SALDO  |
++-----------------------------------------------------------------------------+ 
+/BODY RESIDENT
+|__/__/____|_____________________________________|        |       |  |        | 
+|          |_____________________________________|_,___.__|_,__.__|__|_,___.__|
+/TOTAL
+/SELECTION
+°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°
+°°ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿°°
+°°³                                                                         ³°°
+°°³                                                                         ³°°
+°°³                   RELATORIO DE CAIXA                                    ³°°
+°°³                                                                         ³°°
+°°³                                                                         ³°°
+°°³             Extrato a ser emitido  de  : __/__/____                     ³°°
+°°³                                                                         ³°°
+°°³                                    ate : __/__/____                     ³°°
+°°³                                                                         ³°°
+°°³                                                                         ³°°
+°°³             SALDO ANTERIOR:  __,___.__                                  ³°°
+°°ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ°°
+°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°°
+/*
+NUMBER SALDO SALDOANT
+OPEN E17 
+OUTFILE //////"CON:
+MOVE 63 TO PAGEEND
+   page selection
+   accept selection.1
+   accept selection.2
+   accept selection.3
+            report E17 by index.1 break E17.data
+[   select] indicate select as E17.data ge selection.1
+[   select] indicate select as E17.data le selection.2
+SECTION HEADER
+	PRINT SELECTION.1
+	PRINT SELECTION.2
+        OUTPUT HEADER
+SECTION BODY
+        PRINT E17.DATA
+        PRINT E17.DESC1
+        PRINT E17.DESC2
+	MOVE SELECTION.3 TO SALDOANT
+	PRINT SALDOANT
+        PRINT E17.VALOR
+        PRINT E17.COD
+	if E17.COD eq "1" calc (saldoant + E17.VALOR) to saldo
+	if E17.COD eq "2" calc (saldoant - E17.VALOR) to saldo
+	Print saldo
+	move saldo to selection.3
+///	PAUSE
+	save E17 
+        OUTPUT BODY
+SECTION TOTAL
+        OUTPUT TOTAL
+REPORTEND
+FORMFEED
+////PAUSE
+ABORT
+

@@ -1,0 +1,3258 @@
+#REM  DataFlex standard MACROs, copyright (c) 1986,87 Data Access Corporation
+#REM  ALL RIGHTS RESERVED.
+#REM  THIS IS THE FILE THAT DEFINES THE COMMANDS IN DATAFLEX VERSION 2.3.
+#REM  IT MUST BE PACKed INTO FLEX.CFL WITH THE COMMAND "DFPACK FMAC"
+
+#REM  GENERAL FORMAT OF AN ICODE LINE:
+
+#REM  !A [] $000 ARG1 ARG2
+#REM  !A Generates the next line number
+#REM  [] is a place holder for the indicators
+#REM  $000 is a hex number that calls the appropriate 'C' routine
+#REM  arg1, arg2 - two arguments of any type/class
+#REM		   can be passed to the routine.
+
+#REM  THE FOLLOWING ARE THE COMPILE-TIME VARIABLES USED
+#REM  UPPERCASE WILL AUTO-INCREMENT (FIRST);
+#REM  LOWER CASE WILL NOT.  THEN SUBSTITUTE TO AN INTEGER VALUE.
+
+#REM  !A - Next line number
+#REM  !B - Reserved
+#REM  !C - Next indicator number
+#REM  !D - Next integer number
+#REM  !E - Autopage, window #
+#REM  !F - Autopage, page #
+#REM  G,H,I,J,K,L,M - You may use these
+#REM  !N - Static nesting level
+#REM  !O - Reserved
+#REM  !P - Used by report
+#REM  !Q - Low level temporary
+#REM  !R - Static structure number (Begin/End)
+#REM  !S - Temporary used by end/loop/until
+#REM  !T,!U - Reserved
+#REM  !V - Next variable number.
+#REM  !W - Reserved
+#REM  !X - Temporary for enter & report - file numbers.
+#REM  !Y - Temporary for keyproc
+#REM  !Z - Reserved
+
+#REM Type checking in command args use negative logic and
+#REM conform to the following :
+
+#REM C - Constant	   V - Memory variable
+#REM F - File element	   G - Group
+#REM W - Window
+#REM S - String 	   E - Expression
+#REM N - Number 	   L - Label
+#REM D - Date		   O - Group options
+#REM I - Integer	   B - Group indicators
+#REM # - Indicator	   . - No more arguments
+#REM X - Not an indicator  R - Argument required
+#REM T - Error if typed    $ - Changes window to string
+#REM U - Error if untyped  "constant" - Must be constant
+
+#REM Example: #COMMAND EXAMPLE SND means arg1 cannot be string,number,or date
+
+#COMMAND ABORT &.
+  !A [] $040
+#ENDCOMMAND
+
+#COMMAND ACCEPT #L #L #LUC #LULWFC .
+  #SET Q$ !0
+  #IF !q=0
+    AUTO2$ ACCEPT PAGE!f
+  #ELSE
+    #IF !q=1
+      #IFCLASS !1 "G"
+	AUTO2$ ACCEPT PAGE!f !1
+      #ELSE
+	#CHECK !1 _CVFG#L
+	!A [] $1C1 !1 |CI0
+      #ENDIF
+    #ELSE
+      #IF !q=2
+	#IFCLASS !2 "G"
+	  #FORMAT !1 !2
+	  #CHECK !1 _CVFG#L
+	  !A [] $1C1 !1 |CI0
+	#ELSE
+	  AUTO2$ ACCEPT PAGE!f TO !2
+	#ENDIF
+      #ELSE
+	#IF !q>2
+	  #IFCLASS !3 "G"
+	    AUTO2$ ACCEPT PAGE!f TO !2 !3
+	  #ELSE
+	    #IFCLASS !4 "G"
+	      #FORMAT !1 !4
+	    #ENDIF
+	    #CHECK !1 _CVFG#L
+	    #CHECK !2 "TO"
+	    !A [] $1C1 !1 !3
+	  #ENDIF
+	#ENDIF
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND APPEND #LGULC$ #LGULR$
+  !A [] $243 !1 !2
+  #IF !0>2
+    APPEND !1 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND ASCII &#GRLU "TO" #UGRLC .
+  !A [] $247 !1 !3
+#ENDCOMMAND
+
+#COMMAND ATTACH CVWR#LGR
+  #IFDEF !1
+    !A [] $C5 !1
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $C5 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    ATTACH !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#REM  The AUTO commands are used internally to generate the
+#REM  next AUTOPAGE window number at compile time.
+
+#COMMAND AUTO2$
+  !1 !2.!E !3 !4 !5
+  #CHECK !2.!e _RUCVF#L
+#ENDCOMMAND
+
+#COMMAND AUTO3$
+  !1 !2 !3.!E !4 !5
+  #CHECK !3.!e _RUCVF#L
+#ENDCOMMAND
+
+#COMMAND AUTO4$
+  !1 !2 !3 !4.!E !5
+  #CHECK !4.!e _RUCVF#L
+#ENDCOMMAND
+
+#COMMAND AUTOPAGE &T %USNVL# .
+  #CHECK !1.N _WFVSG#LU
+  #SET F$ !1.N
+  #SET E$ !2
+  #IF !e>0
+    #SET E$ !e-1
+  #ENDIF
+#ENDCOMMAND
+
+#REM BACKFIELD can only be used in a KEY PROCedure. It returns to the
+#REM window (COMMAND) PRIOR to the one that called it.
+
+#COMMAND BACKFIELD &.
+  !A [] $288
+#ENDCOMMAND
+
+#COMMAND BEGIN &.
+  #SET N$ !N
+  #PUSH !R
+  #XPUSH !n $INIT  // Init IF/ELSE stack at this nesting level.
+  #IFIND //INCLUDE JUMPS IF INDICATORS ON LINE.
+    // GOTO BEGIN$!r
+    !A [] $041 |CI0
+    #FREF BEGIN$!r !a
+    #$ !A 0 0 0 $041 |CL0
+    #FREF END$!r !a
+    #ENDIF
+  #$ BEGIN$!r:
+#ENDCOMMAND
+
+#COMMAND BLANKFORM &%CVFG#L  "THRU""THROUGH""" %CVFG#LU .
+  #IF !0>0
+    #IFDEF !1
+      !A [] $1C4 !1 !3
+    #ELSE
+      #CHECK !1.N _#RLGVU
+      !A [] $1C4 !1.N
+    #ENDIF
+  #ELSE
+    !A [] $1C4 |CI0
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAK$ 			// does breakpoint for all
+  #IF (!0>0)
+    BREAKPOINT |CI!P !1
+  #ENDIF
+  #IF (!0>1)
+    BREAK$ !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAK$DOWN R			// does gosub to break
+  #IF !x>0				  // sections from N to 0
+    #IF !0>1
+      // GOSUB !1!x
+      !A [] $42 |CL0
+      #FREF !1!x !a
+    #ELSE
+      //[!x] GOSUB !1!x
+      !A [!x] $42 |CL0
+      #FREF !1!x !a
+    #ENDIF
+  #ENDIF
+  #SET X$ !x-1
+  #IF !x>0
+    BREAK$DOWN !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAK$PRT			// prints all SUBHEADERs
+  #IF !x<!p				  // for page
+    #IFDEF !1!X.N
+      !A [~ !x] $202 !1!x.N  // OUTPUT
+    #ENDIF
+    BREAK$PRT !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAK$T3
+  #IF !x<!p				  // makes unused sections defined
+    MAKEDEF$ RPT.SUBHEADER!X RPT.SUBTOTAL!x
+    BREAK$T3
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAK$UP			// does GOSUB to break
+  #IF !x<!p				  // sections from 0 to N
+    #IF !0=1
+      //[!X] GOSUB !1!x
+      !A [!X] $42 |CL0
+      #FREF !1!x !a
+    #ELSE
+      // GOSUB !1!X
+      !A [] $42 |CL0
+      #FREF !1!X !a
+    #ENDIF
+    BREAK$UP !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND BREAKINIT  &.	// set up breakpoints for REPORT
+  !A [] $207
+#ENDCOMMAND
+
+#COMMAND BREAKPOINT &UVFW UCI	// test breakpoint and set indicators
+  !A [] $204 !1 !2
+#ENDCOMMAND
+
+#COMMAND CASE #LR
+    goto case$code!R
+    #POP S$
+    case$next!s:
+    #IFDEF lastif$!n
+    #ELSE
+	#REPLACE lastif$!n |!C
+    #ENDIF
+    #IFSAME !1 status
+	indct$status lastif$!n status !2
+    #ELSE
+	#IFCLASS !1 "G"
+	    !A [] $4020 !1 |GB[0] lastif$!n in$glany |3
+	#ELSE
+	    indct$as lastif$!n as !1 !2 !3
+	#ENDIF
+    #ENDIF
+    #PUSH !r
+    [ not lastif$!n ] goto case$next!r
+    case$code!r:
+#ENDCOMMAND
+
+#COMMAND CASEEND .
+    #POP Q$
+    #POP S$
+    #PUSH !s
+    #PUSH !q
+    goto cond$end!s
+#ENDCOMMAND
+
+#COMMAND CASEELSE .
+    #POP S$
+    case$next!s:
+    #PUSH !R
+#ENDCOMMAND
+
+#COMMAND CALCULATE &#ULG "TO" #UCLG .
+  #IFTYPE !3 "R"
+    !A [] $085 !1 !3 //MOVE REAL
+  #ELSE
+    //!A [] $081 !1 !3 //MOVE NUM
+    !A [] $086 !1 !3 //MOVE INDEPENDENTE
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND CGC_CHECK RUD#OGNI .
+#IFDEF POS$CHK
+#ELSE
+   INTEGER POS$CHK
+   INTEGER STACK$CHK
+   INTEGER STRCOUNT$CHK
+   INTEGER TOTAL$CHK
+   INTEGER UNUM$CHK
+   STRING  NUM$ 80
+   STRING  CHECK$DIG
+   STRING  TOTALSTR$CHK 2
+#ENDIF
+!A [] $086 !1 NUM$
+MOVE (LENGTH(!1)) TO POS$CHK
+IF POS$CHK GT 14 BEGIN
+     REPLACE "." IN NUM$ WITH ''
+     REPLACE "." IN NUM$ WITH ''
+     REPLACE "." IN NUM$ WITH ''
+     REPLACE "/" IN NUM$ WITH ''
+     REPLACE "-" IN NUM$ WITH ''
+END
+!A [] $086 |CI0 POS$CHK
+!A [] $086 |CS"" CHECK$DIG
+!A [] $086 |CS"" TOTALSTR$CHK
+FOR STACK$CHK FROM 5 TO 6
+     FOR STRCOUNT$CHK FROM STACK$CHK TO 2 DOWN 1
+	  !A [] $083 POS$CHK |CI0
+	  MID NUM$ TO UNUM$CHK 1 POS$CHK
+	  MOVE ((UNUM$CHK * STRCOUNT$CHK)+TOTAL$CHK) TO TOTAL$CHK
+     LOOP
+     FOR STRCOUNT$CHK FROM 9 TO 2 DOWN 1
+	  !A [] $083 POS$CHK |CI0
+	  MID NUM$ TO UNUM$CHK 1 POS$CHK
+	  MOVE ((UNUM$CHK * STRCOUNT$CHK)+TOTAL$CHK) TO TOTAL$CHK
+     LOOP
+     MOD 11 FROM (TOTAL$CHK*10) TO TOTAL$CHK
+     IF TOTAL$CHK GT 9 MOVE 0 TO TOTAL$CHK
+     !A [] $086 TOTAL$CHK TOTALSTR$CHK
+     !A [] $243 CHECK$DIG TOTALSTR$CHK
+     !A [] $086 |CS"" TOTALSTR$CHK
+     !A [] $086 |CI0 POS$CHK
+     !A [] $086 |CI0 TOTAL$CHK
+LOOP
+!A [] $082 |CN2 STRLEN
+!A [] $242 NUM$ TOTALSTR$CHK
+INDICATE ~ |127 AS TOTALSTR$CHK EQ CHECK$DIG
+#ENDCOMMAND
+
+#COMMAND CHAIN RNDEIG#L NDEG#L
+#SET Q$ 0
+#IFSAME !1 WAIT
+  CHAIN$HELP !3 !4 !5 !6 !7 !8 !9
+  !A [] $049 !2 |CI!q
+#ELSE
+  #CHECK !1 _U
+  CHAIN$HELP !2 !3 !4 !5 !6 !7 !8 !9
+  !A [] $045 !1 |CI!q
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND CHAIN$HELP UVNDEG#L
+#IF (!0>0)
+  #SET Q$ (!q+!1)
+  CHAIN$HELP !2 !3 !4 !5 !6 !7 !8 !9
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND CHARACTER &#%GULD "TO" #GRULC .
+  !A [] $248 !1 !3
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND CIC_CHECK RUD#OGNI .
+#IFDEF POS$CHK
+#ELSE
+   INTEGER POS$CHK
+   INTEGER STACK$CHK
+   INTEGER STRCOUNT$CHK
+   INTEGER TOTAL$CHK
+   INTEGER UNUM$CHK
+   STRING  NUM$
+   STRING  CHECK$DIG
+   STRING  TOTALSTR$CHK 2
+#ENDIF
+!A [] $086 !1 NUM$
+MOVE (LENGTH(!1)) TO POS$CHK
+IF POS$CHK GT 11 BEGIN
+     REPLACE "." IN NUM$ WITH ""
+     REPLACE "." IN NUM$ WITH ""
+     REPLACE "." IN NUM$ WITH ""
+     REPLACE "-" IN NUM$ WITH ""
+     REPLACE "/" IN NUM$ WITH ""
+END
+MOVE  0 TO POS$CHK
+MOVE "" TO CHECK$DIG
+MOVE "" TO TOTALSTR$CHK
+FOR STACK$CHK FROM 10 TO 11
+     FOR STRCOUNT$CHK FROM STACK$CHK TO 2 DOWN 1
+	  !A [] $083 POS$CHK |CI0
+	  MID NUM$ TO UNUM$CHK 1 POS$CHK
+	  MOVE ((UNUM$CHK*STRCOUNT$CHK)+TOTAL$CHK) TO TOTAL$CHK
+     LOOP
+     MOD 11 FROM (TOTAL$CHK*10) TO TOTAL$CHK
+     IF TOTAL$CHK GT 9 MOVE 0 TO TOTAL$CHK
+     !A [] $086 TOTAL$CHK TOTALSTR$CHK
+     !A [] $243 CHECK$DIG TOTALSTR$CHK
+     !A [] $086 |CS"" TOTALSTR$CHK
+     !A [] $086 |CI0 POS$CHK
+     !A [] $086 |CI0 TOTAL$CHK
+LOOP
+!A [] $082 |CN2 STRLEN
+!A [] $242 NUM$ TOTALSTR$CHK
+INDICATE NOT |127 AS TOTALSTR$CHK EQ CHECK$DIG
+#ENDCOMMAND
+
+#COMMAND CLEAR CVWR#LGR
+  #IFDEF !1
+    !A [] $C1 !1
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $C1 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    CLEAR !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND CLEAR_OPTION #LGR . // Clears window options which
+#IFCLASS !1 _C		     // have been set ON by set option
+#SET Q$ !1		     // or by dfsetup.
+ !A [] $04B |CI!q |CI0	     // CLEAR_OPTION AUTORETURN
+#ELSE
+ !A [] $04B !1 |CI0	     // THIS COMMAND IS FOR INTERNAL USE.
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND CLEARFORM &%CVFG#L  "THRU""THROUGH""" %CVFG#LU .
+  #IF !0>0
+    #IFDEF !1
+      !A [] $1C3 !1 !3 |CI0
+    #ELSE
+      #CHECK !1.N _R#LGVU
+      !A [] $1C3 !1.N |CI0
+    #ENDIF
+  #ELSE
+    !A [] $1C3 |CI0
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND CLEARSCREEN &
+  !A [] $144 !1
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND CLEARSTACK .
+    !A [] $082 |CI0 |VI60
+#ENDCOMMAND
+
+#COMMAND CLEARWARNING &.
+  !A [] $048
+#ENDCOMMAND
+
+#COMMAND CLEARXY &%#USGL %#USGLR .
+  !A [] $146 !1 !2
+#ENDCOMMAND
+
+#COMMAND CLOSE RT
+#CHECK !1.RECNUM _CVWLR#GU
+   !A [] $181 !1.RECNUM
+#IF (!0>1)
+ CLOSE !2 !3 !4 !5 !6 !7 !8 !9
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND CLOSE_INPUT &.
+  !A [] $100 |CS'CON:'
+#ENDCOMMAND
+
+#COMMAND CLOSE_OUTPUT &.
+  !A [] $101 |CS'LST:'
+#ENDCOMMAND
+
+#COMMAND CMDLINE &#RLUG .
+  !A [] $24A !1 |CS''
+#ENDCOMMAND
+
+//  Macros para implementacao de estrutura condicional:
+//  Usage:
+//     conditional
+//	  case <condition>
+//	     <code>
+//	     end_case
+//	  case <condition 2>
+//	     <code>
+//	     end_case
+//	  otherwise
+//	     <code>
+//	     end_case
+//	  end_conditional
+//
+//  A phrase "otherwise" e' opcional.  As condicoes podem ser
+//  qualquer coisa aceitavel em um comando IF do DataFlex.
+//  A secao de comandos pode ter qualquer quantidade de linhas,
+//  chamada a subrotinas ou estruturas condicionais embutidas.
+//  Tenha certeza de incluir o "end_case" no fim de cada "case"
+//  se voce quiser que o codigo seja executado. Deixando o "end_case
+//  de fora a execucao ira despencar para o proximo "case"
+//  Note que isto e similar a estrutura da linguagem "c" para o
+//  switch-case-default
+
+#COMMAND CONDITIONAL .
+    #SET N$ !N
+    #PUSH !R
+    #PUSH !r
+    goto case$next!r
+#ENDCOMMAND
+
+#COMMAND CONDITIONALEND .
+    #POP S$
+    case$next!s:
+    #POP S$
+    cond$end!s:
+    #SET N$ !n-1
+#ENDCOMMAND
+
+#COMMAND COPYFILE &R#LGU "TO" R#LGU .
+    !A [] $2C5 !1 !3
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND COUNT _RSNWDILO# "TO" #OBL "COMPARING""" _IEU#LGWV  "$0""$1""$2""$3""$4""$5""" _#OBL
+    MOVE 0 TO !3
+    CLEAR !1
+    #PUSH !R
+    COUNTOUTRO!r:
+    FIND GT !1 BY RECNUM
+    [FOUND] BEGIN
+	#POP S$
+	#POP G$
+	#PUSH !s
+	#IF !0>3
+	    SELECT$FIND SELECT !5 !6 !7 !8 !9 //   INDICATE SELECT AS !7 !8 !9
+	    [NOT SELECT] GOTO COUNTOUTRO!g
+	#ENDIF
+	MOVE (!3+1) TO !3
+	GOTO COUNTOUTRO!g
+    END
+#ENDCOMMAND
+
+#COMMAND DATE TR
+  #NUM V$
+  #REPLACE !1 |VD!v
+  #IF (!0>1)
+    DATE !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND DEBUG &.
+  !A [] $044
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND DECREMENT #LCNSFWGRU .
+    !A [] $082 |CE(!1-1) !1
+#ENDCOMMAND
+
+#COMMAND DELETE CVWR#LGR
+  #IFDEF !1
+    !A [] $C3 !1
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $C3 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    DELETE !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND DESPOOL &.	// This calls the system despool command, if available.
+  !A [] $2C6		// Multiuser only, and only if the OS has program-
+#ENDCOMMAND		// call-able Despool (many don't!)
+
+#COMMAND DIRECTORY &R#LGU .
+  !A [] $2C4 !1
+#ENDCOMMAND
+
+#COMMAND DIRECT_INPUT &DNEL#LGU .
+  !A [] $100 !1
+#ENDCOMMAND
+
+#COMMAND DIRECT_OUTPUT &DNEL#LGU .
+  !A [] $101 !1
+#ENDCOMMAND
+
+#COMMAND DISPLAY RUG#L
+  #IF !0>2
+    #CHECK !2 "TO"
+    #CHECK !3 _RGC#L
+    !A [] $1C2 !1 !3
+    #IF !0>3
+      #CHECK !4 _#LWFCV
+      #FORMAT !3 !4
+    #ENDIF
+  #ELSE
+    AUTO4$ DISPLAY !1 TO PAGE!f !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND ELSE
+#$ !A [] $41 |CI0 //jump over else code.
+#XPOP !n S$	// GET GOTO LINE NUMBER FROM LAST IF.
+#XPUSH 1 !a	// Save line number of ELSE jump.
+#XPUSH 0 !n	// Save static nest level.
+#FREF (!a+1) !s // Modify goto line number with ELSE command
+!1 !2 !3 !4 !5 !6 !7 !8 !9
+#XPOP 0 Q$	// Restore static nest level to Q.
+#XPOP 1 S$	// Restore line number of else jump.
+#IF (!n>!q)
+  #FREF END$!r !s // Modify ELSE jump to after BEGIN block.
+#ELSE
+  #FREF (!a+1) !s // Modify ELSE jump to after the ELSE command.
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND END &.
+  #POP S$
+  #IFDEF WHILE$!s
+    !A [] $041 WHILE$!s
+  #ENDIF
+  END$!s:
+  #SET N$ !n-1
+#ENDCOMMAND
+
+#COMMAND ENDGROUP &.
+  //ENTUPDATE		  // update record buffer
+  !A [] $280 |CI0
+  //GOTO ENT$END!x
+  !A [] $41 |CL0
+  #FREF ENT$END!x !a
+  //RETURN			  // RETURN stops entry command list
+  !A [] $43 |CI0
+  ENT$END!x:
+#ENDCOMMAND
+
+#COMMAND ENT$KEY
+  ENT$DISP:
+  !A [FOUND]		  $283	  // display all records related (subrt).
+  //			  ENTAGAIN
+  !A [] $287
+  //			  RETURN
+  !A [] $43 |CL0
+  //<<<<<<< STANDARD KEY PROCEDURES FOR ENTER GROUP >>>>>>>>>>
+  //KEYPROC KEY.FIND
+  ENTER$.FIND:
+  //			  ENTFIND GE		  // no, FIND
+  !A [] $281 |CI3
+  #KEYPROC 7 !a
+  //			  GOTO ENT$DISP
+  !A [] $41 ENT$DISP
+  //KEYPROC KEY.NEXT				  // FIND next record
+  ENTER$.NEXT:
+  //			  ENTFIND GT
+  !A [] $281 |CI4
+  #KEYPROC 15 !a
+  //			  GOTO ENT$DISP
+  !A [] $41 ENT$DISP
+  //KEYPROC KEY.PREVIOUS			  // FIND prv record
+  ENTER$.PREVIOUS:
+  //			  ENTFIND LT
+  !A [] $281 |CI0
+  #KEYPROC 14 !a
+  //			  GOTO ENT$DISP
+  !A [] $41 ENT$DISP
+  //KEYPROC KEY.UP
+  //KEYPROC KEY.FIELD				  // BACK FIELD
+  ENTER$.FIELD:
+  //			  BACKFIELD
+  !A [] $288
+  #KEYPROC 16 !a
+  #KEYPROC 6 !a
+  //			  RETURN
+  !A [] $43 |CI0
+  //KEYPROC KEY.CLEAR				  // CLEAR SCREEN
+  ENTER$.CLEAR:
+  //			  INDICATE ERR FALSE
+  !A [] $4028 |CI0 |CI0 |127
+  #KEYPROC 13 !a
+  !A [] 		  $284 // ENTCLEAR
+  //			  RETURN
+  !A [] $43 |CI0
+  //KEYPROC KEY.SAVE
+  ENTER$.SAVE:
+  !A [] 		  $285 // ENTSKIP
+  #KEYPROC 9 !a
+  //			  RETURN
+  !A [] $43 |CI0
+  //KEYPROC KEY.HELP
+  ENTER$.HELP:
+  //HELP
+  !A [] $1C5 |CI0
+  #KEYPROC 18 !a
+  //ENTAGAIN
+  !A [] $287
+  //RETURN
+  !A [] $43 |CI0
+  // KEYPROC KEY.PRINT
+  ENTER$.PRINT:
+  // output current page
+  !A [] $202 |VI9
+  #KEYPROC 2 !a
+  //ENTAGAIN and RETURN
+  !A [] $287
+  !A [] $43 |CI0
+#ENDCOMMAND
+
+#REM ENTAGAIN can only be used in a KEY PROCedure. It returns to the
+#REM same window (COMMAND) that called the KEY PROCedure.
+
+#COMMAND ENTAGAIN &.
+  !A [] $287
+#ENDCOMMAND
+
+#COMMAND ENTDISPLAY &TCVWG#L .	// Display all entries for a file
+#IF (!0>0)
+  //RELATE !1
+  !A [] $C4 !1.RECNUM
+#ENDIF
+  //display from entry section
+  !A [] $283
+#ENDCOMMAND
+
+#COMMAND ENTER CVWSRL#
+  //			  INDICATE CONTINUE TRUE
+  #REPLACE CONTINUE |!C
+  !A [] $4028 |CI0 |CI0 CONTINUE~
+  //			  INDICATE ENT$QUERY FALSE
+  #REPLACE ENT$QUERY |9
+  !A [] $4028 |CI0 |CI0 |9
+  #IF !0>0			  // ENT$QUERY tells us if
+    #SET X$ !1.RECNUM		    // we are in QUERY(SUPERFIND) mode
+  #ELSE
+    #SET X$ 0
+  #ENDIF
+  //MOVEINT |CI!x TO |VI8	  // set ENTMFILE (ENTER's main file variable)
+  !A [] $82 |CI!x |VI8		  // to main file for ENTSFIND
+  ENT$LP:			  // start of enter loop
+  //			  GOSUB ENTRYSEC	  // do ENTRY section
+  !A [] $042 |CL0
+  #FREF ENTRYSEC !a
+  //[KEY.ESCAPE]	  GOTO END_ENTER	  // dropped thru
+  !A [|103] $041 |CL0
+  #FREF END_ENTER !a
+  //			  INDICATE ERR FALSE	  // set error false
+  !A [] $4028 |CI0 |CI0 |127
+  // temp disable ON ERROR
+  !A [] $82 |VI31 |VI32
+  !A [] $82 |CI0 |VI31
+  //			  REREAD		  // multiuser reread
+  !A [|120] $0C9
+  //[ENT$QUERY] 	  GOSUB ENTER.EDIT	  // user procedure
+  !A [|9] $042 |CL0
+  #FREF ENTER.EDIT !a
+  //[NOT ERR]		  ENTUPDATE		  // update files from ENTRY
+  !A [~|127] $280 |CI0
+  //[NOT ERR]		  GOSUB ENTER.SAVE	  // user procedure
+  !A [~|127] $042 |CL0
+  #FREF ENTER.SAVE !a
+  [NOT ERR]		  MULTIBACK$ SAVE !1 !2 !3 !4 !5 !6 !7 !8 !9  // save
+  //			  UNLOCK		  //multiuser
+  !A [|120] $0C8
+  //[NOT ERR]		  GOSUB ENT$CLEAR	  // clear screen
+  !A [~ |127] $042 |CL0
+  #FREF ENT$CLEAR !a
+  // RE ENABLE ON ERROR
+  !A [] $82 |VI32 |VI31
+  //[CONTINUE]		  GOTO ENT$LP		  // loop
+  !A [CONTINUE] $041 ENT$LP
+  //			  GOTO END_ENTER	  // end if NOT CONTINUE
+  !A [] $041 |CL0
+  #FREF END_ENTER !a
+  // this clears the screen and all data files
+  ENT$CLEAR:		  MULTIBACK$ CLEAR !1 !2 !3 !4 !5 !6 !7 !8 !9
+  //			  INDICATE ENT$QUERY FALSE
+  !A [] $4028 |CI0 |CI0 |9
+  //			  ENTCLEAR - clear ENTRY section
+  !A [] $284
+  //			  RETURN
+  !A [] $043 |CI0
+  //<<<<<<< STANDARD KEY PROCEDURES FOR ENTER >>>>>>>>>>
+  //KEYPROC KEY.SAVE
+  ENTER$.SAVE:
+  !A [] 		  $285 //ENTSKIP (skip rest of entries)
+  #KEYPROC 9 !a
+  //			  RETURN
+  !A [] $043 |CI0
+  //KEYPROC KEY.DELETE
+  //			  INDICATE ERR FALSE	  //default
+  ENTER$.DELETE:
+  !A [] $4028 |CI0 |CI0 |127
+  #KEYPROC 10 !a
+  // DISABLE ON ERROR
+  !A [] $82 |VI31 |VI32
+  !A [] $82 |CI0 |VI31
+  //			  REREAD
+  !A [|120] $C9
+  //[NOT ENT$QUERY]	  ERROR 71	  // check for active record
+  !A [~|9] $47 |CI71
+  //[NOT ERR]		  GOSUB ENTER.DELETE	  // user procedure
+  !A [~|127] $042 |CL0
+  #FREF ENTER.DELETE !a
+  //[NOT ERR]		  GOSUB ENTER.EDIT	  // user procedure
+  !A [~|127] $042 |CL0
+  #FREF ENTER.EDIT !a
+  //[NOT ERR]		  DELETE !1		  // delete records
+  !A [~|127] $C3 !1.RECNUM
+  [NOT ERR]		  MULTIBACK$ SAVE !2 !3 !4 !5 !6 !7 !8 !9 // related
+  //			  UNLOCK
+  !A [|120] $C8
+  //[NOT ERR]		  GOSUB ENT$CLEAR	    // clear systems
+  !A [~|127] $042 ENT$CLEAR
+  // enable ON ERROR
+  !A [] $82 |VI32 |VI31
+  //			  RETURN ENTRYSEC
+  !A [] $43
+  #FREF ENTRYSEC !a
+  // will GOSUB here for all find keys //
+  //			  INDICATE WAS$QUERY GROUP ANY [ENT$QUERY]
+  ENTER$.FIND:
+  #REPLACE WAS$QUERY |!C
+  !A [] $4020 |GB[|9] |GB[0] WAS$QUERY IN$GLANY |3
+  #KEYPROC 8 !a // SUPERFIND
+  #KEYPROC 7 !a // FIND
+  #KEYPROC 15 !a // NEXT
+  #KEYPROC 14 !a // PREVIOUS
+  //[KEY.SFIND] 	  INDICATE ENT$QUERY TRUE
+  !A [|108] $4028 |CI0 |CI0 |9~
+  //[NOT ENT$QUERY]	  INDICATE ENT$QUERY AS |CI!x EQ |VI15	  // query mode?
+  !A [~ |9] $4008 |CI!x |VI15 |9 |2
+  //[KEY.SFIND] 		ENTSFIND GE
+  !A [|108] $282 |CI3
+  //[KEY.FIND][ENT$QUERY][ENT$PERMISSIVE] ENTFIND GE
+  !A [|107 |9 |10] $281 |CI3
+  //[KEY.FIND][ENT$QUERY][NOT ENT$PERMISSIVE] ENTSFIND GE   // yes, SUPERFIND
+  !A [|107 |9 ~ |10] $282 |CI3
+  //[KEY.FIND][NOT ENT$QUERY]	  ENTFIND GE		// no, FIND
+  !A [|107 ~ |9] $281 |CI3
+  //[KEY.NEXT][ENT$QUERY]	ENTSFIND GT		// yes, SUPERFIND
+  !A [|115 |9] $282 |CI4
+  //[KEY.NEXT][NOT ENT$QUERY]	  ENTFIND GT		// no, FIND
+  !A [|115 ~ |9] $281 |CI4
+  //[KEY.PREVIOUS][ENT$QUERY]	  ENTSFIND LT		// yes, SUPERFIND
+  !A [|114 |9] $282 |CI0
+  //[KEY.PREVIOUS][NOT ENT$QUERY] ENTFIND LT		// no, FIND
+  !A [|114 ~ |9] $281 |CI0
+  [FINDERR]		  INDCT$GROUP ENT$QUERY GROUP ANY [WAS$QUERY]
+  !A [FOUND]		  $283			  // display records
+  //[FOUND] GOSUB ENTRY.FIND
+  !A [FOUND] $042 |CL0
+  #FREF ENTRY.FIND !a
+  //			  ENTAGAIN		  // same window
+  !A [] $287
+  //			  RETURN
+  !A [] $43 |CI0
+  ////// define ENTER's KEY PROCedures ////////////
+  // KEYPROC BACKFIELD
+  //			  BACKFIELD
+  ENTER$.FIELD:
+  !A [] $288
+  #KEYPROC 16 !a
+  #KEYPROC 6 !a
+  ENTXRET://		  RETURN
+  !A [] $43 |CL0
+  // KEYPROC CLEARSCREEN
+  ENTER$.CLEAR:
+  //			  INDICATE ERR FALSE
+  !A [] $4028 |CI0 |CI0 |127
+  #KEYPROC 13 !a
+  //			  GOSUB ENTER.CLEAR
+  !A [] $042 |CL0
+  #FREF ENTER.CLEAR !a
+  //[NOT ERR]		  GOSUB ENT$CLEAR
+  !A [~ |127] $042 ENT$CLEAR
+  //			  RETURN ENTRYSEC
+  !A [] $043
+  #FREF ENTRYSEC !a
+  // KEYPROC ESCAPE key
+  ENTER$.ESCAPE:
+  //			  INDICATE ERR FALSE
+  !A [] $4028 |CI0 |CI0 |127
+  #KEYPROC 3 !a
+  //			  GOSUB ENTER.EXIT
+  !A [] $42 |CL0
+  #FREF ENTER.EXIT !a
+  //[NOT ERR]		  RETURN ENTXRET
+  !A [~ |127] $43 ENTXRET
+  //			  RETURN
+  !A [] $43 |CI0
+  //KEYPROC KEY.HELP
+  //HELP
+  ENTER$.HELP:
+  !A [] $1C5 |CI0
+  #KEYPROC 18 !a
+  //ENTAGAIN
+  !A [] $287
+  //RETURN
+  !A [] $43 |CI0
+  //KEYPROC KEY.PRINT
+  //output current page
+  ENTER$.PRINT:
+  !A [] $202 |VI9
+  #KEYPROC 2 !a
+  //ENTAGAIN and RETURN
+  !A [] $287
+  !A [] $43 |CI0
+  ENTRYSEC://		  ENTERMODE		  // start entry section
+  !A [] $82 |CI!a |VI14
+  !A [] $286
+#ENDCOMMAND
+
+#COMMAND ENTEREND				// end of ENTER
+  MAKEDEF$ ENTER.SAVE ENTER.EDIT ENTER.DELETE ENTER.CLEAR ENTER.EXIT ENTRY.FIND
+  //RETURN
+  !A [] $43 |CI0
+  END_ENTER:
+  // CLEARSCREEN
+  !A [] $144
+#ENDCOMMAND
+
+#COMMAND ENTERGROUP .	// independent entry section
+  #IFDEF ENT$DISP
+  #ELSE
+    //INTEGER ENT$START
+    INTEGER ENT$END
+    //#$ GOTO ENTK$END
+    #$ !A [] $41 |CL0
+    #FREF ENTK$END !a
+    #$ ENT$KEY
+    #SET X$ 0
+    ENTK$END:
+  #ENDIF
+  ENTRYSEC!X:// 	  ENTERMODE		  // start entry section
+  !A [] $82 |CI!a |VI14
+  !A [] $286
+  //			  INDICATE ENT$QUERY FALSE
+  !A [] $4028 |CI0 |CI0 |9
+#ENDCOMMAND
+
+#REM ENTERMODE defines the top of the ENTRY section.
+#COMMAND ENTERMODE &.
+  //set start of ENTRY section
+  !A [] $082 |CI!a  |VI14
+  //clear SAVE key
+  !A [] $286
+#ENDCOMMAND
+
+#REM ENTFIND FINDs a record based on the file/field of the last executed
+#REM ENTRY command, and displays the results on a FIND. THE FIND mode
+#REM is the only argument.
+#REM ENTFIND also maintains the ENT$QUERY indicator.
+
+#COMMAND ENTFIND &"$0""$1""$2""$3""$4""$5"
+  !A [] $281 |CI!1
+#ENDCOMMAND
+
+#COMMAND ENTRY RWV#LUG UVC#LF UFVW#BC
+  #IF !0=1
+    AUTO3$ ENTRY !1 PAGE!f
+  #ELSE
+    #IFTYPE !2 "O"
+      AUTO3$ ENTRY !1 PAGE!f !2
+    #ELSE
+      #CHECK !2 _RVCL
+      #IFCLASS !1 "E"
+	!A [] $8000 !1 !2 {$C002,$C003 !3
+      #ELSE
+	!A [] $8000 !1 !2 !3
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#REM ENTSFIND (SUPERFIND) FINDs a record in the main file, based on the
+#REM file/field of the last ENTRY command, and displays the results.
+#REM This depends on the main file number being in SYSINT 8 (|VI8).
+
+#COMMAND ENTSFIND &"$0""$1""$2""$3""$4""$5" .
+  !A [] $282 |CI!1
+#ENDCOMMAND
+
+#REM ENTUPDATE moves all changed windows from the
+#REM window buffer to the record buffer
+
+#COMMAND ENTUPDATE &T .
+  #IF !0>0
+    !A [] $280 !1.RECNUM
+  #ELSE
+    !A [] $280 |CI0
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND ERASEFILE &R#LGU .
+  !A [] $2C1 !1
+#ENDCOMMAND
+
+#COMMAND ERROR &#L%RGU #LUG .
+  !A [] $047 !1 !2
+#ENDCOMMAND
+
+#COMMAND FIELD_DEF RT RU#LG "TO"  #LGRUC #LGRUC .
+  #SET Q$ !1.RECNUM
+  #CHECK !1.RECNUM _U
+  !A [] $82 |CI!q FILENUMBER
+  !A [] $82 !2 FIELDNUMBER
+  !A [] $345 !4 !5
+#ENDCOMMAND
+
+#COMMAND FILELIST &R#%LG "TO""" #LUGC #LUCG
+  #IFSAME !1 NEXT
+    !A [] $301 !3 !4
+  #ELSE
+    #IFSAME !1 PATHNAME
+      !A [] $302 !3 !4
+    #ELSE
+      #CHECK !1 _U
+      !A [] $82 !1 FILENUMBER
+      !A [] $300 !3 !4
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#REM Put back into FILELIST.  The file number must be in "FILENUMBER"
+#REM Three values are: ROOT NAME, DISPLAY NAME, LOGICAL NAME.
+
+#COMMAND FILELIST$PUT &#LRU #LRU #LU
+  #IF !0>2
+    !A [] $309 !3
+  #ENDIF
+  !A [] $30A !1 !2
+#ENDCOMMAND
+
+#COMMAND FILE_MODE RT "READ_ONLY""SINGLE_USER""DEFAULT" .
+  #CHECK !1.RECNUM _CVWLR#GU
+  #IFSAME !2 READ_ONLY
+    !A [] $0CB !1.RECNUM |CI91
+  #ENDIF
+  #IFSAME !2 SINGLE_USER
+    !A [] $0CB !1.RECNUM |CI7
+  #ENDIF
+  #IFSAME !2 DEFAULT
+    !A [] $0CB !1.RECNUM |CI0
+  #ENDIF
+#ENDCOMMAND
+
+#REM FILE$MODE <FILE> <MODE NUMBER>
+#REM	MODE VALUES (VALUES ARE ADDITIVE)
+#REM	1	NO AUTOMATIC REREAD OF RECORD BUFFERS.
+#REM	2	NO LOCKS (LOCK OR REREAD)
+#REM	4	NO RE-READ OF BLOCK ZERO OF DATA FILE OR INDEXES
+#REM	8	NO EDITS OF ACTIVE RECORDS (ERROR 66)
+#REM	16	NO DELETES OF RECORDS (ERROR 63)
+#REM	32	NO FINDS (ERROR 64)
+#REM	64	NO CREATES OF NEW RECORDS. (ERROR 65)
+#REM Warning; Improper combinations of the above could disable
+#REM multiuser checking and destroy the data base.
+#REM 8 Thru 64 are non destructive and can be used in applications.
+#REM FOR EXPERTS ONLY!
+
+#COMMAND FILE$MODE RT #LGSU .
+#CHECK !1.RECNUM _RULG
+!A [] $0CB !1.RECNUM !2
+#ENDCOMMAND
+
+#COMMAND FILE_SIZE R#LGSD "TO" R#LG #LUG #LGU .
+  #IFDEF !1 // SET FILE SIZE
+    #CHECK !3.RECNUM _RU
+    #SET Q$ !3.RECNUM
+    !A [] $343 |CI!q !1
+  #ELSE
+    #CHECK !1.RECNUM _U
+    #SET Q$ !1.RECNUM
+    !A [] $82 |CI!q FILENUMBER
+    !A [] $341 !3 !4
+    !A [] $82 STRMARK !5
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND CHANGED IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND FIND %R R "BY""" % .
+    #CHECK !1 _ULGWNDES
+    #IFCLASS !2 "F"
+	#CHECK !2 _U#LGWV
+	#CHECK !3 .
+	#IFTYPE !1 "I"
+	    !A [] $0C0 !2 !1
+	#ELSE
+	    !A [] $0C0 !2 |CI!1
+	#ENDIF
+    #ELSE
+	#CHECK !2.RECNUM _U#LGWV
+	#CHECK !4 _RUL#GVFW
+	#SET Q$ !2.RECNUM
+	#SET Y$ !4
+	#IFTYPE !1 "I"
+	    !A [] $0C6 |FS!q.!y !1
+	#ELSE
+	    !A [] $0C6 |FS!q.!y |CI!1
+	#ENDIF
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND FIND_ &"$0""$1""$2""$3""$4""$5" R "BY""" % .
+  #IFCLASS !2 "F"
+    #CHECK !2 _U#LGWV
+    #CHECK !3 .
+    !A [] $0C0 !2 |CI!1
+  #ELSE
+    #CHECK !2.RECNUM _U#LGWV
+    #CHECK !4 _RUL#GVFW
+    #SET Q$ !2.RECNUM
+    #SET Y$ !4
+    !A [] $0C6 |FS!q.!y |CI!1
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND FIND$PAGE "AT""COLORS""" #LUG U#LG .
+  #IF !0>0
+    #IFSAME !1 AT
+      !A [] $1C8 !2 !3
+    #ELSE
+      #IFSAME !1 COLORS
+	!A [] $1C9 !2 !3
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND FINDKEY %R SNDIE#OBLWVG "BY" %_   "FOR""" _IEDU#LGWV     _"$2" #OBL
+    #IF !0>4
+	CLEAR !2
+    #ENDIF
+    #IF !0>4
+	MOVE$FIND !6 !7 !8 !9
+    #ENDIF
+    FIND !1 !2 !3 !4
+#ENDCOMMAND
+
+#REM  FLEX$INIT - STANDARD REPLACES
+#REM  These are the standard symbols that are required for the compiler
+#REM  This procedure will be automatically executed
+#REM  when the compiler starts
+
+#COMMAND FLEX$INIT &.
+  #REPLACE CALC CALCULATE
+  #REPLACE LT $0  // internal value for the find/indicate modes.
+  #REPLACE LE $1
+  #REPLACE EQ $2
+  #REPLACE GE $3
+  #REPLACE GT $4
+  #REPLACE NE $5
+  #REPLACE TRUE $1
+  #REPLACE FALSE $0
+  #REPLACE NOT ~
+  #SET C$ 11
+  #REPLACE LASTIF |!C
+  #REPLACE ENT$PERMISSIVE |10
+  #REPLACE IN$0 $4000
+  #REPLACE IN$1 $4004
+  #REPLACE IN$2 $4008
+  #REPLACE IN$3 $400C
+  #REPLACE IN$4 $4010
+  #REPLACE IN$5 $4014
+  #REPLACE IN$GLANY |0
+  #REPLACE IN$GLALL |4
+  #REPLACE IN$GRANY |0
+  #REPLACE IN$GRALL |2
+  #REPLACE IN$GMOR  |0
+  #REPLACE IN$GMAND |1
+  #REPLACE ERR |127
+  #REPLACE ERRLINE |VI6
+  #REPLACE FINDERR |126
+  #REPLACE SEQEOF |125
+  #REPLACE SEQEOL |121
+  #REPLACE MULTIUSER |120
+  #REPLACE FIELDINDEX |VI1
+  #REPLACE WINDOWINDEX |VI2
+  #REPLACE LASTERR |VI5
+  #REPLACE KEYPRESS |123
+  #REPLACE TERMCHAR |VI3
+  #REPLACE FLEXKEY |VI4
+  #REPLACE SCREENEND |VI17
+  #REPLACE MEMAVAIL |VI18
+  #REPLACE LASTENTRY |VI19
+  #REPLACE NOKEYCHECK |VI80
+  #REPLACE CHAIN_DEPTH |VI81
+  #REPLACE CURSOR_SET |VI82	// THESE ARE USED BY AUTOBACK
+  #REPLACE CURSOR_RETURN |VI83
+  #REPLACE KEY.ANY	|100
+  #REPLACE KEY.RETURN	|101
+  #REPLACE KEY.PRINT	|102
+  #REPLACE KEY.ESCAPE	|103
+  #REPLACE KEY.LEFT	|104
+  #REPLACE KEY.RIGHT	|105
+  #REPLACE KEY.FIELD	|106
+  #REPLACE KEY.FIND	|107
+  #REPLACE KEY.SFIND	|108
+  #REPLACE KEY.SAVE	|109
+  #REPLACE KEY.DELETE	|110
+  #REPLACE KEY.CALCULATE |111
+  #REPLACE KEY.USER	|112
+  #REPLACE KEY.CLEAR	|113
+  #REPLACE KEY.NEXT	|115
+  #REPLACE KEY.PREVIOUS |114
+  #REPLACE KEY.UP	|116
+  #REPLACE KEY.DOWN	|117
+  #REPLACE KEY.HELP	|118
+  #REPLACE KEY.USER2	|119
+  #REPLACE NUMPAGE	|VI28
+  #REPLACE NUMWINDOW	|VI29
+  #REPLACE #$
+  #SET F$ 1
+  #REPLACE NEXT_MENU |VI127
+  #REPLACE CURRENT_IMAGE |VI9
+  #REPLACE CURRENT_WINDOW |VI7
+  #REPLACE LAST_GOSUB |VI0
+  #REPLACE FOUND |254
+  #REPLACE STRMARK |VI12
+  #REPLACE STRLEN |VI13
+  //   ENTER & REPORT DEF'S
+  #REPLACE LINECOUNT |VI10
+  #REPLACE PAGECOUNT |VI11
+  #REPLACE PAGEEND |VI25
+  #REPLACE PAGEFEED |VI26
+  #SET D$ 128	// INTEGERS NOW START HERE.
+  #SET P$ 0
+  #REPLACE AUTOFIND $C000
+  #REPLACE AUTOFIND_GE $C000,$C008
+  #REPLACE FINDREQ  $C001
+  #REPLACE NOPUT    $C002
+  #REPLACE NOENTER  $C003
+  #REPLACE SKIPFOUND $C004
+  #REPLACE RETAINALL $C005
+  #REPLACE RETAIN    $C006
+  #REPLACE FORCEPUT $C007
+  #REPLACE DISPLAYONLY $C002,$C003
+  #REPLACE CAPSLOCK $C023
+  #REPLACE SUPPRESS $C040=''
+  #REPLACE FLOAT$ $C026
+  #REPLACE UPPER $C023
+  #REPLACE SIGNRT $C027
+  #REPLACE CHECK $C012
+  #REPLACE RANGE $C013
+  #REPLACE REQUIRED $C022
+  #REPLACE AUTORETURN $C028
+  #REPLACE AUTOBACK   $C029
+  #REPLACE NO_CALC    $C02B   // Disable Calculate (internal)
+  #REPLACE MODAL_INSERT $C02A // Change insert style (internal)
+  #REPLACE PAGEBREAK |124
+  #REPLACE FILL $C040
+  #REPLACE POINTS $C080
+  #REPLACE FILENUMBER |VI15
+  #REPLACE FIELDNUMBER |VI16
+  #REPLACE INDEX.1 |CI1   // the indexes are just integers.
+  #REPLACE INDEX.2 |CI2
+  #REPLACE INDEX.3 |CI3
+  #REPLACE INDEX.4 |CI4
+  #REPLACE INDEX.5 |CI5
+  #REPLACE INDEX.6 |CI6
+  #REPLACE INDEX.7 |CI7
+  #REPLACE INDEX.8 |CI8
+  #REPLACE INDEX.9 |CI9
+  #REPLACE INDEX.10 |CI10
+  #REPLACE INDEX.BATCH |CI10
+  #REPLACE RECNUM |CI0
+  #REPLACE EXPORT_FILES 1
+  #REPLACE EXPORT_ONLY 2
+  #REPLACE SEQ_EXPORT 4
+  #SET	N$ 2 // save 0,1 stacks for IF/ELSE
+  #XPUSH !n $INIT
+#ENDCOMMAND
+
+//   COMMAND CHANGED IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND FOR CFWGSNR#LU "FROM" %UGLR# "TO""" %UGL# "STEP""DOWN""" %UGL#
+    #SET N$ !N
+    #PUSH !R
+    #XPUSH !n $INIT  // ACRESCIDO
+    //MOVEINT !3 TO !1
+    !A [] $082 !3 !1
+    #IF (!0=5)
+	// IF !1 LE !5 GOTO FOR$!r
+	!A [] $4004 !1 !5 |11 |2
+	!A [|11] $041 |CL0
+	#FREF FOR$!r !a
+    #ENDIF
+    #IF !0>5
+	#IFSAME !6 STEP
+	    // IF !1 LE !5 GOTO FOR$!r
+	    !A [] $4004 !1 !5 |11 |2
+	    !A [|11] $041 |CL0
+	    #FREF FOR$!r !a
+	#ELSE		       //DOWN
+	    // IF !1 GE !5 GOTO FOR$!r
+	    !A [] $400C !1 !5 |11 |2
+	    !A [|11] $041 |CL0
+	    #FREF FOR$!r !a
+	#ENDIF
+	#FREF FOR$!r !a
+    #ENDIF
+    #$ !A 0 0 0 $041 |CL0
+    #FREF END$!r !a
+    #$ BEGIN$!r:
+    #$ WHILE$!r:
+    #IF !0=3
+	#$ !A [] $083 !1
+    #ELSE
+	#IF !0=5
+	    #$ !A [] $083 !1 !5
+	    #$ !A [|122] $041 |CL0
+	#ELSE
+	    #IFSAME !6 STEP
+		// MOVE (!1+!7) TO !1
+		#$ !A [] $082 |CE(!1+!7) !1
+		// IF !1 GT !5 GOTO END$!r
+		#$ !A [] $4010 !1 !5 |122 |2
+		#$ !A [|122] $041 |CL0
+	    #ELSE // DOWN
+		// MOVE (!1 - !7) TO !1
+		#$ !A [] $082 |CE(!1-!7) !1
+		// IF !1 LT !5 GOTO END$!r
+		#$ !A [] $4000 !1 !5 |122 |2
+		#$ !A [|122] $041 |CL0
+	    #ENDIF
+	#ENDIF
+	#FREF END$!r !a
+    #ENDIF
+    FOR$!r:
+#ENDCOMMAND
+
+#COMMAND FOR_ &CFWGSNR#LU "FROM" %UGLR# "TO""" %UGL#
+  #SET N$ !N
+  #PUSH !R
+  #XPUSH !n $INIT
+  //MOVEINT !3 TO !1
+  !A [] $082 !3 !1
+  #IF (!0>3)
+    // IF !1 LE !5 GOTO FOR$!r
+    !A [] $4004 !1 !5 |11 |2
+    !A [|11] $041 |CL0
+    #FREF FOR$!r !a
+  #ENDIF
+  #$ !A 0 0 0 $041 |CL0
+  #FREF END$!r !a
+  #$ BEGIN$!r:
+  #$ WHILE$!r:
+  #IF !0=3
+    #$ !A [] $083 !1
+  #ELSE
+    #$ !A [] $083 !1 !5
+    #$ !A [|122] $041 |CL0
+    #FREF END$!r !a
+  #ENDIF
+  FOR$!r:
+#ENDCOMMAND
+
+// FORMAT window {}
+// FORMAT window THRU window {}
+
+//   COMMAND CHANGED IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND FORMAT RUVCFL#G
+  #IF !0>2
+    FORMAT$RANGE !1 !2 !3 !4 !5 !6
+  #ELSE
+    #CHECK !2 _RVCFWL#B
+    #CHECK !3 .
+    #FORMAT !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+//   COMMAND CHANGED IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND FORMAT$RANGE RUVCFL#G "THRU""THROUGH" RUVCFL#G RVCFWL#B "STEP""" %VFDSW#LB .
+  #FORMAT !1 !4
+  #IF (!1<!3)
+	#IF !0>5
+	    #SET Q$ (!1+!6)
+	#ELSE
+	    #SET Q$ (!1+1)
+	#ENDIF
+	FORMAT$RANGE |WS!q THRU !3 !4 !5 !6
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND FORMFEED &.	// just like PAGECHECK 500
+  !A [] $203 |CI500 |CI0
+#ENDCOMMAND
+
+#COMMAND GOSUB &RVFWSNDE#G .
+  #IFDEF !1
+    !A [] $042 !1
+  #ELSE
+    !A [] $042 |CL0
+    #FREF !1 !a
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND GOTO &RVFWSNDE#G .
+  #IFDEF !1
+    !A [] $041 !1
+  #ELSE
+    !A [] $041 |CL0
+    #FREF !1 !a
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND GOTOXY &%#USGL %#USGLR .
+  !A [] $145 !1 !2
+#ENDCOMMAND
+
+#COMMAND HELP &T .
+  #IF !0>0
+    #CHECK !1.N _U
+    !A [] $1C5 !1.N
+  #ELSE
+    !A [] $1C5 |CI0
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND IF LR
+  #IFSAME !1 ~
+    IFNOT !2 !3 !4 !5 !6 !7 !8 !9
+  #ELSE
+    #IFSAME !1 STATUS
+      INDCT$STATUS LASTIF STATUS !2
+      IF$HELP !3 !4 !5 !6 !7 !8 !9
+    #ELSE
+      #IFCLASS !1 "G"
+	!A [] $4020 !1 |GB[0] LASTIF IN$GLALL |3
+	IF$HELP  !2 !3 !4 !5 !6 !7 !8 !9
+      #ELSE
+	INDCT$AS LASTIF AS !1 !2 !3
+	IF$HELP  !4 !5 !6 !7 !8 !9
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND IFNOT LR
+  #IFSAME !1 ~
+    IF !2 !3 !4 !5 !6 !7 !8 !9
+  #ELSE
+    #IFSAME !1 STATUS
+      INDCT$STATUS LASTIF~ STATUS !2
+      IF$HELP !3 !4 !5 !6 !7 !8 !9
+    #ELSE
+      #IFCLASS !1 "G"
+	!A [] $4020 !1 |GB[0] LASTIF~ IN$GLALL |3
+	IF$HELP  !2 !3 !4 !5 !6 !7 !8 !9
+      #ELSE
+	INDCT$AS LASTIF~ AS !1 !2 !3
+	IF$HELP  !4 !5 !6 !7 !8 !9
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND IF_ LR // THIS IF_ WILL NOT WORK WITH ELSE!
+  #IFSAME !1 ~
+    IFNOT_ !2 !3 !4 !5 !6 !7 !8 !9
+  #ELSE
+    #IFSAME !1 STATUS
+      INDCT$STATUS LASTIF STATUS !2
+      [LASTIF] !3 !4 !5 !6 !7 !8 !9
+    #ELSE
+      #IFCLASS !1 "G"
+	!A [] $4020 !1 |GB[0] LASTIF IN$GLALL |3
+	[LASTIF]  !2 !3 !4 !5 !6 !7 !8 !9
+      #ELSE
+	INDCT$AS LASTIF AS !1 !2 !3
+	[LASTIF]  !4 !5 !6 !7 !8 !9
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND IFNOT_ LR // THIS IFNOT_ WILL NOT WORK WITH ELSE!
+  #IFSAME !1 ~
+    IF_ !2 !3 !4 !5 !6 !7 !8 !9
+  #ELSE
+    #IFSAME !1 STATUS
+      INDCT$STATUS LASTIF~ STATUS !2
+      [LASTIF] !3 !4 !5 !6 !7 !8 !9
+    #ELSE
+      #IFCLASS !1 "G"
+	!A [] $4020 !1 |GB[0] LASTIF~ IN$GLALL |3
+	[LASTIF]  !2 !3 !4 !5 !6 !7 !8 !9
+      #ELSE
+	INDCT$AS LASTIF~ AS !1 !2 !3
+	[LASTIF]  !4 !5 !6 !7 !8 !9
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND IF$HELP
+!A [~LASTIF] $41 |CI0	// If LASTIF is false jump to end of IF command.
+#XPUSH 1 !a		// Save line number of jump at static nesting level.
+#XPUSH 0 !n		// Save nesting level in stack 0.
+!1 !2 !3 !4 !5 !6 !7 !8 !9
+#XPOP 0 Q$		// Restore nesting level into Q.
+#XPOP  1 S$		// Restore IF JUMP line number
+#XPUSH !q !s		// Push it back for the ELSE.
+#IF (!n>!q)		// after a begin
+ #FREF END$!r !s	// Make IF JUMP goto end of begin block.
+#ELSE	    // same or lower nesting level
+ #FREF (!a+1) !s	// Make IF JUMP goto end of the IF.
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND IFCHANGE R R
+  #IFDEF !1
+    #CHECK !1 _RFCVG
+    !A [] $1C6 !1
+  #ELSE
+    #CHECK !1.RECNUM _RWCVG
+    !A [] $303 !1.RECNUM
+  #ENDIF
+  [|122] !2 !3 !4 !5 !6 !7 !8 !9
+#ENDCOMMAND
+
+#COMMAND INCREMENT &#LCNSFWGRU .
+  !A [] $083 !1 |CI0
+#ENDCOMMAND
+
+#COMMAND INDCT$$0 &
+  !A [] $4028 |CI0 |CI0 !1 !3
+#ENDCOMMAND
+
+#COMMAND INDCT$$1 &RX R .
+  !A [] $4028 |CI0 |CI0 !1~ !3
+#ENDCOMMAND
+
+#COMMAND INDCT$AS &RX R #LU "$0""$1""$2""$3""$4""$5""MATCH""IN""" #LUG .
+  #IFCLASS !3 "G"
+    #CHECK !4 ""         // INDICATE IND1 AS IND2
+    #CHECK !3 _SNDI#LO
+    !A [] $4020 !3 |GB[0] !1 |3
+  #ELSE
+    #IFSAME !4 MATCH
+      !A [] $4031 !3 !5 !1 !6
+    #ELSE
+      #IFSAME !4 IN
+	!A [] $4030 !3 !5 !1 !6
+      #ELSE
+	#CHECK !3 _U
+	#IF2TYPE  !3 !5 "R"
+	  !A [] IN!4 !3 !5 !1 !6 |3
+	#ELSE
+	  #IF2TYPE  !3 !5 "ND"
+	    !A [] IN!4 !3 !5 !1 !6 |1
+	  #ELSE
+	    #IF2TYPE !3 !5 "IL"
+	      !A [] IN!4 !3 !5 !1 !6 |2
+	    #ELSE
+	       !A [] IN!4 !3 !5 !1 !6 |0
+	    #ENDIF
+	  #ENDIF
+	#ENDIF
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INDCT$GROUP &XR "GROUP" R"ALL""ANY" CVFWSN#LRU "AND""OR""" "ANY""ALL""" CVFWSN#LU .
+  #IF !0>4
+    #CHECK !7 _R
+    !A [] $4020 !4 !7 !1 IN$GL!3 IN$GR!6 IN$GM!5
+  #ELSE
+    !A [] $4020 !4 |GB[0] !1 IN$GL!3 |3
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INDCT$STATUS &R R #LWCV
+  #IFDEF !3
+    !A [] $4029 !3 |CI0 !1 !4
+  #ELSE
+    #CHECK !3.RECNUM U#LWCV
+    !A [] $4029 !3.RECNUM |CI0 !1 !4
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INDEX_DEF RT R#LGU "TO" #LGRNDC #LGNDC
+  #SET Q$ !1.RECNUM
+  #CHECK !1.RECNUM _U
+  !A [] $82 |CI!q FILENUMBER
+  !A [] $344 !2 !4
+  #IF !0>4
+    !A [] $82 STRLEN !5
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INDICATE R
+  #IFSAME !1 ~
+    #IFDEF !2
+    #ELSE
+      #REPLACE !2 |!C
+    #ENDIF
+    INDICATE !2~ !3 !4 !5 !6 !7 !8 !9
+  #ELSE
+    // #CHECK !2 "AS""STATUS""$0""$1""GROUP"
+    #IFDEF !1
+      #CHECK !1 _X
+    #ELSE
+      #REPLACE !1 |!C
+    #ENDIF
+    INDCT$!2 !1 !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INDICATOR RT
+  #REPLACE !1 |!C
+  #IF (!0>1)
+    INDICATOR !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INKEY #LUCR &.
+  !A [] $147 !1
+#ENDCOMMAND
+
+#COMMAND INKEY$ #LUCR &.
+  !A [] $149 !1
+#ENDCOMMAND
+
+#COMMAND INPUT &#ULGR #LUG #ULG .
+  #IFCLASS !1 "C"
+  #CHECK !2 _RCLUG _RCLUG
+    !A [] $142 !1
+    // INPUT !2 !3
+    !A [] $140 !2 !3 |CI79
+  #ELSE
+    !A [] $140 !1 !2 |CI79
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND INSERT #LGR "IN" #LGRC "AT" #LGR%
+  //MOVEINT !5 TO STRMARK
+  !A [] $82 !5 STRMARK
+  !A [] $24C !3 !1
+#ENDCOMMAND
+
+#COMMAND INTEGER TR
+// ALLOW FOR MORE INTS
+#REPLACE !1 |VI!D
+  #IF (!0>1)
+    INTEGER !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND JOIN CVWR#LGR "NOMATCH""MERGE""MATCH" CVWR#LGR "TO" CVWR#LGR "USING" % "COMPARING"
+    CLEAR !1
+    CLEAR !3
+    #SET G$ !a
+    #IFDEF JOIN_END_OF_A
+    #ELSE
+	INDICATOR JOIN_END_OF_A JOIN_END_OF_B
+    #ENDIF
+    INDICATE JOIN_END_OF_A FALSE
+    INDICATE JOIN_END_OF_B FALSE
+    JOIN_READ_A_B_!g:
+    #IFSAME !2 MATCH
+	!A [] $042 |CL0 	       //  GOSUB JOIN_READ_A_!g
+	#FREF JOIN_READ_A_!g !a
+	!A [JOIN_END_OF_A] $041 |CL0   //  [JOIN_END_OF_A] GOTO JOIN_END_!g
+	#FREF JOIN_END_!g !a
+	JOIN_READ_ONLY_B_!g:
+	!A [] $042 |CL0 	       //   GOSUB JOIN_READ_B_!g
+	#FREF JOIN_READ_B_!g !a
+	!A [JOIN_END_OF_B] $041 |CL0   //   [JOIN_END_OF_B] GOTO JOIN_END_!g
+    #ELSE
+	!A [~ JOIN_END_OF_A] $042 |CL0 //[NOT JOIN_END_OF_A] GOSUB JOIN_READ_A_!g
+	#FREF JOIN_READ_A_!g !a
+	JOIN_READ_ONLY_B_!g:
+	!A [~ JOIN_END_OF_B] $042 |CL0 //[NOT JOIN_END_OF_B] GOSUB JOIN_READ_B_!g
+	#FREF JOIN_READ_B_!g !a
+    #ENDIF
+    JOIN_COMPARE_!g:
+    #IFSAME !2 MATCH
+    #ELSE
+	//[JOIN_END_OF_A][JOIN_END_OF_B] GOTO JOIN_END_!g
+	!A [JOIN_END_OF_A JOIN_END_OF_B] $041 |CL0
+	#FREF JOIN_END_!g !a
+	//[JOIN_END_OF_A] GOTO JOIN_MOVE_B_!g
+	!A [JOIN_END_OF_A] $041 |CL0
+	#FREF JOIN_MOVE_B_!g !a
+	//[JOIN_END_OF_B] GOTO JOIN_MOVE_A_!g
+	!A [JOIN_END_OF_B] $041 |CL0
+	#FREF JOIN_MOVE_A_!g !a
+    #ENDIF
+    //==========================================
+    JOIN_IF EQ BEGIN !9
+    //IF !9 EQ !11 BEGIN
+    #IFSAME !2 NOMATCH
+	!A [] $041 JOIN_READ_A_B_!g	     //GOTO JOIN_READ_A_B_!g
+	END
+    #ELSE
+	INDICATE JOIN_SELECT_A TRUE
+	CLEAR !5
+	!A [] $042 |CL0 		     //GOSUB JOIN_SECTION_!g
+	#FREF JOIN_SECTION_!g !a
+	SAVE !5
+	!A [] $041 JOIN_READ_A_B_!g	     //GOTO JOIN_READ_A_B_!g
+	END
+    #ENDIF
+    //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+    JOIN_IF GT BEGIN !9
+    //IF !9 GT !11 GOTO JOIN_READ_ONLY_B_!g
+    #IFSAME !2 MATCH
+	!A [] $041 JOIN_READ_ONLY_B_!g	     //GOTO JOIN_READ_ONLY_B_!g
+	END
+    #ELSE
+	JOIN_MOVE_B_!g:
+	INDICATE JOIN_SELECT_A FALSE
+	CLEAR !5
+	!A [] $042 |CL0 		     //GOSUB JOIN_SECTION_!g
+	#FREF JOIN_SECTION_!g !a
+	SAVE !5
+	!A [] $041 JOIN_READ_ONLY_B_!g	    //GOTO JOIN_READ_ONLY_B_!g
+	END
+    #ENDIF
+    //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+    #IFSAME !2 MATCH
+	!A [] $042 |CL0 		    //GOSUB JOIN_READ_A_!g
+	#FREF JOIN_READ_A_!g !a
+	!A [JOIN_END_OF_A] $041 |CL0	    //[JOIN_END_OF_A] GOTO JOIN_END_!g
+	#FREF JOIN_END_!g !a
+	!A [] $041 JOIN_COMPARE_!g	    //GOTO JOIN_COMPARE_!g
+    #ELSE
+	JOIN_MOVE_A_!g:
+	INDICATE JOIN_SELECT_A TRUE
+	CLEAR !5
+	!A [] $042 |CL0 		   //GOSUB JOIN_SECTION_!g
+	#FREF JOIN_SECTION_!g !a
+	SAVE !5
+	!A [] $042 |CL0 		   //GOSUB JOIN_READ_A_!g
+	#FREF JOIN_READ_A_!g !a
+	!A [] $041 JOIN_COMPARE_!g	   //GOTO JOIN_COMPARE_!g
+    #ENDIF
+    JOIN_READ_A_!g:
+    FIND GT !1 BY !7
+    INDICATE JOIN_END_OF_A AS [FINDERR]
+    RETURN
+    JOIN_READ_B_!g:
+    FIND GT !3 BY !7
+    INDICATE JOIN_END_OF_B AS [FINDERR]
+    RETURN
+    JOIN_SECTION_!g:
+#ENDCOMMAND
+
+//   COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND JOIN_IF IDNSLEO R RWV#LUG "$2" RWV#LUG .
+IF !3 !1 !5 !2
+#ENDCOMMAND
+
+//   COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND JOINEND .
+    !A [] $043 |CL0	  // RETURN DO JOINMOVE
+    JOIN_END_!g:
+#ENDCOMMAND
+
+//   COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND JOINMOVE R "OR" R TO R .
+    [JOIN_SELECT_A]	MOVE !1 TO !5
+    [NOT JOIN_SELECT_A] MOVE !3 TO !5
+#ENDCOMMAND
+
+#COMMAND KEYCHECK
+  !A [] $046
+  #IF !0>0
+    [KEYPRESS] !1 !2 !3 !4 !5 !6 !7 !8
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND KEYPROC &R%WVF """GOSUB" WFVNSD# .
+  #IFSAME !1 ON
+    !A [] $82 |CI0 |VI33
+  #ELSE
+    #IFSAME !1 OFF
+      !A [] $82 |CI9999 |VI33
+    #ELSE
+      #SET Y$ !a
+      #IF (!0>1)
+	// MOVEINT ADR(3) TO KEY LOC
+	#SET Q$ (!1-100+40) // address in SYSINT
+	#IFDEF !3
+	  !A [] $082 !3 |VI!q
+	#ELSE
+	  !A [] $082 |CI0 |VI!q
+	  #FREF !3 !a
+	#ENDIF
+      #ELSE
+	#SET Q$ (!1-100)
+	#KEYPROC !q !Y
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND LEFT &#UGRL$ "TO" #UGRLC L#% .
+  #IF !0>3
+    !A [] $082 !4 STRMARK
+  #ENDIF
+  !A [] $241 !1 !3
+#ENDCOMMAND
+
+#COMMAND LENGTH &#LRUG$ "TO" C#LRUG .
+  !A [] $246 !1 !3
+#ENDCOMMAND
+
+#COMMAND LOCK &.
+  !A [|120] $0C7
+#ENDCOMMAND
+
+#COMMAND LOOP &.
+  #POP S$
+  #CHECK BEGIN$!s _RVFWSNDEU
+  !A [] $041 BEGIN$!s
+  END$!s:
+  #SET N$ !n-1
+#ENDCOMMAND
+
+#COMMAND MAKEDEF$	// make a list of symbols defined
+  #IF !0>0
+    #IFDEF !1
+    #ELSE
+      !1:
+    #ENDIF
+    #IF !0>1
+      MAKEDEF$ !2 !3 !4 !5 !6 !7 !8 !9
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND MAKE_FILE RU#LG U#LG U#LG .
+  #IF !0>2
+    !A [] $82 !3 FILENUMBER
+  #ELSE
+    !A [] $82 |CI0 FILENUMBER
+  #ENDIF
+  #IF !0>1
+    !A [] $346 !1 !2
+  #ELSE
+    !A [] $346 !1 |CS''
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND MEMORY #LRCUG .
+  !A [] $2CA !1
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND MENU_REQUIRED .
+    !A [] $4004 |VI127 |CN0 127 |2
+    !A [|127] $040
+#ENDCOMMAND
+
+// esta macro tera uma performance menor que qdo usada pela segunda vez,
+// devido a existencia do append dos meses
+// a performance do primeiro comando podera ser melhorado se for usado
+// STRING S$MES 108
+// MOVE 	"JANEIRO  FEVEREIROMARCO    ABRIL    MAIO     JUNHO    " TO S$MES
+// APPEND S$MES "JULHO    AGOSTO   SETEMBRO OUTUBRO  NOVEMBRO DEZEMBRO "
+// no inicio do programa
+#COMMAND MES "YEAR""MONTH" #LGRU "TO" #LCGRU ULG%# .
+    #IFDEF S$AUX
+    #ELSE
+	STRING S$AUX
+    #ENDIF
+    #IFDEF S$MES
+    #ELSE
+	STRING S$MES 108
+    #ENDIF
+    MOVE	 "JANEIRO  FEVEREIROMARCO    ABRIL    MAIO     JUNHO    " TO S$MES
+    APPEND S$MES "JULHO    AGOSTO   SETEMBRO OUTUBRO  NOVEMBRO DEZEMBRO "
+    #IFSAME !1 YEAR
+	#IFDEF I$AUX
+	#ELSE
+	    INTEGER I$AUX
+	#ENDIF
+	MID !2 TO I$AUX 2 4
+	MID S$MES TO S$AUX 9 (I$AUX-1*9+1)
+    #ELSE
+	MID S$MES TO S$AUX 9 (!2-1*9+1)
+    #ENDIF
+    #IF !0>4
+	LEFT S$AUX TO !4 !5
+    #ELSE
+	TRIM S$AUX TO !4
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND MID &#UGRL$ "TO" #UGRLC #L%U #L% .
+  #IF !0>4
+    !A [] $082 !5 STRMARK
+  #ENDIF
+  !A [] $082 !4 STRLEN
+  !A [] $245 !1 !3
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND MOD #%NROBLG "FROM" #%ROBLG "TO" E#OBLCGUR .
+    MOVEINT (!3 / !1 ) TO STRLEN
+    MOVE (!3 - (STRLEN * !1)) TO !5
+#ENDCOMMAND
+
+#REM  The type of a move is determined at compile time, based on the
+#REM  type of the destination.	The move type refers to the intermediate
+#REM  value to which the source will be converted.
+
+#COMMAND MOVE #LU "TO" LURC .
+  #IFCLASS !1 "G"  // MOVE INDICATOR
+    #CHECK !1 _VWFC
+    !A [] $4020 !1 |GB[0] !3 IN$GLALL |3
+  #ELSE
+// Type independant move as of 2.3
+     !A [] $086 !1 !3
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND MOVE$FIND IEU#LGWV  _"$0""$1""$2""$3""$4""$5" #OBL
+    MOVE !3 TO !1
+    #IF !0>3
+	MOVE$FIND !4 !5 !6 !7 !8 !9
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND MOVEDATE &%#GULI "TO" #UCIGR .
+  !A [] $084 !1 !3
+#ENDCOMMAND
+
+#COMMAND MOVEINT &%#GULD "TO" #UCSDEGR .
+  !A [] $082 !1 !3
+#ENDCOMMAND
+
+#COMMAND MOVENUM &#ULG "TO" #UCLGR .
+  !A [] $081 !1 !3
+#ENDCOMMAND
+
+#COMMAND MOVEREAL &#ULG "TO" #UCLG .
+  !A [] $085 !1 !3
+#ENDCOMMAND
+
+#COMMAND MOVESTR &#ULG$ "TO" #UCLGR$ .
+  !A [] $080 !1 !3
+#ENDCOMMAND
+
+#COMMAND MULTI$ 	// repeat a command for each argument (internal)
+  #IF !0>1
+    !1 !2
+  #ENDIF
+  #IF !0>2
+    MULTI$ !1 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND MULTIBACK$	// same as above, except that arguments
+  #IF !0>2		  // are output in reverse order
+    MULTIBACK$ !1 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+  #IF !0>1
+    !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND NAME R#L T
+  #IFDEF !1
+    #REPLACE !2 !1
+    #CHECK !3 .
+  #ELSE
+    #IFCLASS !1.1 "W"
+      AUTOPAGE !1
+    #ELSE
+      AUTO3$ #REPLACE !1 PAGE!f
+    #ENDIF
+    #IF !0>1
+      NAME !2 !3 !4 !5 !6 !7 !8 !9
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND NUMBER TR
+  #NUM V$
+  #REPLACE !1 |VN!v
+  #IF (!0>1)
+    NUMBER !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND ODD #NRGL "TO" X .
+    MOVEINT (!1 / 2 ) TO STRLEN
+    MOVE (!1 - (STRLEN * 2)) TO STRLEN
+    INDICATE !3 AS STRLEN EQ 0
+#ENDCOMMAND
+
+#COMMAND ON R "GOTO""GOSUB""OFF" SNOBIOD
+  #IFSAME !1 ERROR
+    // MOVEINT ADDR to ONERROR (|VI31)
+    #IFDEF !3
+      !A [] $082 !3 |VI31
+      #CHECK !2 "GOSUB"
+    #ELSE
+      !A [] $082 |CI0 |VI31
+      #IFSAME !2 GOSUB
+	#FREF !3 !a
+      #ELSE
+	#CHECK !2 "OFF"
+      #ENDIF
+    #ENDIF
+  #ELSE
+    #SET Q$ (!0-1)
+    // INDICATE OK$1 AS !1 GT 0
+    #IFDEF OK$1
+    #ELSE
+      #REPLACE OK$1 |!C
+      #REPLACE OK$2 |!C
+    #ENDIF
+    #CHECK !1 _#ULGRS
+    !A [] $4010 !1 |CI0 OK$1 |2
+    // INDICATE OK$2 AS !1 LT !q
+    !A [] $4000 !1 |CI!q OK$2 |2
+    #SET Q$ (!a+2)
+    #IFSAME !2 GOTO
+      !A [OK$1 OK$2] $041 |CE(!q+!1 )
+    #ELSE
+      !A [OK$1 OK$2] $042 |CE(!q+!1 )
+    #ENDIF
+    #SET Q$ (!a+!0)
+    !A [] $041 |CL!q  //ERROR jump around GOTOs
+    MULTI$ GOTO !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#REM OPEN FILENAME INDEX
+#REM OPEN "STRING" AS FILENAME INDEX
+
+#COMMAND OPEN
+  #IFSAME !2 AS
+    #IFDEF !3.RECNUM
+    #ELSE
+      #INCLUDE !3.FD
+    #ENDIF
+    #CHECK !3 _TR
+    #CHECK !1 _#LG
+    #CHECK !3.RECNUM _URW#LG
+    #IF (!0>3)
+      MOVEINT !4 TO FIELDNUMBER
+      !A [] $182 !3.RECNUM !1
+    #ELSE
+      MOVEINT |CI0 TO FIELDNUMBER
+      !A [] $182 !3.RECNUM !1
+    #ENDIF
+  #ELSE
+    #IFDEF !1.RECNUM
+    #ELSE
+      #INCLUDE !1.FD
+    #ENDIF
+    #CHECK !1.RECNUM _URW#LG
+    #IF (!0>1)
+      #CHECK !2 FWSNDELG#U
+      !A [] $180 !1.RECNUM !2
+    #ELSE
+      !A [] $180 !1.RECNUM |CI0
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#REM OS$CALL makes a system BDOS call.	Only calls that can be passed
+#REM integer (not pointer) values can be used.	Use at your own risk!
+#REM Format of command:
+#REM OS$CALL <FUNCTION> <ARGUMENT> {TO <RESULT>}
+#REM <FUNCTION>    - BDOS function code - See O/S documentation.
+#REM <ARGUMENT>    - Integer value to pass with function (optional)
+#REM <RESULT>	   - Result code returned by function
+
+#REM Example to set CP/M I/O byto to "NEW_IO_BYTE (integer):
+#REM OS$CALL 8 NEW_IO_BYTE
+
+#REM Example to get console status:
+#REM OS$CALL 12 0 TO CONSTAT //integer
+
+#COMMAND OS$CALL &#LRU%DG #L%UG "TO""" #LCGU .
+  !A [] $2C8 !1 !2
+  #IF !0>3
+    //MOVEINT STRMARK TO !4
+    !A [] $82 STRMARK !4
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND OUTCLOSE &.
+  // OUTFILE 'CON:'
+  !A [] $200 |CS'CON:'
+#ENDCOMMAND
+
+#COMMAND OUTFILE &NDIELU#G .
+  !A [] $200 !1
+#ENDCOMMAND
+
+#COMMAND OUTPUT &T .
+  #IF !0>0
+    #CHECK !1.N _#LUGFV
+    !A [] $202 !1.N
+  #ELSE
+    !A [] $202 |VI9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND PAD &#ULG$ "TO" #ULGRC L%# .
+  #IF !0>3
+    !A [] $082 !4 STRMARK
+  #ENDIF
+  !A [] $240 !1 !3
+#ENDCOMMAND
+
+#COMMAND PAGE R%
+  #IFSAME !1 SET
+    #IF !0>1
+      //  Set attributes for future use
+      #CHECK !2.N _RU#LG
+      MOVE !2.N TO STRMARK
+      FIND$PAGE !3 !4 !5
+      FIND$PAGE !6 !7 !8
+    #ELSE
+      //  Page an image named SET immediately
+      !A [] $1C0 !1.N
+    #ENDIF
+  #ELSE
+    #IF !0>1
+      //  Set attributes for use now
+      #CHECK !1.N _RU#LG
+      MOVE !1.N TO STRMARK
+      FIND$PAGE !2 !3 !4
+      FIND$PAGE !5 !6 !7
+    #ENDIF
+    //	Put image with new attributes on screen now
+    //	OR, put regular image on screen now.
+    !A [] $1C0 !1.N
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND PAGECHECK &#LG% .
+  #IFDEF !1  |CI0
+    !A [] $203 !1 |CI0
+  #ELSE
+    #CHECK !1.LINES _VFWU#LG
+    !A [] $203 !1.LINES |CI0
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND PAUSE #LG "WAIT""" D#G .
+    #IFDEF A$KEY
+    #ELSE
+	STRING A$KEY 1
+    #ENDIF
+    #IF !0>0
+	!A [] $142 !1
+    #ELSE
+	!A [] $142 |CS"Pressione qualquer tecla para continuar "
+    #ENDIF
+    #IF !0>1
+	#IFTYPE !3 "INE"
+	    FOR STRLEN FROM 1 TO !3
+	    LOOP
+	#ELSE
+	    !A [] $147 !3
+	#ENDIF
+    #ELSE
+	!A [] $147 A$KEY
+    #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND POP .
+    !A [] $082 |CE(|VI60-1) |VI60
+#ENDCOMMAND
+
+#COMMAND POS &#UGRL$ "IN" #UGRL$ #L% #L% .
+  !A [] $244 !1 !3
+  #IF !0>3
+    #CHECK !4 "TO"
+    !A [] $082 STRMARK !5
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND PRINT #L
+  #IF !0>2
+    #IF !0>3
+      #FORMAT !3 !4
+      #CHECK !4 _CVFW#L
+    #ENDIF
+    #CHECK !2 "TO"
+    #CHECK !3 _CVF#L
+    #IFTYPE !3 "IND"
+      !A [] $206 !1 !3
+    #ELSE
+      #IFTYPE !3 "R"
+	!A [] $208 !1 !3
+      #ELSE
+      !A [] $205 !1 !3
+      #ENDIF
+    #ENDIF
+  #ELSE
+    AUTO4$ PRINT !1 TO PAGE!f !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND RE$ T	// re-find all files listed by record number if multiuser
+  #CHECK !1.RECNUM _RUWG
+  !A [|120] $C0 !1.RECNUM |CI2	  // |120 is multiuser flag.
+  !A [|120 FINDERR] $047 |CI25 |CS"!1"
+  #IF !0>1
+    RE$ !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND READ UCEL#GR
+  !A [] $108 !1
+  #IF !0>1
+    READ !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND READLN UCEL#G
+  #IF !0=0
+    !A [] $104 |CS''
+  #ENDIF
+  #IF !0=1
+    !A [] $104 !1
+  #ENDIF
+  #IF !0>1
+    !A [] $108 !1
+    READLN !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND READ_BLOCK UCEL#GR UL#GR .
+  !A [] $109 !1 !2
+#ENDCOMMAND
+
+#COMMAND REAL TR
+  #REAL V$
+  #REPLACE !1 |VR!v
+  #IF (!0>1)
+    REAL !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND REGISTRATION &#RLUGC #LUGC
+  !A [] $307 !1 !2
+#ENDCOMMAND
+
+#COMMAND RELATE CVWR#LGR
+  #IFDEF !1
+    !A [] $C4 !1
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $C4 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    RELATE !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND REMOVE #LGR "FROM" #LGRC .
+    !A [] $24D !3 !1 // FIND AND REPLACE
+#ENDCOMMAND
+
+#COMMAND RENAMEFILE &R#LGU "TO" R#LGU .
+  !A [] $2C2 !1 !3
+#ENDCOMMAND
+
+#COMMAND REPEAT &.
+  #SET N$ !N
+  #PUSH !R
+  #XPUSH !n $INIT
+  #IFIND // INCLUDE JUMPS IF INDICATORS ON LINE
+  // GOTO BEGIN$!r
+  !A [] $041 |CL0
+  #FREF BEGIN$!r !a
+  #$ !A 0 0 0 $041 |CL0
+  #FREF END$!r !a
+  #ENDIF
+  #$ WHILE#!r:
+  #$ BEGIN$!r:
+#ENDCOMMAND
+
+#COMMAND REPLACE &#LGR "IN" #LGRC "WITH" #LRG
+  !A [] $24D !3 !1 // FIND AND REPLACE
+  #IFSAME |CS'' !5
+  #ELSE
+    #IFSAME |CS"" !5
+    #ELSE
+      !A [FOUND] $24C !3 !5 // INSERT
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND REPLACEALL _#RSNWDILO# "USING" IEU#LGWV  "WITH" R "COMPARING""" IEU#LGWV  "$0""$1""$2""$3""$4""$5" #OBL
+    CLEAR !1
+    #PUSH !R
+    REPLACEALLOUTRO!r:
+    FIND GT !1 BY RECNUM
+    [FOUND] BEGIN
+	#POP S$
+	#POP G$
+	#PUSH !s
+	#IF !0>6
+	    REREAD
+	    SELECT$FIND SELECT !7 !8 !9     //INDICATE SELECT AS !7 !8 !9
+	    [NOT SELECT] UNLOCK
+	    [NOT SELECT] GOTO REPLACEALLOUTRO!g
+	#ENDIF
+	MOVE !5 TO !3
+	SAVE !1
+	UNLOCK
+	GOTO REPLACEALLOUTRO!g
+    END
+#ENDCOMMAND
+
+#COMMAND REPORT T "BY""DOWN" VFW%LGR "BREAK"""
+  #CHECK !1.RECNUM _UVCWGL
+  INTEGER RECCOUNT
+  #SET P$ 0
+  //	      MOVEINT 20000 TO LINECOUNT  // start with a full page
+  !A [] $82 |CI20000 |VI10
+  //	      MOVE 0 TO RECCOUNT
+  !A [] $82 |CI0 RECCOUNT
+  //	      BREAKINIT 		  // init breakpoints
+  !A [] $207
+  //	      INDICATE FIRSTREC TRUE	  // used for subtotals
+  #IFDEF FIRSTREC
+  #ELSE
+    #REPLACE FIRSTREC |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 FIRSTREC~
+  #IFSAME !2 BY
+    FIND GE !1 BY !3		  // FIND first record
+  #ELSE
+    FIND LE !1 BY !3
+  #ENDIF
+  [~FOUND] GOTO END$OF$REPORT
+  RPT.LOOP://	INDICATE SELECT TRUE	  // default for SELECT
+  #IFDEF SELECT
+  #ELSE
+    #REPLACE SELECT |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 SELECT~
+  //	      GOSUB RPT.SELECTION	  // go to user selection
+  !A [] $42 |CL0
+  #FREF RPT.SELECTION !a
+  //[NOT SELECT] GOTO RPT.CONT		  // test SELECT
+  !A [~ SELECT] $41 |CL0
+  #FREF RPT.CONT !a
+  BREAK$ !5 !6 !7 !8 !9       // set breakpoints
+  #SET X$ !p				  // set up to break down
+  [NOT FIRSTREC] BREAK$DOWN RPT.SUBTOTAL  // break down for SUBTOTAL
+  #SET X$ 0				  // set up to break up
+  //	      RELATE !1 		  // get related records
+  !A [] $C4 !1.RECNUM
+  BREAK$UP RPT.SUBHEADER      // break up for SUBHEADER
+  //	      INCREMENT RECCOUNT
+  !A [] $083 RECCOUNT |CI0
+  //	      GOSUB RPT.BODY		  // print body
+  !A [] $42 |CL0
+  #FREF RPT.BODY !a
+  //	      INDICATE FIRSTREC FALSE	  // not first any more
+  !A [] $4028 |CI0 |CI0 FIRSTREC
+  RPT.CONT:
+  #IFSAME !2 BY
+    FIND GT !1 BY !3		  // FIND next record
+  #ELSE
+    FIND LT !1 BY !3
+  #ENDIF
+  //	      KEYCHECK			  // check keyboard
+  !A [] $46
+  //[FOUND NOT KEYPRESS] GOTO RPT.LOOP	  // if ok, loop
+  !A [FOUND ~ KEYPRESS] $41 RPT.LOOP
+  //[FOUND KEYPRESS]  GOSUB RPT.KEYPRESS	// user can disable KEYPRESS
+  !A [FOUND KEYPRESS]	$42 |CL0
+  #FREF RPT.KEYPRESS !a
+  #SET X$ !p				  // set up for break down
+  END.OF.REPORT:
+  [~ FIRSTREC]	BREAK$DOWN RPT.SUBTOTAL $X    // break down for last subtotals
+  //[FIRSTREC]	GOSUB RPT.TOTAL 	  // print TOTAL
+  !A [~ FIRSTREC] $42 |CL0
+  #FREF RPT.TOTAL !a
+  //	      GOTO END$OF$REPORT	  // GOTO end
+  !A [] $41 |CL0
+  #FREF END$OF$REPORT !a
+  NEWPAGE://	GOSUB RPT.HEADER	  // new page, print HEADER
+  !A [] $42 |CL0
+  #FREF RPT.HEADER !a
+  #SET X$ 0    // this will reprint the page headers if included //
+  [NOT FIRSTREC] BREAK$PRT SUBHEADER	  // reprint pages
+  //	      RETURN			  // end of NEWPAGE
+  !A [] $43 |CI0
+    //KEYPROC KEY.ESCAPE
+    !A [] $040	 // ABORT
+    #KEYPROC 3 !a
+    // KEYPROC KEY.UP
+    // KEYPROC KEY.FIELD
+    !A [] $288	       // BACKFIELD
+    #KEYPROC 16 !a
+    #KEYPROC 6	!a
+    !A [] $043 |CL0    // RETURN
+  RPT.SELECTION:			  // selection starts after REPORT
+#ENDCOMMAND
+
+#COMMAND REPORTEND			// end of REPORT
+  MAKEDEF$ RPT.HEADER RPT.SELECTION RPT.BODY RPT.TOTAL RPT.FOOTER RPT.FOOTER_COMPLETE
+  #SET X$ 0
+  BREAK$T3
+  // RETURN
+  !A [] $43 |CI0
+  #IFDEF RPT.KEYPRESS
+  #ELSE
+    RPT.KEYPRESS:
+    REPEAT	       // CLEAR KEYBOARD BUFFER
+    KEYCHECK LOOP
+    // STRING AKEY$ 1
+    #IFDEF AKEY$
+    #ELSE
+      #STR V$ 1
+      #REPLACE AKEY$ |VS!v
+    #ENDIF
+	//     SHOWLN 'UMA tecla foi pressionada !'
+	!A [] $142 |CS'UMA tecla foi pressionada !'
+	!A [] $143
+	//     SHOW   'Voce deseja interromper o relatorio (S/N) ? '
+	!A [] $142 |CS'Voce deseja interromper o relatorio (S/N) ? '
+	// INKEY AKEY$
+	!A [] $147 AKEY$
+	!A [] $141 AKEY$
+	// IF NOT AKEY$ IN 'Ss' RETURN RPT.LOOP
+	INDCT$AS SELECT AS AKEY$ IN 'Ss'
+    [~ SELECT] RETURN RPT.LOOP
+    RETURN END$OF$REPORT  // Necessary to pop stack
+  #ENDIF
+  END$OF$REPORT:
+#ENDCOMMAND
+
+#COMMAND REREAD
+  #IF !0=0
+    !A [|120] $0C9
+  #ELSE
+    !A [|120] $0C7
+    RE$ !1 !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND RETURN VFWNDE#G
+  #IF !0=0
+    !A [] $043 |CL0
+  #ELSE
+    #IFSAME !1 RETURN
+      #SET Q$ (!a+2)
+      !A [] $043 |CL!q // RETURN RETURN
+      RETURN !2 !3 !4 !5 !6 !7 !8 !9
+    #ELSE
+      #IFDEF !1
+	#CHECK !1 _S
+	#CHECK !2 .
+	!A [] $043 !1
+      #ELSE
+	!A [] $043 |CL0
+	#FREF !1 !a
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND RIGHT &#UGRL$ "TO" #UGRLC L#% .
+  #IF !0>3
+    !A [] $082 !4 STRLEN
+  #ENDIF
+  !A [] $242 !1 !3
+#ENDCOMMAND
+
+#REM  RUN$ works just like RUNPROGRAM except that it waits for
+#REM  the user to hit RETURN (indicating a disk change)
+#REM  and then does a reset.  Note that a message should
+#REM  be printed out indicating that the user should press RETURN.
+
+#COMMAND RUN$ &R#LGU #LGU .
+  !A [] $2CB !1 !2
+#ENDCOMMAND
+
+#COMMAND RUNPROGRAM &#RLG &#LGU #LGU .
+  #IFSAME !1 WAIT
+    !A [] $2CC !2 !3
+  #ELSE
+    !A [] $2C0 !1 !2
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SAVE CVWR#LGR
+  #IFDEF !1
+    !A [] $C5 !1
+    !A [] $C2 !1
+  #ELSE
+    #CHECK !1.RECNUM _CLVWLR#GU
+    !A [] $C5 !1.RECNUM
+    !A [] $C2 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    SAVE !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SAVERECORD CVWR#LGR
+  #IFDEF !1
+    !A [] $C2 !1
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $C2 !1.RECNUM
+  #ENDIF
+  #IF !0>1
+    SAVERECORD !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SCREENMODE #%LGR # .
+  #IFSAME !1 ON
+    !A [] $148 |CE(458752)	   // SCREENMODE on 0x70000
+  #ELSE
+    #IFSAME !1 OFF
+      !A [] $148 |CE(196608)	   // SCREENMODE off 0x30000
+    #ELSE
+      #CHECK !1 _U
+      !A [] $148 !1
+    #ENDIF
+  #ENDIF
+  #IF !0>1
+    SCREENMODE !2
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND SEARCHKEY %R SNDIE#OBLWVG "BY" % "COMPARING""" IEU#LGWV  "$0""$1""$2""$3""$4""$5" #OBL
+    CLEAR !2
+    #IF !0>4
+	MOVE$FIND !6 !7 !8 !9
+    #ENDIF
+    FIND !1 !2 !3 !4
+    #IF !0>4
+	[FOUND] SELECT$FIND FOUND !6 !7 !8 !9
+	INDICATE FINDERR AS [NOT FOUND]
+    #ENDIF
+#ENDCOMMAND
+
+// COMMAND CHANGED IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND SECTION RT #LGU .
+    #IFSAME !1 SELECTION		 // SELECTION is null SECTION
+    #ELSE
+	// RETURN				  // RETURN from last routine
+	!A [] $43 |CI0
+	RPT.!1: 			  // label SECTION
+	#IFDEF !1.LINES 		  // is there a page?
+	    #IFSAME !1 FOOTER
+		#IF !0>1
+		    WHILE LINECOUNT LT (PAGEEND - !2)
+		#ELSE
+		    WHILE LINECOUNT LT (PAGEEND - FOOTER.LINES)
+		#ENDIF
+		    #IFDEF FOOTER_COMPLETE.LINES
+			#IFDEF RPT.FOOTER_COMPLETE
+			    !A [] $042 RPT.FOOTER_COMPLETE
+			#ELSE
+			    !A [] $042 |CL0		//GOSUB RPT.FOOTER_COMPLETE
+			    #FREF RPT.FOOTER_COMPLETE !a
+			#ENDIF
+		    #ELSE
+			!A [] $107		   //  WRITELN
+		    #ENDIF
+		END
+	    #ELSE
+		#IFSAME !1 HEADER
+		#ELSE
+		    #IFSAME !1 FOOTER_COMPLETE
+		    #ELSE
+			#IFDEF FOOTER.LINES
+			    #IF !0>1
+				INDICATE PAGEBREAK AS LINECOUNT GT (PAGEEND-FOOTER.LINES-!2)
+			    #ELSE
+				INDICATE PAGEBREAK AS LINECOUNT GT (PAGEEND-FOOTER.LINES-!1.LINES)
+			    #ENDIF
+			    //[PAGEBREAK][~ FIRSTREC] GOSUB RPT.FOOTER
+			    #IFDEF RPT.FOOTER
+				!A [PAGEBREAK ~FIRSTREC] $42 RPT.FOOTER
+			    #ELSE
+				!A [PAGEBREAK ~FIRSTREC] $042 |CL0
+				#FREF RPT.FOOTER !a
+			    #ENDIF
+			#ENDIF
+			#IF !0>1
+			    !A [] $203 !2 |CI0
+			#ELSE
+			    !A [] $203 !1.LINES |CI0	 // PAGECHECK !1.LINES
+			#ENDIF
+			!A [PAGEBREAK] $042 NEWPAGE  //[PAGEBREAK] GOSUB NEWPAGE
+		    #ENDIF
+		#ENDIF
+	    #ENDIF
+	    // AUTOPAGE !1			   // start default page
+	    #SET F$ !1.N
+	    #SET E$ 0
+	#ENDIF
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND SECTION_ &RT #LGU .
+  #IFSAME !1 SELECTION			  // SELECTION is null SECTION
+  #ELSE
+    // RETURN				    // RETURN from last routine
+    !A [] $43 |CI0
+    RPT.!1:				    // label SECTION
+    #IFDEF !2	    // LINES REQ SPEC
+      // PAGECHECK !2
+      !A [] $203 !2
+      // [PAGEBREAK] GOSUB NEWPAGE
+      !A [PAGEBREAK] $42 NEWPAGE
+      #IFDEF !1.LINES
+	#SET F$ !1.N
+	#SET E$ 0
+      #ENDIF
+    #ELSE
+      #IFDEF !1.LINES			      // is there a page?
+	// PAGECHECK !1.LINES			// check for end of page
+	!A [] $203 !1.LINES |CI0
+	//[PAGEBREAK] GOSUB NEWPAGE		// if end, GOSUB NEWPAGE
+	!A [PAGEBREAK] $42 NEWPAGE
+	// AUTOPAGE !1				// start default page
+	#SET F$ !1.N
+	#SET E$ 0
+      #ENDIF
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND SELECT$FIND _IDNSLEO IEU#LGWV	    _"$0""$1""$2""$3""$4""$5" #OBL
+    INDICATE !1 AS !2 !3 !4
+    #IF !0>4
+	SELECT$FIND !1 !5 !6 !7 !8 !9
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND SEMANA  #LGRU "TO" #LCGRU ULG%# .
+    #IFDEF I$AUX
+    #ELSE
+	INTEGER I$AUX
+    #ENDIF
+    #IFDEF S$AUX
+    #ELSE
+	STRING S$AUX
+    #ENDIF
+    #IFTYPE !1 "S"
+	#IFDEF D$AUX
+	#ELSE
+	    DATE D$AUX
+	#ENDIF
+	MOVE !1 TO D$AUX
+	MOD 7 FROM D$AUX TO I$AUX
+    #ELSE
+	MOD 7 FROM !1 TO I$AUX
+    #ENDIF
+    //se o ano tiver 4 digitos comecar a string com sexta
+    //MID "SEXTA  SABADO DOMINGOSEGUNDATERCA  QUARTA QUINTA " TO S$AUX 7 (I$AUX*7+1)
+    MID "DOMINGOSEGUNDATERCA  QUARTA QUINTA SEXTA  SABADO " TO S$AUX 7 (I$AUX*7+1)
+    #IF !0>3
+	LEFT S$AUX TO !3 !4
+    #ELSE
+	TRIM S$AUX TO !3
+    #ENDIF
+#ENDCOMMAND
+
+#COMMAND SET_OPTION #LGR . // Sets window options
+#IFCLASS !1 _C		   // To stay on perminantly until
+#SET Q$ !1		   // Turned off with CLEAR_OPTION.
+ !A [] $04A |CI!q |CI0	   // SET_OPTION NO_CALC // Turn off calculate.
+#ELSE
+ !A [] $04A !1 |CI0	   // THIS COMMAND IS FOR INTERNAL USE.
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND SETCHANGE &RCVF%G .
+  !A [] $1C7 !1
+#ENDCOMMAND
+
+#COMMAND SHOW #ULRG$
+  !A [] $142 !1
+  #IF (!0>1)
+    SHOW !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SHOWLN #LGU$
+  #IF (!0>0)
+    SHOW !1 !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+  !A [] $143
+#ENDCOMMAND
+
+#COMMAND STATUS$ &CVWR#LGR "TO" #LUGR
+  #IFDEF !1
+    !A [] $304 !1 !3
+  #ELSE
+    #CHECK !1.RECNUM _CVWLR#GU
+    !A [] $304 !1.RECNUM !3
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND STOP &.
+  !A [] $144
+  !A [] $040
+#ENDCOMMAND
+
+#COMMAND STRING TR #L%
+  #IF (!0>1)
+    #IFDEF !2
+      #CHECK !2 _VSWDF
+      #STR V$ !2
+      #REPLACE !1 |VS!v
+      #IF (!0>2)
+	STRING !3 !4 !5 !6 !7 !8 !9
+      #ENDIF
+    #ELSE
+      #STR V$ 80
+      #REPLACE !1 |VS!v
+      STRING !2 !3 !4 !5 !6 !7 !8 !9
+    #ENDIF
+  #ELSE
+    #STR V$ 80
+    #REPLACE !1 |VS!v
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SUBTOTAL RFVC#LSD
+  PRINT !1% !2 !3 !4 !5
+  !A [] $082 |CI0 !1%
+#ENDCOMMAND
+
+// COMMAND MADE IN BRAZIL BY THE RESEARCH DEPT OF INTERCOMP LTDA.
+#COMMAND SUM _RSNWDILO# "USING" IU#LGWV "TO" #OBL "COMPARING""" _IEU#LGWV  "$0""$1""$2""$3""$4""$5""" _#OBL
+    MOVE 0 TO !5
+    CLEAR !1
+    #PUSH !R
+    SUMOUTRO!r:
+    FIND GT !1 BY RECNUM
+    [FOUND] BEGIN
+	#POP S$
+	#POP G$
+	#PUSH !s
+	#IF !0>6
+	    SELECT$FIND SELECT !7 !8 !9  //   INDICATE SELECT AS !7 !8 !9
+	    [NOT SELECT] GOTO SUMOUTRO!g
+	#ENDIF
+	MOVE (!3+!5) TO !5
+	GOTO SUMOUTRO!g
+    END
+#ENDCOMMAND
+
+#REM Get system date, hour, min, seconds.
+#REM WILL NOT WORK UNDER CPM 2.2
+
+#COMMAND SYSDATE &#RCUGL #CUGL #CUGL #CUGL . // SYSDATE DATE HR MIN SECOND
+  !A [] $2C9 !1
+  #IF !0>1
+    //MOVE STRLEN TO !2
+    !A [] $82 STRLEN !2
+  #ENDIF
+  #IF !0>2
+    //MOVE STRMARK TO !3
+    !A [] $82 STRMARK !3
+    #IF !0>3
+      //MOVE |VI37 TO !4
+      !A [] $82 |VI37 !4
+    #ENDIF
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SYSTEM &.
+  !A [] $2C7
+#ENDCOMMAND
+
+#COMMAND TRIM &#LRUG$ "TO" C#LRUG .  // remove pre- and trailing spaces
+  !A [] $24B !1 !3
+#ENDCOMMAND
+
+#COMMAND UNLOCK &.
+  !A [|120] $0C8
+#ENDCOMMAND
+
+#COMMAND UNTIL R L L L .
+  #POP S$
+  IFNOT_ !1 !2 !3 !4 GOTO BEGIN$!s
+  END$!s:
+  #SET N$ !n-1
+#ENDCOMMAND
+
+#COMMAND UPPERCASE &C#LUGRND$ "TO""" C#LUG$ND .
+  #IF !0>1
+    !A [] $249 !1 !3
+  #ELSE
+    !A [] $249 !1 !1
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND WHILE R L L L .
+  #SET N$ !N
+  #PUSH !R
+  #XPUSH !n $INIT
+  // GOTO WHILE$!r
+  !A [] $041 |CL0
+  #FREF WHILE$!r !a
+  #$ !A 0 0 0 $041 |CL!a
+  #FREF END$!r !a
+  #$ WHILE$!r:
+  #$ BEGIN$!r:
+  #$ IFNOT_ !1 !2 !3 !4 GOTO END$!r
+#ENDCOMMAND
+
+#COMMAND WRITE U#LGR$
+  !A [] $106 !1
+  #IF (!0>1)
+    WRITE !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND WRITELN  U#LG
+  #IF (!0>0)
+    WRITE !1 !2 !3 !4 !5 !6 !7 !8 !9
+  #ENDIF
+  !A [] $107
+#ENDCOMMAND
+
+#COMMAND ZEROFILE $RT .
+  #IFDEF !1.RECNUM
+    #SET Q$ !1.RECNUM
+    !A [] $308 |CI!q
+  #ELSE
+    #CHECK !1 _SG#L
+    !A [] $308 !1
+  #ENDIF
+#ENDCOMMAND
+
+#COMMAND SOUND
+   !A [] $395 !1  // INTERNAL USE ONLY.
+#ENDCOMMAND
+
+#COMMAND GRAPHIC "ON""OFF" GDLOB# GNDIELOB# .
+#IFSAME !1 ON
+!A [] $382 !2 !3		//cmdgraphon mode device
+#ELSE
+!A [] $383 !2 |CN0		//cmdgraphoff
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND GRXY RGDLOB# RGDLOB# .
+!A [] $384 !1 !2		//cmdgraphxy row column
+#ENDCOMMAND
+
+#COMMAND GET_GRXY R#GDLOBCE R#GDLOBCE .
+!A [] $38C !1 !2		//cmdgraphgetpos row column
+#ENDCOMMAND
+
+#COMMAND CIRCLE R#GDLOB R#GDLOB R#GDLOB #GDLOB .
+#IF !0>3
+screenmode !4
+#ENDIF
+!A [] $384 !1 !2		//cmdgraphxy row column
+#IF !0>3
+!A [] $388 !3			//cmdgraphfcircle radius
+#ELSE
+!A [] $390 !3			//cmdgraphcircle radius
+#ENDIF
+#ENDCOMMAND
+
+#COMMAND BOX R#GDLOB R#GDLOB R#GDLOB R#GDLOB #GDLOB .
+#IF !0>4
+screenmode !5
+#ENDIF
+!A [] $381 !1 !2		//cmdgraphtmp row1 column1
+!A [] $387 !3 !4		//cmdgraphbox row2 column2
+#ENDCOMMAND
+
+#COMMAND BAR R#GDLOB R#GDLOB R#GDLOB R#GDLOB #GDLOB .
+#IF !0>4
+screenmode !5
+#ENDIF
+!A [] $381 !1 !2		//cmdgraphtmp row1 column1
+!A [] $391 !3 !4		//cmdgraphbox row2 column2
+#ENDCOMMAND
+
+#COMMAND LINE R#GDLOB R#GDLOB #GDLOB .
+#IF !0>2
+screenmode !3
+#ENDIF
+!A [] $385 !1 !2		//cmdgraphline end_row end_column
+#ENDCOMMAND
+
+#COMMAND PLOT R#GDLOB R#GDLOB #GDLOB .
+#IF !0>2
+screenmode !3
+#ENDIF
+!A [] $386 !1 !2		//cmdgraphplot row column
+#ENDCOMMAND
+
+#COMMAND PIE R#GDLOB R#GDLOB R#GDLOB R#GDLOB #GDLOB .
+#IF !0>4
+screenmode !5
+#ENDIF
+!A [] $381 !1 !2		//cmdgraphtmp radius arc1
+!A [] $389 !3 !4		//cmdgraphpie arc2 fill_color
+#ENDCOMMAND
+
+#COMMAND ARC R#GDLOB R#GDLOB R#GDLOB #GDLOB .
+#IF !0>3
+screenmode !4
+#ENDIF
+!A [] $381 !1 !2		//cmdgraphtmp radius arc1
+!A [] $38A !3			//cmdgrapharc arc2
+#ENDCOMMAND
+
+#COMMAND ELLIPSE R#GDLOB R#GDLOB #GDLOB .
+#IF !0>2
+screenmode !3
+#ENDIF
+!A [] $38B !1 !2		//cmdgraphellipse RADIUS ASPECT
+#ENDCOMMAND
+
+#COMMAND FLOOD R#GDLOB .
+!A [] $3A0 !1			//cmdgraphflood color
+#ENDCOMMAND
+
+#COMMAND PALETTE R#GDLOB R#GDLOB .
+!A [] $38E !1 !2		//cmdgraphpalette background palette
+#ENDCOMMAND
+
+#COMMAND GR_PRINT #GDLOBIE .
+!A [] $392 !1
+#ENDCOMMAND
+
+#COMMAND SET_LINE_STYLE GDLOB# GDLOB# .
+!A [] $3A1 !1 !2			//cmdsetlnstyle STYLE WIDTH
+#ENDCOMMAND
+
+#COMMAND SET_TEXT R#GDLOB R#GDLOB .
+!A [] $394 !1 !2			//cmdsettext SIZE ROTATION
+#ENDCOMMAND
+
+#COMMAND DISPLAY_GRAPHIC R#GDLOBIE .
+!A [] $397 !1
+#ENDCOMMAND
+
+#COMMAND SAVE_GRAPHIC R#GDLOBIE .
+!A [] $396 !1
+#ENDCOMMAND
+
+#COMMAND SAVE_CUT R#GDLOBNIE R#GDLOB R#GDLOB R#GDLOB R#GDLOB
+GRXY !2 !3			//Start x and y
+!A [] $381 !4 !5		//End x and y
+!A [] $3A3 !1
+#ENDCOMMAND
+
+#COMMAND DISPLAY_CUT R#GDLOBNIE R#GDLOB R#GDLOB #GDLOB
+!A [] $381 !2 !3		//Display at x and y
+!A [] $3A2 !1 !4		//cmdgetcut CUT_NAME MODE
+#ENDCOMMAND
+
+#COMMAND SETWORLD R#GDLOB R#GDLOB R#GDLOB R#GDLOB .
+!A [] $381 !1 !2		//cmdgraphtmp LOWER LEFT
+!A [] $398 !3 !4		//setworld UPPER RIGHT
+#ENDCOMMAND
+
+#COMMAND GETDRANGE R#GDLOBC R#GDLOBC .
+!A [] $399 !1 !2
+#ENDCOMMAND
+
+#COMMAND GRAPH_INIT .
+!A [] $39A
+#ENDCOMMAND
+
+#COMMAND GRAPH_VALUE R#GDLOB R#GDLOB .
+!A [] $39B !1 !2
+#ENDCOMMAND
+
+#COMMAND GRAPH_SUM R#GDLOBC R#GDLOBC .
+!A [] $39C !1 !2
+#ENDCOMMAND
+
+#COMMAND GRAPH_STAT R#GDLOBC R#GDLOBC .
+!A [] $39D !1 !2
+#ENDCOMMAND
+
+#COMMAND GRAPH_GETFIRST R#GDLOBIENC R#GDLOBC .
+!A [] $39E !1 !2
+#ENDCOMMAND
+
+#COMMAND GRAPH_GETNEXT R#GDLOBCIENC R#GDLOBC .
+!A [] $39F !1 !2
+#ENDCOMMAND
+
+#COMMAND ASPECT R#GDLOBCE #GDLOB .
+!A [] $3A5 !1 !2
+#ENDCOMMAND
+
+#COMMAND CHART_INIT .
+#IFDEF GRAPH$NUM
+#ELSE
+string	graph$label graph$title graph$ytitle graph$xtitle
+real	total$value min$value max$value value$
+real	radius mid$radian last$radian radian value$step
+integer text$size text$center graph$num num$values bar$width bar$space
+integer lower$left$x lower$left$y upper$right$x upper$right$y axis$base
+integer last$x last$y dev$x dev$y label$color chart$color axis$color gr$tmp
+indicator bar$chart line$chart pie$chart
+	move 1 to label$color
+	move 1 to chart$color
+	move 1 to axis$color
+#ENDIF
+graph_init
+indicate bottom$label true
+#ENDCOMMAND
+
+#COMMAND CHART "BAR""LINE""PIE"
+#IFSAME !1 BAR
+	indicate bar$chart true
+#ENDIF
+#IFSAME !1 LINE
+	indicate line$chart true
+#ENDIF
+#IFSAME !1 PIE
+	indicate pie$chart true
+#ENDIF
+#IF (!0>1)
+	trim !2 to graph$title
+#ELSE
+	move '' to graph$title
+#ENDIF
+#IFSAME !1 PIE
+#ELSE
+#IF (!0>2)
+	trim !3 to graph$ytitle
+#ELSE
+	move '' to graph$ytitle
+#ENDIF
+#ENDIF
+#IFSAME !1 PIE
+#ELSE
+#IF (!0>3)
+	trim !4 to graph$xtitle
+#ELSE
+	move '' to graph$xtitle
+#ENDIF
+#ENDIF
+	move |VI34 to |VI35
+	gosub do$chart
+	screenmode |VI35
+#IFSAME !1 BAR
+	indicate bar$chart false
+#ENDIF
+#IFSAME !1 LINE
+	indicate line$chart false
+#ENDIF
+#IFSAME !1 PIE
+	indicate pie$chart false
+#ENDIF
+
+#IFDEF DO$CHART
+#ELSE
+	goto do$chart$end
+do$chart:
+	graph_sum total$value num$values
+	graph_stat min$value max$value
+	gosub sc$init
+	gosub calc$value
+	gosub draw$axis
+	indicate first$value true
+	for graph$num from 1 to num$values
+		[first$value]  graph_getfirst graph$label value$
+		[~first$value] graph_getnext graph$label value$
+		trim graph$label to graph$label
+		[bar$chart] gosub graph$bar
+		[line$chart] gosub graph$line
+		[pie$chart] gosub graph$pie
+		indicate first$value false
+	loop
+	return
+
+graph$bar:
+	move (axis$base+((value$/(max$value-min$value))*800)) to upper$right$y
+	move (lower$left$x+bar$width) to upper$right$x
+	bar lower$left$x lower$left$y upper$right$x upper$right$y chart$color
+	[~bottom$label] grxy lower$left$x (upper$right$y-50)
+	[ bottom$label] grxy lower$left$x 50
+	screenmode label$color
+	show graph$label
+	move (lower$left$x+bar$width+bar$space) to lower$left$x
+	return
+
+graph$line:
+	move (axis$base+((value$/(max$value-min$value))*800)) to lower$left$y
+	grxy lower$left$x lower$left$y
+	[~first$value] line last$x last$y chart$color
+	circle lower$left$x lower$left$y 5 axis$color
+	move lower$left$x to last$x
+	move lower$left$y to last$y
+	[~bottom$label] grxy lower$left$x (lower$left$y-50)
+	[ bottom$label] grxy lower$left$x 50
+	screenmode label$color
+	show graph$label
+	move (lower$left$x+bar$width+bar$space) to lower$left$x
+	return
+
+graph$pie:
+	move ((6.28318 * (value$/total$value)) + last$radian) to radian
+	move ((radian+last$radian)/2) to mid$radian
+	move (cos(mid$radian)*30+500) to last$x
+	move (sin(mid$radian)*30) to last$y
+	move (last$y + (last$y*dev$y/dev$x) + 500) to last$y
+	grxy last$x last$y
+	pie radius last$radian radian chart$color axis$color
+	move radian to last$radian
+	move (cos(mid$radian)*(radius+50)+500) to last$x
+	move (sin(mid$radian)*(radius+50)) to last$y
+	move (last$y + (last$y*dev$y/dev$x) + 500) to last$y
+	if last$x lt 500 ;
+	    move (0>(last$x - (length(graph$label)*8000/dev$x))) to last$x
+	grxy last$x last$y
+	screenmode label$color
+	show graph$label
+	return
+
+sc$init:
+	setworld 0 0 1000 1000
+	clearscreen
+	return
+
+calc$value:
+	move (max$value*1.05) to max$value
+	move (min$value*1.05) to min$value
+	if min$value gt 0 move 0 to min$value  // zero base pos ranges
+	if max$value lt 0 move 0 to max$value
+
+	real scaler$
+	integer increments$
+	move (10^(integer(log(max$value>-min$value)/log(10)))) to scaler$
+	move (max$value/scaler$+1) to increments$
+	move (scaler$*increments$) to max$value
+	if min$value lt 0 begin
+		move (scaler$*integer(min$value/scaler$-1)) to min$value
+		move (increments$-integer(min$value/scaler$)) to increments$
+	end
+	if increments$ le 6 move (increments$*2) to increments$
+
+
+	move ((((-min$value>min$value)/(max$value-min$value)) ;
+		* 800)+100) to axis$base
+	move axis$base to lower$left$y
+	return
+
+center$title:
+	move 3 to text$size
+center$title2:
+	repeat
+		move (text$size-1) to text$size
+		move (((gr$tmp-((length(graph$label)+1)* ;
+			(text$size*8)))/2)*1000/gr$tmp) to text$center
+	until text$center ge 0
+	return
+
+draw$axis:
+	getdrange dev$x dev$y
+	screenmode label$color
+	if (length(graph$title)) gt 0 begin
+		move dev$x to gr$tmp
+		move graph$title to graph$label
+		gosub center$title
+		if (text$size*8000/dev$y) gt 50 gosub center$title2
+		set_text text$size 0
+		grxy text$center 950
+		show graph$title
+	end
+
+	[pie$chart] begin
+		indicate first$value true
+		move 0 to gr$tmp
+		for graph$num from 1 to num$values
+			[first$value]  graph_getfirst graph$label value$
+			[~first$value] graph_getnext graph$label value$
+			trim graph$label to graph$label
+			move (gr$tmp>length(graph$label)) to gr$tmp
+			indicate first$value false
+		loop
+		set_text 1 0
+		move 0 to last$radian
+		move ((50>((dev$x*0.4)-(gr$tmp*8)*1000/dev$x))<190) to radius
+		return
+		end
+
+	if (length(graph$xtitle)) gt 0 begin
+		move graph$xtitle to graph$label
+		gosub center$title
+		set_text text$size 0
+		move (text$size*8000.0/dev$y) to gr$tmp
+		grxy text$center gr$tmp
+		show graph$xtitle
+		setworld 0 (-gr$tmp) 1000 1000
+	end
+
+	if (length(graph$ytitle)) gt 0 begin
+		move dev$y to gr$tmp
+		move graph$ytitle to graph$label
+		gosub center$title
+		set_text text$size 1
+		grxy 0 text$center
+		show graph$ytitle
+	end
+	else move 0 to text$size
+
+
+	set_text 1 0
+	screenmode label$color
+
+	move min$value to value$
+	integer indent$
+	move 0 to indent$
+	move ((max$value-min$value)/increments$) to value$step
+	while value$ le max$value
+		move (axis$base+((value$/(max$value-min$value))*800)) ;
+			to upper$right$y
+		grxy (((text$size*8)+2)*1000/dev$x) upper$right$y
+		show value$
+		move (indent$>length(value$)) to indent$
+		move (value$+value$step) to value$
+	end
+	move ((((indent$+text$size)*8)+12)*1000/dev$x) to indent$
+	move (real(900-indent$)/num$values * 0.8) to bar$width
+	move (real(900-indent$)/num$values * 0.2) to bar$space
+	move (indent$+bar$space) to lower$left$x
+	bar (indent$-10) 90 indent$ 900 axis$color
+	bar indent$ 90 900 100 axis$color
+	grxy indent$ axis$base
+	line 900 axis$base
+	return
+do$chart$end:
+#ENDIF
+#ENDCOMMAND
+// 27/MAR/88 //
+

@@ -1,0 +1,22 @@
+//    **************************************************
+//                      REPLACEALL
+//    Replaces ALL occurances of a string with
+//    another string. The FLEX REPLACE command only does
+//    a single replacement.
+//    WARNING: This routine will recurse forever
+//    if the REPLACING String contains the
+//    REPLACED string
+//
+//    EXAMPLE REPLACET "JOE" IN "I AM JOE" WITH "BILL"
+//    **************************************************
+
+#COMMAND REPLACET
+begin
+   if !1 ne !5 begin
+      repeat
+        replace !1 in !3 with !5
+      until [finderr]
+   end
+end
+#ENDCOMMAND
+

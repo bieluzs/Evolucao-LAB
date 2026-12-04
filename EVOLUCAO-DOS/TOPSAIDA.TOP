@@ -1,0 +1,81 @@
+// Sintaxe do Macro Comando TOPSAIDA
+// TOPSAIDA arg1 ilinhas itamanho
+//
+// Onde: arg1 pode ser uma variavel,
+//       janela ou constante e deve
+//       conter :
+//
+//       "V" ou "v" para video
+//       "I" ou "i" para impressora
+//       "A" ou "a" para arquivo
+//
+//       ilinhas e a quantidade de linhas impressas
+//       que sera colocada na variavel PAGEEND 'e
+//       opcional se nao definida assume valor default.
+//
+//       itamanho e quantidade de linhas por pagina
+//       que sera colocada na variavel PAGEFEED
+//       'e opcional se nao definido assume valor default.
+//
+#COMMAND TOPSAIDA R
+  #IFDEF ARQ$SAI
+  #ELSE
+     STRING ARQ$SAI  12
+     STRING SAI$RESP 1
+  #ENDIF
+  INDICATE PG$EEND TRUE
+  INDICATE PG$FEED TRUE
+  #IF !0>1
+    MOVE !2 TO PAGEEND
+    INDICATE PG$EEND FALSE
+  #ENDIF
+  #IF !0>2
+    MOVE !3 TO PAGEFEED
+    INDICATE PG$FEED FALSE
+  #ENDIF
+
+  INDICATE OUT$_SCR AS !1 IN "vV"
+  INDICATE OUT$_PRN AS !1 IN "iI"
+  INDICATE OUT$_FIL AS !1 IN "aA"
+
+  INDICATE OUTPUT_RIGHT GROUP ANY [OUT$_PRN OUT$_SCR OUT$_FIL]
+  [~ OUTPUT_RIGHT] INDICATE OUT$_PRN TRUE
+
+  [OUT$_SCR] BEGIN
+     !A [PG$FEED] $086 |CI-1 |VI26           // MOVE -1 TO PAGEFEED
+     !A [PG$EEND] $086 |CI22 |VI25           // MOVE 22 TO PAGEEND
+     !A []        $200 |CS'CON:'             // OUTFILE "CON:"
+  END
+  [OUT$_PRN] BEGIN
+     !A [PG$FEED] $086 |CI66 |VI26           // MOVE 66 TO PAGEFEED
+     !A [PG$EEND] $086 |CI55 |VI25           // MOVE 55 TO PAGEEND
+     !A []        $200 |CS'LST:'             // OUTFILE "LST:"
+  END
+  [OUT$_FIL] BEGIN
+     !A [PG$FEED] $086 |CI66 |VI26           // MOVE 66 TO PAGEFEED
+     !A [PG$EEND] $086 |CI55 |VI25           // MOVE 55 TO PAGEEND
+     CRIA_ARQ:
+
+     REPEAT
+        GOTOXY  (SCREENEND - 1) 00
+        INPUT "Digite o nome do arquivo em disco --> "  ARQ$SAI  20
+        CLEARXY (SCREENEND - 1) 00
+     UNTIL ARQ$SAI NE ""
+
+     !A [] $100 ARQ$SAI                      // DIRECT_INPUT ARQ$SAI
+     INDICATE ENC$_TXT AS [SEQEOF]
+     !A [] $100 |CS"CON:"                    // CLOSE_INPUT
+
+     [~ENC$_TXT] BEGIN
+        REPEAT
+        GOTOXY  (SCREENEND - 1) 00
+        INPUT "Arquivo ja existente. Deseja regrava-lo (S/N) ? " SAI$RESP 1
+        CLEARXY (SCREENEND - 1) 00
+        UNTIL  SAI$RESP IN "SsNn"
+        INDICATE NAO_REGRAVA_SAIDA AS SAI$RESP IN "nN"
+        [NAO_REGRAVA_SAIDA] GOTO CRIA_ARQ
+     END
+
+     !A [] $200 ARQ$SAI                      // OUTFILE "NOME_ARQ"
+  END
+#ENDCOMMAND

@@ -1,0 +1,45 @@
+
+//-----------------> Comando FREELIST <--------------------------\\
+//                                                               \\
+// Sintaxe1: FREELIST ALL Destino                                \\
+//                                                               \\
+// Onde    : Destino    = variavel destino (Inteira)             \\
+//                                                               \\
+// Sintaxe2: FREELIST NEXT Fonte Destino                         \\
+//                                                               \\
+// Onde    : Fonte      = variavel fonte (Inteira)               \\
+//         : Destino    = variavel destino (Inteira)             \\
+//                                                               \\
+//---------------------------------------------------------------\\
+
+#COMMAND FREELIST "ALL""NEXT" R
+  #IFDEF NAME$USU
+  #ELSE
+    STRING NAME$USU 40 NAME$DF 40
+    INTEGER VN$FREE_FILE
+  #ENDIF
+  #IFSAME !1 ALL
+    #CHECK !2 #CGELOB
+    REPEAT
+      FILELIST NEXT TO NAME$USU NAME$DF
+      [FOUND] INCREMENT VN$FREE_FILE
+    [FOUND] LOOP
+    MOVE (255-VN$FREE_FILE) TO !2
+  #ENDIF
+  #IFSAME !1 NEXT
+    #CHECK !2 #GELOB
+    #CHECK !3 #CGELOB
+    IF !2 LT 255 BEGIN
+       MOVE !2 TO FILENUMBER
+       MOVE (!2 + 1) TO VN$FREE_FILE
+       FOR VN$FREE_FILE FROM VN$FREE_FILE TO 255
+           FILELIST NEXT TO NAME$USU NAME$DF
+           INDICATE FREE$NUMBER AS FILENUMBER NE VN$FREE_FILE
+           [FREE$NUMBER] MOVE VN$FREE_FILE TO !3
+           [FREE$NUMBER] MOVE 255 TO VN$FREE_FILE
+       LOOP
+    END
+    ELSE MOVE 0 TO !3
+  #ENDIF
+#ENDCOMMAND
+

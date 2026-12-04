@@ -1,0 +1,124 @@
+// SINTAXE: SHOW_FILE arq BY index.# ON tela# qtdlin campo1 campo2 campo3
+//
+// ONDE: arq....: nome do arquivo que sera consultado
+//       index.#: indice de pesquisa para o display dos dados
+//       tela#..: tela onde serao mostrados os dados do arquivo
+//       qtdlin.: quantidade de linhas que a tela de consulta possui
+//
+// Emerson Murakami
+// 11/1990
+
+#COMMAND SHOW_FILE R "BY" R "ON" R R R
+   #IFDEF !1
+      !A [] $C1 !1
+   #ELSE
+      #CHECK !1.RECNUM _CVWLR#GU
+      !A [] $C1 !1.RECNUM
+   #ENDIF
+   #SET !g !G
+   #IFDEF VI$INC
+   #ELSE
+      INTEGER VI$INC
+      INTEGER VI$AUX
+      INTEGER VI$IMAGE
+      INTEGER VI$ULTTEL
+      MOVE 0 TO VI$ULTTEL
+      MOVE 1 TO VI$IMAGE
+      STRING STR$FIRST
+      STRING STR$LAST
+      STRING STR$CHAR 1
+      INDICATE FULL$ TRUE
+   #ENDIF
+   MOVE (!0 - 6) TO VI$INC
+   GOSUB DISP$DOWN!g
+   #IFDEF !5
+   #ELSE
+      #CHECK !5.N _#RLGVU
+      !A [] $1C0 !5.N
+   #ENDIF
+   KEYPROC OFF
+   REPEAT
+     SCREENMODE 1
+     MOVE !5.1& TO !5.1&
+     #IF (!0>7)
+        MOVE !5.2& TO !5.2&
+     #ENDIF
+     #IF (!0>8)
+        MOVE !5.3& TO !5.3&
+     #ENDIF
+     INKEY STR$CHAR
+     SCREENMODE 2
+     MOVE !5.1& TO !5.1&
+     #IF (!0>7)
+        MOVE !5.2& TO !5.2&
+     #ENDIF
+     #IF (!0>8)
+        MOVE !5.3& TO !5.3&
+     #ENDIF
+     [KEY.UP] IF WINDOWINDEX GT 0 MOVE (WINDOWINDEX - VI$INC) TO WINDOWINDEX
+              ELSE MOVE VI$ULTTEL TO WINDOWINDEX
+     [KEY.DOWN] IF WINDOWINDEX LT VI$ULTTEL MOVE (WINDOWINDEX + VI$INC) TO WINDOWINDEX
+                ELSE MOVE 0 TO WINDOWINDEX
+     [KEY.NEXT FULL$] BEGIN
+        CLEAR !1
+        MOVE STR$LAST TO !7
+        INCREMENT VI$IMAGE
+        GOSUB DISP$DOWN!g
+     END
+     [KEY.PREVIOUS] BEGIN
+        CLEAR !1
+        MOVE STR$FIRST TO !7
+        GOSUB FIND$BACK!g
+        GOSUB DISP$DOWN!g
+     END
+   UNTIL [KEY.RETURN]
+   KEYPROC ON
+   GOTO ENDSHOW!g
+   DISP$DOWN!g:
+      SCREENMODE 2
+      MOVE 0 TO WINDOWINDEX
+      REPEAT
+         FIND GT !1 BY !3
+         [FOUND] BEGIN
+            IF WINDOWINDEX EQ 0 MOVE !7 TO STR$FIRST
+            MOVE !7 TO !5.1&
+            #IF (!0>7)
+               MOVE !8 TO !5.2&
+            #ENDIF
+            #IF (!0>8)
+               MOVE !9 TO !5.3&
+            #ENDIF
+            MOVE (WINDOWINDEX + VI$INC) TO WINDOWINDEX
+            INDICATE NOT FOUND AS (WINDOWINDEX / VI$INC) EQ !6
+         END
+      UNTIL [NOT FOUND]
+      INDICATE FULL$ AS (WINDOWINDEX / VI$INC) EQ !6
+      MOVE (WINDOWINDEX - VI$INC) TO VI$ULTTEL
+      FOR WINDOWINDEX FROM WINDOWINDEX TO (!6 * VI$INC - VI$INC)
+          BLANKFORM !5.1&
+          #IF (!0>7)
+             BLANKFORM !5.2&
+          #ENDIF
+          #IF (!0>8)
+             BLANKFORM !5.3&
+          #ENDIF
+      LOOP
+      MOVE VI$ULTTEL TO WINDOWINDEX
+      MOVE !5.1& TO STR$LAST
+      MOVE 0 TO WINDOWINDEX
+   RETURN
+   FIND$BACK!g:
+      FOR VI$AUX FROM 0 TO !6
+         FIND LT !1 BY !3
+         [~FOUND] MOVE !6 TO VI$AUX
+      LOOP
+      MOVE !7 TO STR$FIRST
+      IF VI$IMAGE GT 1 DECREMENT VI$IMAGE
+      CLEAR !1
+      INDICATE FIRST$ AS VI$IMAGE EQ 1
+      [~FIRST$] MOVE STR$FIRST TO !7
+   RETURN
+   ENDSHOW!g:
+   SCREENMODE 1
+#ENDCOMMAND
+

@@ -1,0 +1,32 @@
+// Macro Comando DECOMPOSE_DATE
+// Sintaxe:
+//           DECOMPOSE_DATE data TO dia mes ano
+// Onde   :
+//           data - data a ser separada em dia, mes e ano
+//           dia  - resultado do dia.
+//           mes  - resultado do mes.
+//           ano  - resultado do ano.
+//
+#COMMAND DECOMPOSE_DATE RUSNIE#OLCG "TO" RUDE#OLCG RUDE#OLCG RUDE#OLCG
+     #IFDEF Z_$DIA
+     #ELSE
+        INTEGER Z_$DIA Z_$MES Z_$ANO Z_$TIPO
+        STRING   Z_$STR
+     #ENDIF
+     DATA_MOD Z_$TIPO
+     IF Z_$TIPO EQ 1 BEGIN
+        MID !1 TO !3 2 1
+        MID !1 TO !4 2 4
+        MID !1 TO !5 2 7
+     END
+     IF Z_$TIPO EQ 2 BEGIN
+        MID !1 TO !3 2 4
+        MID !1 TO !4 2 1
+        MID !1 TO !5 2 7
+     END
+     IF Z_$TIPO EQ 3 BEGIN
+        MID !1 TO !3 2 7
+        MID !1 TO !4 2 4
+        MID !1 TO !5 2 1
+     END
+#ENDCOMMAND

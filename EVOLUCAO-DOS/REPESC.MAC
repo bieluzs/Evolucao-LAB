@@ -1,0 +1,172 @@
+//  Comando alterado pelo Depto de Servicos Tecnicos da Intercomp.
+//
+//  Em caso de problemas contactar o Depto de Suporte da Intercomp,
+//  fone (011) 263-1533.
+
+#COMMAND REPESC T "BY""DOWN" VFW%LGR "BREAK"""
+  #CHECK !1.RECNUM _UVCWGL
+  INTEGER RECCOUNT
+  #IFDEF AKEY$
+  #ELSE
+    #STR V$ 1
+    #REPLACE AKEY$ |VS!v
+  #ENDIF
+  #SET P$ 0
+  //          MOVEINT 20000 TO LINECOUNT  // start with a full page
+  !A [] $82 |CI20000 |VI10
+  //          MOVE 0 TO RECCOUNT
+  !A [] $82 |CI0 RECCOUNT
+  //          BREAKINIT                   // init breakpoints
+  !A [] $207
+  //          INDICATE FIRSTREC TRUE      // used for subtotals
+  #IFDEF FIRSTREC
+  #ELSE
+    #REPLACE FIRSTREC |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 FIRSTREC~
+  #IFSAME !2 BY
+    FIND GE !1 BY !3              // FIND first record
+  #ELSE
+    FIND LE !1 BY !3
+  #ENDIF
+  [~FOUND] GOTO END$OF$REPORT
+  RPT.LOOP://   INDICATE SELECT TRUE      // default for SELECT
+  #IFDEF SELECT
+  #ELSE
+    #REPLACE SELECT |!C
+  #ENDIF
+  !A [] $4028 |CI0 |CI0 SELECT~
+  //          GOSUB RPT.SELECTION         // go to user selection
+  !A [] $42 |CL0
+  #FREF RPT.SELECTION !a
+  //[NOT SELECT] GOTO RPT.CONT            // test SELECT
+  !A [~ SELECT] $41 |CL0
+  #FREF RPT.CONT !a
+  BREAK$ !5 !6 !7 !8 !9       // set breakpoints
+  #SET X$ !p                              // set up to break down
+  [NOT FIRSTREC] BREAK$DOWN RPT.SUBTOTAL  // break down for SUBTOTAL
+  #SET X$ 0                               // set up to break up
+  //          RELATE !1                   // get related records
+  !A [] $C4 !1.RECNUM
+  BREAK$UP RPT.SUBHEADER      // break up for SUBHEADER
+  //          INCREMENT RECCOUNT
+  !A [] $083 RECCOUNT |CI0
+  //          GOSUB RPT.BODY              // print body
+  !A [] $42 |CL0
+  #FREF RPT.BODY !a
+  //          INDICATE FIRSTREC FALSE     // not first any more
+  !A [] $4028 |CI0 |CI0 FIRSTREC
+  RPT.CONT:
+  #IFSAME !2 BY
+    FIND GT !1 BY !3              // FIND next record
+  #ELSE
+    FIND LT !1 BY !3
+  #ENDIF
+
+  //----------> ROTINA ALTERADA P/ IMPRESSORA ESCARAVA
+  //          INKEY$ AKEY$                // check keyboard
+  MOVE 0 TO TERMCHAR
+  !A [] $149 AKEY$
+  ASCII AKEY$ TO TERMCHAR
+  INDICATE KEYPRESS AS TERMCHAR NE 0
+  //          KEYCHECK                    // check keyboard
+  //!A [] $46
+  //----------> FIM DA ALTERACAO
+
+  //[FOUND NOT KEYPRESS] GOTO RPT.LOOP    // if ok, loop
+  !A [FOUND ~ KEYPRESS] $41 RPT.LOOP
+
+  //----------> DESVIO P/ TESTE DE BUFFER
+  //[FOUND KEYPRESS]  GOSUB RPT.CHECK_ESC    // user can disable KEYPRESS
+  !A [FOUND KEYPRESS]   $42 |CL0
+  #FREF RPT.CHECK_ESC !a
+  //----------> FIM DA ALTERACAO DO DESVIO
+
+  //[FOUND KEYPRESS]  GOSUB RPT.KEYPRESS        // user can disable KEYPRESS
+  !A [FOUND KEYPRESS]   $42 |CL0
+  #FREF RPT.KEYPRESS !a
+  #SET X$ !p                              // set up for break down
+  END.OF.REPORT:
+  [~ FIRSTREC]  BREAK$DOWN RPT.SUBTOTAL $X    // break down for last subtotals
+  //[FIRSTREC]  GOSUB RPT.TOTAL           // print TOTAL
+  !A [~ FIRSTREC] $42 |CL0
+  #FREF RPT.TOTAL !a
+  //          GOTO END$OF$REPORT          // GOTO end
+  !A [] $41 |CL0
+  #FREF END$OF$REPORT !a
+  NEWPAGE://    GOSUB RPT.HEADER          // new page, print HEADER
+  MOVE 0 TO TERMCHAR   //----------> Esta Linha foi alterada p/ Imp. Escrava
+  !A [] $42 |CL0
+  #FREF RPT.HEADER !a
+  #SET X$ 0    // this will reprint the page headers if included //
+  [NOT FIRSTREC] BREAK$PRT SUBHEADER      // reprint pages
+  //          RETURN                      // end of NEWPAGE
+  !A [] $43 |CI0
+    //KEYPROC KEY.ESCAPE
+    !A [] $040   // ABORT
+    #KEYPROC 3 !a
+    // KEYPROC KEY.UP
+    // KEYPROC KEY.FIELD
+    !A [] $288         // BACKFIELD
+    #KEYPROC 16 !a
+    #KEYPROC 6  !a
+    !A [] $043 |CL0    // RETURN
+  RPT.SELECTION:                          // selection starts after REPORT
+#ENDCOMMAND
+
+#COMMAND REPENDESC                      // end of REPORT
+  MAKEDEF$ RPT.HEADER RPT.SELECTION RPT.BODY RPT.TOTAL RPT.FOOTER RPT.FOOTER_COMPLETE
+  #SET X$ 0
+  BREAK$T3
+  // RETURN
+  !A [] $43 |CI0
+
+  #IFDEF RPT.KEYPRESS
+  #ELSE
+    RPT.KEYPRESS:
+
+    REPEAT             // CLEAR KEYBOARD BUFFER
+    KEYCHECK LOOP
+    // STRING AKEY$ 1
+        //     SHOWLN 'UMA tecla foi pressionada !'
+        !A [] $142 |CS'UMA tecla foi pressionada !'
+        !A [] $143
+        //     SHOW   'Voce deseja interromper o relatorio (S/N) ? '
+        !A [] $142 |CS'Voce deseja interromper o relatorio (S/N) ? '
+        // INKEY AKEY$
+        !A [] $147 AKEY$
+        !A [] $141 AKEY$
+        // IF NOT AKEY$ IN 'Ss' RETURN RPT.LOOP
+        INDCT$AS SELECT AS AKEY$ IN 'Ss'
+        MOVE 0 TO TERMCHAR
+    [~ SELECT] RETURN RPT.LOOP
+    RETURN END$OF$REPORT  // Necessary to pop stack
+  #ENDIF
+
+  //----------> ROTINA ALTERADA PARA IMPRESSORA ESCRAVA
+  RPT.CHECK_ESC:
+    IF TERMCHAR EQ 17 RETURN RPT.LOOP
+    INDICATE ESPERA AS TERMCHAR EQ 19
+    [ESPERA] REPEAT             // CLEAR KEYBOARD BUFFER
+             KEYCHECK LOOP
+
+    [ESPERA] BEGIN
+       REPEAT
+          INKEY$ AKEY$
+          ASCII AKEY$ TO TERMCHAR
+       UNTIL TERMCHAR EQ 17
+       RETURN RPT.LOOP
+    END
+  RETURN
+  //----------> FIM DA ALTERACAO
+
+  END$OF$REPORT:
+  REPEAT
+     KEYCHECK LOOP
+#ENDCOMMAND
+
+
+
+
+
+

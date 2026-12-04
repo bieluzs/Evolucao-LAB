@@ -1,0 +1,41 @@
+//     ***************************************************************
+//                               FILE_PROTECT
+//       Protege o arquivo de uma acao nao desejada.
+//      
+//       Sintaxe: FILE_PROTECT arquivo "arg1"
+//
+//       Onde: "arg1" deve conter uma expressao com o(s) nome(s):
+//
+//       NO_EDIT   - Para impedir a edicao (alteracao) de um registro.
+//       NO_DELETE - Para impedir a exclusao de um registro.
+//       NO_FIND   - Para impedir a procura de um registro.
+//       NO_CREATE - Para impedir a inclusao de um novo registro.  
+//
+//       Exemplo: FILE_PROTECT arq "NO_EDIT + NO_DELETE + NO_CREATE"
+//
+//     ***************************************************************
+//     by Henrique P.Cecci, 09-maio-91
+
+#COMMAND FILE_PROTECT RT R .
+
+   #CHECK !1.RECNUM _CVWLR#GU
+
+   #IFDEF STR$TEMP
+   #ELSE
+      #STR V$ 60
+      #REPLACE STR$TEMP |VS!v
+      #REPLACE INT$TEMP |VI!D
+   #ENDIF
+
+   !A [] $249 !2   STR$TEMP
+   !A [] $082 |CI0 INT$TEMP
+
+   IF_ "NO_EDIT"   IN STR$TEMP MOVE (INT$TEMP+8 ) TO INT$TEMP
+   IF_ "NO_DELETE" IN STR$TEMP MOVE (INT$TEMP+16) TO INT$TEMP
+   IF_ "NO_FIND"   IN STR$TEMP MOVE (INT$TEMP+32) TO INT$TEMP
+   IF_ "NO_CREATE" IN STR$TEMP MOVE (INT$TEMP+64) TO INT$TEMP
+
+   !A [] $0CB !1.RECNUM INT$TEMP
+
+#ENDCOMMAND
+

@@ -1,0 +1,20 @@
+//--------------------------> COMANDO LTRIM <-------------------------\\
+//                                                                    \\
+// Sintaxe : LTRIM str_origem TO str_destino                          \\
+//                                                                    \\
+// Onde    : str_origem  = string origem                      : STR1  \\
+//                                                                    \\
+//           str_destino = string destino                     : STR2  \\
+//                                                                    \\
+//                                                                    \\
+// Exemplo : LTRIM STR1 TO STR2                                       \\
+//                                                                    \\
+//                                                                    \\
+#COMMAND LTRIM R "TO" R .
+   MOVE !1 TO !3
+   REPEAT
+      POS " " IN !3
+      [FOUND] INDICATE  FOUND AS   STRMARK EQ 1
+      [FOUND] REMOVE    " "   FROM !3
+   [FOUND] LOOP
+#ENDCOMMAND

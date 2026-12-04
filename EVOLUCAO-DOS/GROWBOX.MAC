@@ -1,0 +1,58 @@
+#REM  DataFlex MACRO extensions - windowing
+#REM  Modifications copyright (c) 1987, 1988, 1989, J.L. Parry
+
+#REM -------------------------------------------------------------------------
+#REM->    Windowing routines
+#REM -------------------------------------------------------------------------
+
+#REM ** GROWBOX   Exploding box!  Give it top left corner & inside size
+#REM :  GROWBOX   <top-left-row> <top-left-col> <in-width> <in-height> <graphic>
+#COMMAND GROWBOX
+  #IFDEF count2
+  #ELSE
+    STRING space space2 bar bar2    // Set up variables for macros
+    INTEGER x y count1 count2 count
+    MOVE ' ' TO space // 32
+  #ENDIF
+
+  INDICATE GRAPH$ AS !5 IN "gG"
+  [ GRAPH$] MOVE 'Ä' TO bar // 196
+  [~GRAPH$] MOVE '-' TO bar // 196
+
+  // Create 128 character strings
+  // truncated at 80 because of allocated length
+  FOR count1 FROM 1 TO 7
+          APPEND space space
+          APPEND bar bar
+  LOOP
+
+  FOR count2 FROM 0 TO 4
+    MOVE (-count2*!3/4+!3/2+!1) TO y
+    MOVE (-count2*!4/4+!4/2+!2) TO x
+    showbox (count2*!3/4) (count2*!4/4)
+  LOOP
+#ENDCOMMAND
+
+#REM ** SHOWXY          Display a line at current coordinates (x,y)
+#REM :  SHOWXY          <var1> <var2> ... <var9>
+#COMMAND SHOWXY
+  gotoxy y x
+  show !1 !2 !3 !4 !5 !6 !7 !8 !9
+  INCREMENT y           // And set up to display on next line next time
+#ENDCOMMAND
+
+#REM ** SHOWBOX         Display a box at current location
+#REM :  SHOWBOX         <height> <width>
+#COMMAND SHOWBOX
+  LEFT space TO space2 !2
+  LEFT bar TO bar2 !2
+  [ GRAPH$] showxy 'Ú' bar2 '¿'
+  [~GRAPH$] showxy '+' bar2 '+'
+  FOR count FROM 1 TO !1
+    [ GRAPH$] showxy '³' space2 '³'
+    [~GRAPH$] showxy '|' space2 '|'
+  LOOP
+  [ GRAPH$] showxy 'À' bar2 'Ù'
+  [~GRAPH$] showxy '+' bar2 '+'
+#ENDCOMMAND
+

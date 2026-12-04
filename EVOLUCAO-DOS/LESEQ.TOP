@@ -1,0 +1,60 @@
+// Sintaxe: LESEQ arquivo variavel "CHANGE""COUNT" destino
+//    Onde: arquivo = nome do arquivo texto a ser lido
+//         variavel = checa a variavel dentro do arquivo texto
+//             modo = "CHANGE" troca a variavel de checagem pelo destino
+//                    "COUNT"  acumula a ocorrencia da variavel dentro
+//                             do arquivo no destino.
+//          destino = quando usado com a opcao "CHANGE" deve conter o
+//                    conteudo de substituicao
+//                    quando usado com a opcao "COUNT" ao final do processo
+//                    contera o numero de ocorrencias da variavel de checagem
+//
+//
+// Obs: Este macro comando quando usado com a opcao "CHANGE", o tamanho
+//      da segunda de "destino" sera igual ao da "variavel".
+//      Considere tamanho da variavel desprezando o espacos em branco
+//      a esquerda e direita do conteudo desta.
+#COMMAND LESEQ RNDI#GELOB RNDI#GELOB "CHANGE""COUNT" R .
+   #IFDEF _str1
+   #ELSE
+     string  _str1 255 _str2 255
+     integer _int1 _int2
+   #ENDIF
+   direct_input !1
+   [    seqeof] error 999 "ARQUIVO SEQUENCIAL NAO ENCONTRADO"
+   [not seqeof] begin
+      length !2 to _int2
+      PAD !4 to _str2 _int2
+      #IFSAME !3 CHANGE
+         if !2 ne !4 begin
+             direct_output "xxx.ttt"
+             repeat
+                readln _str1
+                [not seqeof] begin
+                   repeat
+                      REPLACE !2 IN _str1 with _str2
+                   until [not found]
+                   writeln _str1
+                end
+             until [seqeof]
+             close_input
+             close_output
+             copyfile "xxx.ttt" to !1
+             erasefile "xxx.ttt"
+         end
+      #ELSE
+          move 0 to _int1
+          repeat
+             readln _str1
+             [not seqeof] begin
+                repeat
+                   REPLACE !2 IN _str1 with _str2
+                   [found] increment _int1
+                until [not found]
+             end
+          until [seqeof]
+          move _int1 to !4
+      #ENDIF
+   end
+#ENDCOMMAND
+

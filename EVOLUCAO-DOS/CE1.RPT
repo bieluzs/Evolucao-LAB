@@ -1,0 +1,68 @@
+/HEADER
+***************************************************************************
+*  Cliente : ______.  ________________________________________________    *
+***************************************************************************
+/BODY RESIDENT
+
+  Paciente : ______.  ________________________________________________
+
+  Servico  : ______.  ________________________________________________
+
+                      ________________________________________________
+
+  Data de Entrada : __/__/____              Data de Saida : __/__/____
+===========================================================================
+/SELECTION
+                      EVOLUCAO - Laboratorio de Protese Dentaria
+
+                     Relatorio de Servicos por Cliente / Paciente
+
+ Codigo do Cliente : ______.
+
+                     ________________________________________________
+
+/*
+STRING VAI
+MOVE "S" TO VAI
+OPEN E1
+OPEN E2
+OPEN E3
+OPEN E8
+MOVE 22 TO PAGEEND
+MOVE -1 TO PAGEFEED
+OUTFILE "CON:"
+  PAGE SELECTION
+  ACCEPT SELECTION.1
+  MOVE SELECTION.1 TO E8.CDENT
+
+REPORT E8 BY INDEX.2
+  INDICATE SELECT AS E8.CDENT EQ SELECTION.1
+  [NOT SELECT] RETURN END.OF.REPORT
+
+SECTION HEADER
+
+  CLEARSCREEN
+  PRINT E1.RECNUM
+  PRINT E1.NOME
+  OUTPUT HEADER
+
+SECTION BODY
+
+  PRINT E2.RECNUM
+  PRINT E2.PACIENTE
+  PRINT E3.RECNUM
+  PRINT E3.DESC1
+  PRINT E3.DESC2
+  PRINT E8.DATAE
+  PRINT E8.DATAS
+  OUTPUT BODY
+
+RPT.KEYPRESS:
+  INPUT "Continua (S/N) ? " VAI
+  IF VAI IN "Nn" RETURN END.OF.REPORT
+  RETURN 
+
+REPORTEND
+ABORT
+
+

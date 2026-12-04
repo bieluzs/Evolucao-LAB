@@ -1,0 +1,66 @@
+//  SINTAXE --> TCHKSTR arg1 IN arg2 [IGNORE_CASE] [POS_CURSOR]
+//  Onde:
+//        arg1  = Janela que sera consistida
+//        arg2  = caracteres validos para a janela
+//  IGNORE_CASE = permite caracteres minusculos e maiusculos
+//  POS_CURSOR  = em caso de caractere invalido o curso fica posicionado
+//                na posicao do erro
+//
+#COMMAND TCHKSTR R "IN" R """POS_CURSOR""IGNORE_CASE" """POS_CURSOR""IGNORE_CASE" .
+    #IFDEF MID1$
+    #ELSE
+        STRING CHKSTR2$ 255
+        STRING MID1$ 1 CHKSTR1$ 255
+    #ENDIF
+
+    MOVE !1 TO CHKSTR1$
+    MOVE !3 TO CHKSTR2$
+
+    #IF (!0>3)
+        #IFSAME !4 IGNORE_CASE
+            #IF (!0>4)
+                #CHECK !5 "POS_CURSOR"
+            #ENDIF
+            UPPERCASE CHKSTR1$
+            UPPERCASE CHKSTR2$
+            XCHKSTR CHKSTR1$ CHKSTR2$ !5
+        #ELSE
+            #IFSAME !5 IGNORE_CASE
+                #CHECK !4 "POS_CURSOR"
+                UPPERCASE CHKSTR1$
+                UPPERCASE CHKSTR2$
+            #ENDIF
+            XCHKSTR CHKSTR1$ CHKSTR2$ !4
+        #ENDIF
+    #ENDIF
+#ENDCOMMAND
+
+//  =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+#COMMAND XCHKSTR
+    #IF (!0>2)
+        FOR CURSOR_SET FROM 1 TO (LENGTH(!1))
+        MID !1 TO MID1$ 1 CURSOR_SET
+    #ELSE
+        #IFDEF CONT$CHK
+        #ELSE
+            INTEGER CONT$CHK
+        #ENDIF
+        FOR CONT$CHK FROM 1 TO (LENGTH(!1))
+        MID !1 TO MID1$ 1 CONT$CHK
+    #ENDIF
+    INDICATE ~ ERR AS MID1$ IN !2
+    [ERR] ERROR 999 "CARACTER INVALIDO PARA ESTE CAMPO "
+    [~ERR] LOOP
+    [~ERR] MOVE 0 TO CURSOR_SET
+    [ ERR] BEGIN
+       #IF (!0>2)
+       #ELSE
+          MOVE 0 TO CURSOR_SET
+       #ENDIF
+       !A [] $041 LASTENTRY
+    END
+#ENDCOMMAND
+
+//  =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+

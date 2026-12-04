@@ -1,0 +1,25 @@
+
+#COMMAND FINDSON T "FOR" E#OBLCWVG "$2" E#OBLCGR "BY" VFW%LGR .
+   !A [] $C1 !1.RECNUM                // clear no 1o. argumento (arq. filho)
+
+   !A [] $086 !5 !3                  // move a chave do arq. pai para o buffer
+
+   #CHECK !7 _RUL#GVFW               // do arq. filho
+   #SET Q$ !1.RECNUM
+   #SET Y$ !7
+   !A [] $0C6 |FS!q.!y |CI$2         // find eq no arq filho
+
+   #PUSH !R
+   FIND$SON$!r:
+   !A [~ |254] $0C6 |FS!q.!y |CI$4   // [not found] find gt arq_filho by index.n
+   [|254] INDICATE FOUND AS !3 EQ !5 //
+   [NOT FOUND] GOTO END$SON$!r
+#ENDCOMMAND
+
+#COMMAND ENDSON .
+   INDICATE FOUND FALSE
+   #POP S$
+   !A [] $041 FIND$SON$!s
+   END$SON$!s:
+#ENDCOMMAND
+

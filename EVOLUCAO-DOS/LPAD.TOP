@@ -1,0 +1,26 @@
+//--------------------------> COMANDO LPAD <--------------------------\\
+//                                                                    \\
+// Sintaxe : LPAD str_origem TO str_destino tamanho                   \\
+//                                                                    \\
+// Onde    : str_origem  = string origem                      : STR1  \\
+//                                                                    \\
+//           str_destino = string destino                     : STR2  \\
+//                                                                    \\
+//           tamanho  = tamanho do conteudo da string destino : 10    \\
+//                                                                    \\
+//                                                                    \\
+// Exemplo : LPAD STR1 TO STR2 10                                     \\
+//                                                                    \\
+//                                                                    \\
+#COMMAND LPAD R "TO" R R .
+  IF (LENGTH(!1)) GE !4 BEGIN
+     !A [] $082 !4 STRMARK
+     !A [] $240 !1 !3
+  END
+  ELSE BEGIN
+     MOVE !1 TO !3
+     REPEAT
+        INSERT " " IN !3 AT 1
+     UNTIL (LENGTH(!3)) EQ !4
+  END
+#ENDCOMMAND

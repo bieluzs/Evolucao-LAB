@@ -1,0 +1,56 @@
+//      *********************************
+//              FINDFIRST
+//      *********************************
+//
+//The FINDFIRST command is a way to shorthand the tedious FIND you must
+//do whenever you searching for a value in a database which allows duplicate
+//records. You can't do a FIND EQ so you must go through the FIND GE
+//TRIM etc. game.
+//
+//FINDFIRST handles that for you.
+//
+//FINDFIRST PERSONS LASTNAME FOR "HOWARD"
+//
+//Will find the first "HOWARD" if it exists and set the found indicator
+//accordingly. If no HOWARD is found the found indicator is set false
+//
+//FINDFIRST uses the main index for the database variable searched.
+//
+//You can optionally add an index to search with so that the above
+//example might look like this:
+//
+//FINDFIRST PERSONS LASTNAME FOR "HOWARD" BY INDEX.3
+//
+//WARNING: BE CAREFUL OF USING A FIND GE WITHIN AN ENTER MACRO.
+//IF YOU ARE ENTERING A NEW RECORD WITH ENTER MACRO, DATAFLEX,
+//DURING THE SAVE PHASE OF THE ENTER, WILL RE-EXECUTE THE FIND GE UPON
+//THE VALUES YOU HAVE IN THE BUFFER. IT WILL ALMOST CERTAINLY FIND A
+//RECORD LIVE, MOVE IT INTO THE BUFFER AND SAVE IT, NOT THE NEW RECORD
+//YOU ARE CREATING. THUS YOU WILL LOSE THE RECORD YOU ARE TRYING TO
+//CREATE. IT IS A VERY MYSTERIOUS AND FRUSTRATING ERROR CONDITION TO
+//HAVE TO LOCATE!
+//
+//USING FIND EQ WORKS BECAUSE IF DATAFLEX DOES NOT FIND A PERFECT MATCH IT
+//LEAVES THE BUFFER UNTOUCHED AND THE SAVE WILL OCCUR ON WHATEVER DATA
+//YOU HAVE BEEN ENTERING.
+//
+//
+// *********************************
+// FINDFIRST - Wednesday  2-18-87
+// findfirst apinvoic.test eq this
+// *********************************
+
+#COMMAND FINDFIRST
+begin
+   if status !1 clear !1
+   move !4 to !1.!2
+   #IF (!0>4)
+      find ge !1 by !6
+   #ELSE
+      find ge !1.!2
+   #ENDIF
+   [not found] clear !1
+   indicate found as !4 match !1.!2
+end
+#ENDCOMMAND
+
