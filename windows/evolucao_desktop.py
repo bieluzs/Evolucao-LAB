@@ -1041,7 +1041,7 @@ def nota_pdf(oid: int):
         gap = 12 * mm
         each_h = (h - 2 * outer - gap) / 2
         top_box_bottom = outer + each_h + gap
-        draw_via(top_box_bottom, each_h, "1a VIA - DENTISTA")
+        draw_via(top_box_bottom, each_h, "")
 
         # Linha pontilhada de corte
         cut_y = outer + each_h + (gap / 2)
@@ -1053,7 +1053,7 @@ def nota_pdf(oid: int):
         pdf.setFont("Helvetica", 7)
         pdf.drawCentredString(w / 2, cut_y + 1.5 * mm, "RECORTAR AQUI")
 
-        draw_via(outer, each_h, "2a VIA - LABORATORIO")
+        draw_via(outer, each_h, "")
     else:
         margin_y = 14 * mm
         draw_via(margin_y, h - 2 * margin_y, "")

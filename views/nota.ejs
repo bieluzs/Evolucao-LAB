@@ -67,16 +67,6 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
 .sheet-wrap.a5 .nota{max-width:640px;margin:0 auto}
 .sheet-wrap.a4 .nota{padding:28px 34px}
 .sheet-wrap.v2 .nota{padding:14px 20px}
-.via-tag{
-  position:absolute;
-  top:10px;
-  right:14px;
-  font-size:11px;
-  font-weight:700;
-  letter-spacing:.04em;
-  color:#334155;
-  text-transform:uppercase;
-}
 .cut-line{
   display:none;
   margin:10px 0;
@@ -221,10 +211,9 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
 <div id="sheetWrap" class="sheet-wrap <%= fmtClass %>">
   <% for (const viaNum of [1, 2]) { %>
     <% if (viaNum === 2) { %>
-      <div class="cut-line"><span>✂ RECORTAR AQUI — 2ª VIA LABORATÓRIO</span></div>
+      <div class="cut-line"><span>✂ RECORTAR AQUI</span></div>
     <% } %>
     <div id="via<%= viaNum %>" class="nota">
-      <div class="via-tag mono"><%= viaNum === 1 ? '1ª VIA — DENTISTA' : '2ª VIA — LABORATÓRIO' %></div>
       <div class="nota-header">
         <h1><%= lab.nome %></h1>
         <% if (lab.linhaCompleta) { %><div class="sub"><%= lab.linhaCompleta %></div><% } %>
