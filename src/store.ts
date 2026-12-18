@@ -285,6 +285,7 @@ export interface LabConfig {
 export interface LabViewConfig extends LabConfig {
   linhaResumo: string;
   linhaCompleta: string;
+  logoUrl: string;
 }
 
 const DEFAULT_LAB_CONFIG: LabConfig = {
@@ -491,7 +492,7 @@ for (const o of rawSeed.orders ?? []) {
   if (deletedOrdersSet.has(id)) continue;
   const datasClean = (o.datas || '').trim() || (o.datae || '2026-01-01');
   const obsRaw = (o.obs || '').trim();
-  const obsClean = /andamento|pendente/i.test(obsRaw) ? 'OK' : (obsRaw || 'OK');
+  const obsClean = /^(ok|0k|em andamento|pendente)$/i.test(obsRaw) ? '' : obsRaw;
   const rec: OrderRecord = {
     id,
     datae: o.datae || null,
@@ -515,7 +516,7 @@ for (const o of Object.values(runtimeChanges.orders ?? {})) {
   if (deletedOrdersSet.has(o.id)) continue;
   const datasClean = (o.datas || '').trim() || (o.datae || '2026-01-01');
   const obsRaw = (o.obs || '').trim();
-  const obsClean = /andamento|pendente/i.test(obsRaw) ? 'OK' : (obsRaw || 'OK');
+  const obsClean = /^(ok|0k|em andamento|pendente)$/i.test(obsRaw) ? '' : obsRaw;
   const rec: OrderRecord = {
     ...o,
     datas: datasClean,
@@ -1076,9 +1077,6 @@ export function markOrderDelivered(id: number): void {
   const o = ordersById.get(id);
   if (!o) return;
   o.datas = new Date().toISOString().slice(0, 10);
-  if (!o.obs || o.obs.trim().toUpperCase() === 'EM ANDAMENTO') {
-    o.obs = 'OK';
-  }
   runtimeChanges.orders = runtimeChanges.orders ?? {};
   runtimeChanges.orders[String(id)] = o;
   flushChanges();
@@ -2284,7 +2282,97 @@ export function getLabConfig(): LabViewConfig {
     telefone: effTel,
     linhaResumo: resumoParts.join(' · ') || 'Endereço não configurado',
     linhaCompleta: completaParts.join(' · '),
+    logoUrl: getLogoVersion() ? `/lab/logo?v=${getLogoVersion()}` : '',
   };
+}
+
+/* ----- Logotipo do laboratório (PNG guardado em data/logo.png) ----- */
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+const LOGO_MAX_PIXELS = 25_000_000;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const logoPath = path.join(dataDir, 'logo.png');
+
+export function getLogoVersion(): string {
+  try {
+    return String(Math.floor(fs.statSync(logoPath).mtimeMs));
+  } catch {
+    return '';
+  }
+}
+
+export function getLogoBuffer(): Buffer | null {
+  try {
+    return fs.readFileSync(logoPath);
+  } catch {
+    return null;
+  }
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Confere a estrutura inteira do PNG: blocos completos, CRC de cada um, IHDR primeiro, IDAT e IEND. */
+function pngEstruturaValida(buf: Buffer): boolean {
+  let pos = 8;
+  let primeiro = true;
+  let temIdat = false;
+  while (pos + 12 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const end = pos + 12 + len;
+    if (end > buf.length) return false;
+    const tipo = buf.toString('latin1', pos + 4, pos + 8);
+    if (primeiro && tipo !== 'IHDR') return false;
+    primeiro = false;
+    if (crc32(buf.subarray(pos + 4, pos + 8 + len)) !== buf.readUInt32BE(pos + 8 + len)) return false;
+    if (tipo === 'IDAT') temIdat = true;
+    if (tipo === 'IEND') return temIdat;
+    pos = end;
+  }
+  return false;
+}
+
+/** Retorna a mensagem de erro (em português) ou null se o PNG é válido. */
+export function validateLogoPng(buf: Buffer): string | null {
+  if (!buf || buf.length === 0) return 'Escolha um arquivo .png antes de enviar.';
+  if (buf.length > LOGO_MAX_BYTES) return 'A imagem é grande demais (limite de 2 MB).';
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    return 'Esse arquivo não é um PNG. Envie uma imagem no formato .png.';
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (width < 1 || height < 1 || width * height > LOGO_MAX_PIXELS) {
+    return 'Não consegui abrir essa imagem. Exporte o PNG de novo e tente outra vez.';
+  }
+  if (!pngEstruturaValida(buf)) {
+    return 'Não consegui abrir essa imagem. Exporte o PNG de novo e tente outra vez.';
+  }
+  return null;
+}
+
+export function saveLogo(buf: Buffer): void {
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(logoPath, buf);
+}
+
+export function deleteLogo(): void {
+  try {
+    fs.unlinkSync(logoPath);
+  } catch {
+    /* ja nao existia */
+  }
 }
 
 export function saveLabConfig(input: Partial<LabConfig>): LabViewConfig {

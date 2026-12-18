@@ -43,6 +43,8 @@ import {
   listOrders,
   listPatients,
   listReceivables,
+  deleteLogo,
+  getLogoBuffer,
   listServices,
   markOrderDelivered,
   markReceivablePaid,
@@ -52,6 +54,8 @@ import {
   saveContact,
   saveDentist,
   saveLabConfig,
+  saveLogo,
+  validateLogoPng,
   saveLedgerEntry,
   saveLookupItem,
   saveOrder,
@@ -133,6 +137,7 @@ const TRANSIENT_PARAMS = new Set([
   'editar_agenda',
   'editar_ceramica',
   'editar_lab',
+  'editar_logo',
 ]);
 
 function withQuery(
@@ -791,6 +796,7 @@ app.get('/tabelas', (req: Request, res: Response) => {
     sort,
     dir,
     editarLab: req.query.editar_lab === '1',
+    editarLogo: req.query.editar_logo === '1',
     tabSummary,
     lookups: {
       colors: filteredColors,
@@ -814,6 +820,33 @@ app.post('/lab/salvar', (req: Request, res: Response) => {
   url.searchParams.delete('editar_lab');
   url.searchParams.set('ok', 'salvo');
   res.redirect(url.pathname + url.search);
+});
+
+app.get('/lab/logo', (_req: Request, res: Response) => {
+  const png = getLogoBuffer();
+  if (!png) {
+    res.status(404).end();
+    return;
+  }
+  // a URL leva ?v=<versao>; ao trocar o logo a URL muda, entao pode ficar em cache
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.type('image/png').send(png);
+});
+
+app.post('/lab/logo', express.raw({ type: 'image/png', limit: '3mb' }), (req: Request, res: Response) => {
+  const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const erro = validateLogoPng(buf);
+  if (erro) {
+    res.status(400).json({ ok: false, erro });
+    return;
+  }
+  saveLogo(buf);
+  res.json({ ok: true });
+});
+
+app.post('/lab/logo/remover', (_req: Request, res: Response) => {
+  deleteLogo();
+  res.redirect('/tabelas');
 });
 
 app.post('/tabelas/salvar', (req: Request, res: Response) => {

@@ -36,6 +36,71 @@
   </form>
 </details>
 
+<details id="logoConfig" class="panel extra-fields" style="margin-bottom:16px" <%= editarLogo ? 'open' : '' %>>
+  <summary style="padding:12px 16px;background:var(--surface);display:flex;align-items:center;gap:10px">
+    <% if (lab.logoUrl) { %><img src="<%= lab.logoUrl %>" alt="" style="height:28px;max-width:70px;object-fit:contain"><% } %>
+    <span>Logotipo do Laboratório: <strong style="color:var(--text)"><%= lab.logoUrl ? 'Enviado' : 'Não enviado' %></strong> — Clique para editar</span>
+  </summary>
+  <div style="padding:16px">
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div class="sub" style="margin-bottom:6px">Como aparece na nota</div>
+        <div style="width:190px;height:96px;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden">
+          <span id="logoPreviewVazio" class="sub" style="<%= lab.logoUrl ? 'display:none' : '' %>">Nenhum logotipo</span>
+          <img id="logoPreview" alt="Logotipo atual" <% if (lab.logoUrl) { %>src="<%= lab.logoUrl %>"<% } %> style="<%= lab.logoUrl ? '' : 'display:none;' %>max-width:100%;max-height:100%;object-fit:contain">
+        </div>
+      </div>
+      <div style="flex:1;min-width:260px">
+        <label for="logoArquivo">Imagem do logotipo (.png)</label>
+        <input id="logoArquivo" type="file" accept="image/png,.png">
+        <div class="sub" style="margin-top:6px">PNG de até 2 MB. Funciona melhor com fundo transparente. Fica no canto superior esquerdo de todas as notas.</div>
+        <div id="logoMsg" role="status" style="margin-top:8px;font-weight:600"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="logoEnviar" class="btn">Enviar Logotipo</button>
+        </div>
+      </div>
+    </div>
+    <% if (lab.logoUrl) { %>
+    <form method="post" action="/lab/logo/remover" style="margin-top:12px" onsubmit="return confirm('Remover o logotipo das notas?')">
+      <button type="submit" class="btn btn-sec">Remover Logotipo</button>
+    </form>
+    <% } %>
+  </div>
+</details>
+<script>
+(function () {
+  var input = document.getElementById('logoArquivo');
+  var msg = document.getElementById('logoMsg');
+  var img = document.getElementById('logoPreview');
+  var vazio = document.getElementById('logoPreviewVazio');
+  if (!input) return;
+  function aviso(t, erro) { msg.textContent = t; msg.style.color = erro ? '#b91c1c' : '#047857'; }
+  input.addEventListener('change', function () {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    img.src = URL.createObjectURL(f);
+    img.style.display = '';
+    if (vazio) vazio.style.display = 'none';
+  });
+  document.getElementById('logoEnviar').addEventListener('click', function () {
+    var f = input.files && input.files[0];
+    if (!f) { aviso('Escolha um arquivo .png antes de enviar.', true); return; }
+    if (f.size > 2 * 1024 * 1024) { aviso('A imagem é grande demais (limite de 2 MB).', true); return; }
+    aviso('Enviando...', false);
+    fetch('/lab/logo', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: f })
+      .then(function (r) {
+        if (r.status === 413) throw new Error('A imagem é grande demais (limite de 2 MB).');
+        return r.json().catch(function () { throw new Error('Não consegui enviar a imagem.'); });
+      })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.erro || 'Não consegui enviar a imagem.');
+        window.location.href = '/tabelas?editar_logo=1';
+      })
+      .catch(function (e) { aviso(e.message, true); });
+  });
+})();
+</script>
+
 <div class="kpi-strip">
   <a href="<%= withQuery('/tabelas', currentQuery, { secao: secao === 'cor' ? 'todas' : 'cor' }) %>" class="kpi <%= secao === 'cor' ? 'active' : '' %>">
     <div class="lbl">Cores Cadastradas</div>

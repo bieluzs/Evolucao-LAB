@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+from decimal import ROUND_HALF_UP, Decimal
 import os
 import re
 import shutil
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import threading
@@ -47,6 +49,7 @@ DB_PATH = APP_DIR / "evolucao.db"
 BACKUP_DIR = APP_DIR / "backups"
 
 app = Flask(__name__, template_folder=str(TEMPLATE_DIR))
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # upload do logotipo
 
 DEFAULT_ACTIVE_METAL_IDS = (1, 2, 3, 4, 6)
 
@@ -124,14 +127,29 @@ def ensure_schema() -> None:
             except Exception:
                 c.rollback()
 
-        # Limpar pedidos passados (garantir data de entrega e obs OK)
+        # Observacao agora e so texto livre: limpa os "status" antigos (OK,
+        # EM ANDAMENTO...) uma unica vez, com copia de seguranca antes.
+        obs_ja_limpa = c.execute(
+            "SELECT 1 FROM evolucao_meta WHERE chave = ?", (consolidacao.META_OBS_FLAG,)
+        ).fetchone()
+        if not obs_ja_limpa:
+            c.commit()
+            try:
+                BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(DB_PATH, BACKUP_DIR / "evolucao-antes-da-limpeza-obs.db")
+            except OSError:
+                pass
+            try:
+                consolidacao.limpar_obs_status_uma_vez(c)
+                c.commit()
+            except Exception:
+                c.rollback()
+
+        # Garante data de entrega nos pedidos sem data. NUNCA mexe na observacao.
         c.execute("""
             UPDATE orders
-            SET datas = COALESCE(NULLIF(datas,''), NULLIF(datae,''), '2026-01-01'),
-                obs = 'OK'
+            SET datas = COALESCE(NULLIF(datas,''), NULLIF(datae,''), '2026-01-01')
             WHERE datas IS NULL OR datas = ''
-               OR UPPER(obs) LIKE '%ANDAMENTO%'
-               OR UPPER(obs) LIKE '%PENDENTE%'
         """)
         # Remover pacientes sem pedidos
         c.execute("""
@@ -154,6 +172,127 @@ def rows(sql: str, params: tuple = ()) -> list[dict]:
         return [dict(r) for r in c.execute(sql, params).fetchall()]
     finally:
         c.close()
+
+
+# --------------------------------------------------------------------------
+# Logotipo do laboratorio (PNG guardado dentro do proprio evolucao.db)
+# --------------------------------------------------------------------------
+LOGO_MAX_BYTES = 2 * 1024 * 1024      # tamanho maximo do arquivo enviado
+LOGO_MAX_PIXELS = 25_000_000          # protege contra PNG "bomba"
+LOGO_MAX_SIDE = 700                   # maior lado, em pixels (maior que isso e reduzido)
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _ensure_assets_table(c: sqlite3.Connection) -> None:
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS evolucao_assets "
+        "(nome TEXT PRIMARY KEY, tipo TEXT, dados BLOB, atualizado TEXT)"
+    )
+
+
+def get_logo_versao() -> str:
+    """Identificador da versao atual do logo ('' se nao houver). Usado na URL
+    para o navegador nunca mostrar um logo antigo guardado em cache."""
+    if not DB_PATH.exists():
+        return ""
+    c = conn()
+    try:
+        _ensure_assets_table(c)
+        r = c.execute("SELECT atualizado FROM evolucao_assets WHERE nome = 'logo'").fetchone()
+        return (r["atualizado"] or "") if r else ""
+    finally:
+        c.close()
+
+
+def get_logo_bytes() -> bytes | None:
+    if not DB_PATH.exists():
+        return None
+    c = conn()
+    try:
+        _ensure_assets_table(c)
+        r = c.execute("SELECT dados FROM evolucao_assets WHERE nome = 'logo'").fetchone()
+        return bytes(r["dados"]) if r and r["dados"] else None
+    finally:
+        c.close()
+
+
+def save_logo_bytes(png: bytes) -> None:
+    c = conn()
+    try:
+        _ensure_assets_table(c)
+        c.execute(
+            "INSERT OR REPLACE INTO evolucao_assets(nome, tipo, dados, atualizado) VALUES('logo', 'image/png', ?, ?)",
+            (sqlite3.Binary(png), str(time.time_ns())),
+        )
+        c.commit()
+    finally:
+        c.close()
+
+
+def delete_logo() -> None:
+    c = conn()
+    try:
+        _ensure_assets_table(c)
+        c.execute("DELETE FROM evolucao_assets WHERE nome = 'logo'")
+        c.commit()
+    finally:
+        c.close()
+
+
+def png_estrutura_ok(raw: bytes) -> bool:
+    """Confere o PNG inteiro: blocos completos, CRC de cada um, IHDR primeiro, IDAT e IEND."""
+    import zlib
+    pos, primeiro, tem_idat = 8, True, False
+    while pos + 12 <= len(raw):
+        (tam,) = struct.unpack(">I", raw[pos:pos + 4])
+        fim = pos + 12 + tam
+        if fim > len(raw):
+            return False
+        tipo = raw[pos + 4:pos + 8]
+        if primeiro and tipo != b"IHDR":
+            return False
+        primeiro = False
+        (crc,) = struct.unpack(">I", raw[pos + 8 + tam:pos + 12 + tam])
+        if zlib.crc32(raw[pos + 4:pos + 8 + tam]) & 0xFFFFFFFF != crc:
+            return False
+        if tipo == b"IDAT":
+            tem_idat = True
+        if tipo == b"IEND":
+            return tem_idat
+        pos = fim
+    return False
+
+
+def prepare_logo_png(raw: bytes) -> bytes:
+    """Valida o arquivo enviado e, se der, reduz imagens muito grandes.
+    Levanta ValueError("vazio" | "grande" | "nao_png" | "invalido")."""
+    if not raw:
+        raise ValueError("vazio")
+    if len(raw) > LOGO_MAX_BYTES:
+        raise ValueError("grande")
+    if not raw.startswith(PNG_SIGNATURE) or len(raw) < 33:
+        raise ValueError("nao_png")
+    width, height = struct.unpack(">II", raw[16:24])
+    if width < 1 or height < 1 or width * height > LOGO_MAX_PIXELS:
+        raise ValueError("invalido")
+    if not png_estrutura_ok(raw):
+        raise ValueError("invalido")
+    try:
+        from PIL import Image
+    except ImportError:          # sem Pillow: guarda o PNG como veio
+        return raw
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+        if img.mode not in ("RGB", "RGBA", "L", "LA"):
+            img = img.convert("RGBA")
+        if max(img.size) > LOGO_MAX_SIDE:
+            img.thumbnail((LOGO_MAX_SIDE, LOGO_MAX_SIDE), Image.LANCZOS)
+        out = io.BytesIO()
+        img.save(out, format="PNG", optimize=True)
+        return out.getvalue()
+    except Exception:
+        raise ValueError("invalido")
 
 
 DEFAULT_LAB_CONFIG = {
@@ -183,7 +322,10 @@ def get_lab_config() -> dict:
 
     resumo_parts = [p for p in (endereco, cidade_uf) if p]
     completa_parts = [p for p in (endereco, cidade_uf, telefone) if p]
+    logo_versao = get_logo_versao()
     return {
+        "temLogo": bool(logo_versao),
+        "logoUrl": f"/lab/logo?v={logo_versao}" if logo_versao else "",
         "nome": nome,
         "endereco": endereco,
         "cidadeUf": cidade_uf,
@@ -231,6 +373,32 @@ def parse_valor(v) -> float:
         return float(s)
     except ValueError:
         return 0.0
+
+
+def parse_num_solto(v) -> float:
+    """Le numeros digitados a mao: '2', '0,8', '2g', 'R$ 25,00'."""
+    return parse_valor(re.sub(r"[^\d,.\-]", "", str(v or "")))
+
+
+def calc_metal(preco_grama, peso_peca) -> dict:
+    """Valor do metal = peso da peca (g) x preco da grama (R$).
+
+    Ex.: peca de 2 g a R$ 25,00 a grama => R$ 50,00.
+    So calcula quando os dois campos estao preenchidos (> 0).
+    """
+    preco = parse_num_solto(preco_grama)
+    peso = parse_num_solto(peso_peca)
+    ok = preco > 0 and peso > 0
+    valor = 0.0
+    if ok:
+        valor = float((Decimal(str(peso)) * Decimal(str(preco))).quantize(Decimal("0.01"), ROUND_HALF_UP))
+    return {"preco": preco, "peso": peso, "valor": valor, "ok": ok}
+
+
+@app.template_filter("peso")
+def peso_filter(v) -> str:
+    n = float(v or 0)
+    return f"{n:.3f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 @app.template_filter("br")
@@ -295,6 +463,12 @@ NOTICE_MAP = {
     "entregue": "Pedido marcado como entregue hoje.",
     "baixado": "Recebimento baixado como pago.",
     "alternado": "Status atualizado na tabela técnica.",
+    "logo_salvo": "Logotipo atualizado. Ele já aparece no canto superior esquerdo das notas.",
+    "logo_removido": "Logotipo removido das notas.",
+    "logo_sem_arquivo": "Escolha um arquivo .png antes de enviar.",
+    "logo_nao_png": "Esse arquivo não é um PNG. Envie uma imagem no formato .png.",
+    "logo_grande": "A imagem é grande demais (limite de 2 MB). Reduza o arquivo e envie de novo.",
+    "logo_invalido": "Não consegui abrir essa imagem. Exporte o PNG de novo e tente outra vez.",
 }
 
 
@@ -844,9 +1018,7 @@ def entregar_pedido(oid: int):
     try:
         cur = c.execute("SELECT obs FROM orders WHERE id = ?", (oid,)).fetchone()
         if cur:
-            obs = (cur["obs"] or "").strip()
-            new_obs = "OK" if not obs or obs.upper() == "EM ANDAMENTO" else obs
-            c.execute("UPDATE orders SET datas = ?, obs = ? WHERE id = ?", (dt.date.today().isoformat(), new_obs, oid))
+            c.execute("UPDATE orders SET datas = ? WHERE id = ?", (dt.date.today().isoformat(), oid))
             c.commit()
     finally:
         c.close()
@@ -880,12 +1052,14 @@ def nota(oid: int):
     mostrar_specs = request.args.get("specs") == "1"
     peso_grama = request.args.get("grama", o.get("pesoGrama") or "")
     peso_peca = request.args.get("peca", o.get("pesoPeca") or "")
+    metal = calc_metal(peso_grama, peso_peca)
 
     return render_template(
         "nota.html",
         o=o,
         debito=debito,
         credito=credito,
+        metal=metal,
         val_serv=parse_valor(o.get("valor")),
         formato=formato,
         mostrar_specs=mostrar_specs,
@@ -915,6 +1089,7 @@ def api_nota_pesos(oid: int):
 def nota_pdf(oid: int):
     from reportlab.lib.pagesizes import A4, A5
     from reportlab.lib.units import mm
+    from reportlab.lib.utils import ImageReader, simpleSplit
     from reportlab.pdfgen import canvas
 
     res = rows(SEL_ORDER + " WHERE o.id = ?", (oid,))
@@ -929,7 +1104,8 @@ def nota_pdf(oid: int):
     mostrar_specs = request.args.get("specs") == "1"
 
     val_serv = parse_valor(o.get("valor"))
-    total = val_serv + debito - credito
+    metal = calc_metal(peso_grama, peso_peca)
+    total = val_serv + metal["valor"] + debito - credito
     formato = request.args.get("formato", "2vias")
     if formato not in ("2vias", "a5", "a4"):
         formato = "2vias"
@@ -941,6 +1117,16 @@ def nota_pdf(oid: int):
     buf = io.BytesIO()
     pdf = canvas.Canvas(buf, pagesize=page_size)
     pdf.setTitle(f"Nota de Servicos No {oid}")
+
+    # Logotipo (opcional). Se der qualquer problema com a imagem, a nota sai sem ele.
+    logo_reader = None
+    logo_png = get_logo_bytes()
+    if logo_png:
+        try:
+            logo_reader = ImageReader(io.BytesIO(logo_png))
+            logo_reader.getSize()
+        except Exception:
+            logo_reader = None
 
     def draw_via(bottom_y: float, box_h: float, via_label: str) -> None:
         margin_x = 12 * mm
@@ -956,8 +1142,22 @@ def nota_pdf(oid: int):
             pdf.setFont("Helvetica-Bold", 7.5)
             pdf.drawRightString(w - margin_x - 3 * mm, top_y - 5.5 * mm, via_label)
 
+        # Logotipo no canto superior esquerdo, antes do nome do laboratorio
+        title_max_w = box_w - 8 * mm
+        if logo_reader is not None:
+            max_lw, max_lh = (24 * mm, 15 * mm) if compact else (30 * mm, 19 * mm)
+            iw, ih = logo_reader.getSize()
+            scale = min(max_lw / iw, max_lh / ih)
+            dw, dh = iw * scale, ih * scale
+            pdf.drawImage(logo_reader, margin_x + 4 * mm, top_y - 3 * mm - dh,
+                          width=dw, height=dh, mask="auto")
+            title_max_w = box_w - 2 * (max_lw + 8 * mm)   # texto continua centralizado, sem encostar no logo
+
         y = top_y - (7 * mm if compact else 9 * mm)
-        pdf.setFont("Helvetica-Bold", 11.5 if compact else 13)
+        fs_title = 11.5 if compact else 13
+        while fs_title > 8 and pdf.stringWidth(lab["nome"], "Helvetica-Bold", fs_title) > title_max_w:
+            fs_title -= 0.5
+        pdf.setFont("Helvetica-Bold", fs_title)
         pdf.drawCentredString(w / 2, y, lab["nome"])
         if lab["linhaCompleta"]:
             y -= 4 * mm
@@ -1004,6 +1204,12 @@ def nota_pdf(oid: int):
         peca_disp = f"{peso_peca}g" if peso_peca and not peso_peca.endswith("g") else (peso_peca or "_________")
         pdf.drawString(margin_x + 124 * mm, y, peca_disp)
 
+        if metal["ok"]:
+            calc_txt = f"{peso_filter(metal['peso'])}g x R$ {money_filter(metal['preco'])} = R$ {money_filter(metal['valor'])}"
+        else:
+            calc_txt = "_________"
+        draw_row("CÁLCULO DO METAL:", calc_txt)
+
         specs = [
             f"Cor: {o.get('cor') or '—'}",
             f"Metal: {o.get('metal') or '—'}",
@@ -1021,20 +1227,38 @@ def nota_pdf(oid: int):
         pdf.drawString(margin_x + 4 * mm, y, f"DATA ENTREGA: {br_filter(o.get('datas')) or '-'}")
         pdf.drawRightString(w - margin_x - 4 * mm, y, f"VALOR DO SERVIÇO: R$ {money_filter(val_serv)}")
 
+        # Valor do metal: lado direito, logo abaixo do valor do servico
+        y -= 5.2 * mm
+        pdf.setFont("Helvetica-Bold", 8.5 if compact else 9)
+        pdf.drawRightString(w - margin_x - 4 * mm, y, f"VALOR DO METAL: R$ {money_filter(metal['valor'])}")
+
+        # Credito (esquerda) e debito (direita) na mesma linha
         y -= 5.2 * mm
         pdf.setFont("Helvetica", 8.5 if compact else 9)
-        pdf.drawString(margin_x + 4 * mm, y, f"DÉBITO ANTERIOR: R$ {money_filter(debito)}")
-        pdf.drawRightString(w - margin_x - 4 * mm, y, f"CRÉDITO ANTERIOR: R$ {money_filter(credito)}")
+        pdf.drawString(margin_x + 4 * mm, y, f"CRÉDITO ANTERIOR: R$ {money_filter(credito)}")
+        pdf.drawRightString(w - margin_x - 4 * mm, y, f"DÉBITO ANTERIOR: R$ {money_filter(debito)}")
 
         y -= 6.5 * mm
         pdf.setFont("Helvetica-Bold", 10 if compact else 11)
         pdf.drawRightString(w - margin_x - 4 * mm, y, f"VALOR TOTAL A PAGAR: R$ {money_filter(total)}")
 
-        y_sig = bottom_y + (7 * mm if compact else 11 * mm)
-        pdf.setFont("Helvetica", 8 if compact else 8.5)
-        pdf.line(margin_x + 4 * mm, y_sig + 3.5 * mm, w - margin_x - 44 * mm, y_sig + 3.5 * mm)
-        pdf.drawString(margin_x + 4 * mm, y_sig, "RECEBIDO POR (ASS.):")
-        pdf.drawRightString(w - margin_x - 4 * mm, y_sig, "EM: ____/____/______")
+        # OBS: texto escrito no campo Observacao do pedido (no lugar da assinatura)
+        y -= 9 * mm
+        obs_txt = " ".join(str(o.get("obs") or "").split())
+        fs_obs = 8.8 if compact else 9.5
+        line_h = 4.4 * mm if compact else 5 * mm
+        text_x = margin_x + 14 * mm
+        max_w = (w - margin_x - 4 * mm) - text_x
+        pdf.setFont("Helvetica-Bold", 8.5 if compact else 9)
+        pdf.drawString(margin_x + 4 * mm, y, "OBS:")
+        pdf.setFont("Helvetica", fs_obs)
+        obs_lines = simpleSplit(obs_txt, "Helvetica", fs_obs, max_w) if obs_txt else []
+        max_lines = max(1, int((y - (bottom_y + 3 * mm)) / line_h) + 1)
+        if len(obs_lines) > max_lines:
+            obs_lines = obs_lines[:max_lines]
+            obs_lines[-1] = obs_lines[-1].rstrip()[:-3] + "..."
+        for i, ln in enumerate(obs_lines):
+            pdf.drawString(text_x, y - i * line_h, ln)
 
     if formato == "2vias":
         outer = 10 * mm
@@ -1639,6 +1863,7 @@ def tabelas():
         sort=sort,
         dir=direction,
         editarLab=request.args.get("editar_lab") == "1",
+        editarLogo=request.args.get("editar_logo") == "1",
         tabSummary=tab_summary,
         lookups=lookups,
     )
@@ -1658,6 +1883,51 @@ def salvar_lab():
     qs_dict = dict(qs)
     qs_dict["ok"] = "salvo"
     return redirect(urlunsplit(("", "", parsed.path, urlencode(qs_dict), "")))
+
+
+def redirect_tabelas(codigo: str, abrir_logo: bool = True):
+    parsed = urlsplit(safe_referer("/tabelas"))
+    qs = {k: v for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k not in ("ok", "editar_logo")}
+    qs["ok"] = codigo
+    if abrir_logo:
+        qs["editar_logo"] = "1"
+    return redirect(urlunsplit(("", "", parsed.path, urlencode(qs), "")))
+
+
+@app.get("/lab/logo")
+def servir_logo():
+    png = get_logo_bytes()
+    if not png:
+        abort(404)
+    resp = send_file(io.BytesIO(png), mimetype="image/png")
+    # a URL leva ?v=<versao>; ao trocar o logo a URL muda, entao pode guardar em cache
+    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
+
+
+@app.post("/lab/logo")
+def enviar_logo():
+    arquivo = request.files.get("logo")
+    if not arquivo or not arquivo.filename:
+        return redirect_tabelas("logo_sem_arquivo")
+    try:
+        png = prepare_logo_png(arquivo.read(LOGO_MAX_BYTES + 1))
+    except ValueError as erro:
+        codigos = {"vazio": "logo_sem_arquivo", "grande": "logo_grande", "nao_png": "logo_nao_png"}
+        return redirect_tabelas(codigos.get(str(erro), "logo_invalido"))
+    save_logo_bytes(png)
+    return redirect_tabelas("logo_salvo")
+
+
+@app.post("/lab/logo/remover")
+def remover_logo():
+    delete_logo()
+    return redirect_tabelas("logo_removido", abrir_logo=False)
+
+
+@app.errorhandler(413)
+def arquivo_grande_demais(_erro):
+    return redirect_tabelas("logo_grande")
 
 
 @app.post("/tabelas/salvar")

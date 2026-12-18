@@ -18,12 +18,19 @@ Procure pelo bloco `:root { ... }` no topo do CSS:
 
 ## 2. Alterar o layout da Nota de Serviços (2 Vias / A5 / A4 e PDF)
 
-- **Impressão pelo navegador (HTML/CSS):**
-  - Web: `views/nota.ejs` (padrão `2vias`: imprime **2 notas completas em 1 folha A4**, 1ª Via Dentista + 2ª Via Laboratório, com `Peso da Grama` e `Peso da Peça` salvos direto no banco)
-  - Windows: `windows/templates/nota.html`
-- **Geração de PDF oficial (ReportLab no Windows):**
-  - Arquivo `windows/evolucao_desktop.py`, função `nota_pdf(oid)`.
-  - Suporta `?formato=2vias` (padrão, 2 notas numa folha A4 com linha pontilhada de corte), `a5` e `a4`, incluindo `Peso da Grama` e `Peso da Peça`.
+A nota existe em **duas renderizações que precisam ficar idênticas**:
+
+- **Tela/impressão do navegador (HTML/CSS):** Windows `windows/templates/nota.html` · Web `views/nota.ejs`.
+  O padrão `2vias` imprime **2 notas completas em 1 folha A4**, separadas por "✂ RECORTAR AQUI".
+- **PDF oficial (ReportLab, só Windows):** `windows/evolucao_desktop.py`, função `nota_pdf(oid)`, em milímetros.
+  Suporta `?formato=2vias` (padrão), `a5` e `a4`.
+
+Estrutura atual (de cima para baixo): logotipo · nome e endereço do laboratório · "NOTA DE SERVIÇOS — Nº" · dados do pedido · preço da grama /
+peso da peça · **cálculo do metal** · especificações · bloco financeiro (**Valor do Serviço** e **Valor do Metal** à direita; **Crédito** à esquerda e
+**Débito** à direita) · **VALOR TOTAL A PAGAR** · **OBS:**.
+O total é `serviço + metal + débito − crédito`. Se mexer nessa conta, altere os 4 lugares (Python `calc_metal`, JS da nota, JS do formulário, EJS da web).
+
+> Depois de mexer em qualquer arquivo de `windows/`, rode `build_exe.bat` antes de compilar o `installer.iss`.
 
 ---
 
@@ -61,3 +68,27 @@ Procure pelo bloco `:root { ... }` no topo do CSS:
 
 No sistema DataFlex original, alguns pedidos da tabela `orders` (`E8`) reaproveitam o código de serviço de outro registro através da coluna `codser` (por exemplo, o pedido `#10913` usa `codser = 10911`).
 Por isso, **sempre faça o `LEFT JOIN order_services s ON s.id = COALESCE(NULLIF(o.codser, 0), o.id)`** — nunca `ON s.id = o.id`.
+
+---
+
+## 6. Observação do pedido (texto livre)
+
+A observação (`orders.obs`) é só texto, impresso na nota como **OBS:**. Não coloque botões de "status" nela e **nunca** faça uma rotina de
+inicialização que reescreva esse campo. Atenção: as listas ainda consideram pendente um pedido cuja observação contém "andamento" ou "pendente".
+
+## 7. Logotipo do laboratório
+
+Enviado em **Tabelas Técnicas → Logotipo do Laboratório** (PNG até 2 MB). Windows: gravado em `evolucao.db` (`evolucao_assets`); Web: `data/logo.png`.
+Para mudar o tamanho na nota: CSS `.nota-logo` em `nota.html`/`nota.ejs` (tela) e `max_lw`/`max_lh` em `nota_pdf()` (PDF).
+
+## 8. Migrações de dados que rodam uma vez
+
+Use o padrão de `windows/consolidacao.py`: flag em `evolucao_meta`, **backup antes**, transação com rollback, idempotência. Registre no
+[HISTORICO_DE_MUDANCAS.md](HISTORICO_DE_MUDANCAS.md).
+
+## 9. Testar
+
+```bash
+python -m unittest discover -s windows/tests -v     # versão Windows
+npm run lint && npm run test:web                    # versão web
+```

@@ -2,7 +2,7 @@
 
 Este guia usa exatamente as ferramentas que você já instalou no seu PC:
 - **Python 3.12** (64-bit, no PATH)
-- **Pacotes Python:** `flask`, `reportlab`, `pyinstaller`
+- **Pacotes Python:** `flask`, `reportlab`, `pillow`, `pyinstaller` (o `build_exe.bat` instala sozinho; precisa de internet na primeira vez)
 - **Inno Setup 6**
 
 ---
@@ -27,7 +27,7 @@ windows\
 
 1. Abra o Prompt de Comando (ou dê dois cliques em `build_exe.bat`).
 2. O script vai:
-   - Garantir que `flask`, `reportlab` e `pyinstaller` estão instalados;
+   - Garantir que `flask`, `reportlab`, `pillow` (tratamento do logotipo) e `pyinstaller` estão instalados;
    - Gerar o executável único `windows\dist\Evolucao.exe` com as telas HTML embutidas;
    - Copiar o `evolucao.db` para `windows\dist\evolucao.db`.
 
@@ -46,3 +46,27 @@ windows\
 - Ele instala em `%LOCALAPPDATA%\EvolucaoLab` (pasta do usuário no Windows), evitando bloqueios de permissão do Windows (`Program Files`) na hora de salvar novos pedidos no `evolucao.db`.
 - O arquivo `evolucao.db` está marcado com `Flags: onlyifdoesntexist` — ou seja, **se você lançar uma atualização do programa no futuro e instalar por cima, o banco de dados do seu pai NÃO será sobrescrito**.
 - Cria atalho direto na Área de Trabalho e no Menu Iniciar.
+
+---
+
+## Onde ficam os dados depois de instalado
+
+- Programa e banco: `%LOCALAPPDATA%\EvolucaoLab\` (`Evolucao.exe`, `evolucao.db`, pasta `backups\`).
+- O **logotipo** da nota fica dentro do `evolucao.db` (tabela `evolucao_assets`), então os backups já o incluem.
+- **Faça uma cópia do `evolucao.db` antes de atualizar o programa.** O instalador não sobrescreve o banco, mas copiar é sempre mais seguro.
+
+## O que acontece na primeira abertura de uma versão nova
+
+O programa prepara o banco sozinho, **uma única vez por banco**, e sempre guarda uma cópia antes em `backups\`:
+
+| Cópia criada | Quando | O que a rotina faz |
+|---|---|---|
+| `evolucao-antes-da-consolidacao.db` | 1ª abertura com a consolidação | Une dentistas/pacientes/contatos duplicados e padroniza cidades |
+| `evolucao-antes-da-limpeza-obs.db` | 1ª abertura com observação livre | Apaga da observação só `OK`, `0K`, `EM ANDAMENTO`, `PENDENTE` |
+
+Além disso, existe o backup diário `evolucao-AAAA-MM-DD.db`. Mais detalhes em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
+
+## Se aparecer "127.0.0.1 recusou a conexão"
+
+O programa se desliga sozinho quando não recebe o "sinal de vida" da janela. Toda tela precisa incluir `templates/_heartbeat.html`
+(veja a seção "Heartbeat" em `docs/ARQUITETURA.md`). Se criar uma tela nova, inclua o arquivo.

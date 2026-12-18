@@ -37,6 +37,56 @@
   </form>
 </details>
 
+<details id="logoConfig" class="panel extra-fields" style="margin-bottom:16px" {{ 'open' if editarLogo else '' }}>
+  <summary style="padding:12px 16px;background:var(--surface);display:flex;align-items:center;gap:10px">
+    {% if lab.logoUrl %}<img src="{{ lab.logoUrl }}" alt="" style="height:28px;max-width:70px;object-fit:contain">{% endif %}
+    <span>Logotipo do Laboratório: <strong style="color:var(--text)">{{ 'Enviado' if lab.logoUrl else 'Não enviado' }}</strong> — Clique para editar</span>
+  </summary>
+  <div style="padding:16px">
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div class="sub" style="margin-bottom:6px">Como aparece na nota</div>
+        <div id="logoPreviewBox" style="width:190px;height:96px;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden">
+          {% if lab.logoUrl %}
+            <img id="logoPreview" src="{{ lab.logoUrl }}" alt="Logotipo atual" style="max-width:100%;max-height:100%;object-fit:contain">
+          {% else %}
+            <span id="logoPreviewVazio" class="sub">Nenhum logotipo</span>
+            <img id="logoPreview" alt="" style="display:none;max-width:100%;max-height:100%;object-fit:contain">
+          {% endif %}
+        </div>
+      </div>
+      <form method="post" action="/lab/logo" enctype="multipart/form-data" style="flex:1;min-width:260px">
+        <label for="logoArquivo">Imagem do logotipo (.png)</label>
+        <input id="logoArquivo" type="file" name="logo" accept="image/png,.png" required>
+        <div class="sub" style="margin-top:6px">PNG de até 2 MB. Funciona melhor com fundo transparente. Fica no canto superior esquerdo de todas as notas (tela, impressão e PDF).</div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn">Enviar Logotipo</button>
+        </div>
+      </form>
+    </div>
+    {% if lab.logoUrl %}
+    <form method="post" action="/lab/logo/remover" style="margin-top:12px" onsubmit="return confirm('Remover o logotipo das notas?')">
+      <button type="submit" class="btn btn-sec">Remover Logotipo</button>
+    </form>
+    {% endif %}
+  </div>
+</details>
+<script>
+(function () {
+  var input = document.getElementById('logoArquivo');
+  if (!input) return;
+  input.addEventListener('change', function () {
+    var f = input.files && input.files[0];
+    var img = document.getElementById('logoPreview');
+    var vazio = document.getElementById('logoPreviewVazio');
+    if (!f || !img) return;
+    img.src = URL.createObjectURL(f);
+    img.style.display = '';
+    if (vazio) vazio.style.display = 'none';
+  });
+})();
+</script>
+
 <div class="kpi-strip">
   <a href="{{ with_query('/tabelas', {'secao': 'todas' if secao == 'cor' else 'cor'}) }}" class="kpi {{ 'active' if secao == 'cor' else '' }}">
     <div class="lbl">Cores Cadastradas</div>

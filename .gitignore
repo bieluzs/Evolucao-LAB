@@ -1,0 +1,29 @@
+# ============================================================
+# DADOS REAIS DOS CLIENTES DO LABORATORIO - NUNCA VERSIONAR
+# ============================================================
+*.db
+*.db-journal
+*.sqlite
+backups/
+windows/backups/
+
+# Gerados em tempo de execucao pela versao web
+data/runtime_changes.json
+data/logo.png
+
+# Gerados pela compilacao do Windows (PyInstaller / Inno Setup)
+windows/dist/
+windows/build/
+windows/Output/
+*.spec
+
+# Dependencias e caches
+node_modules/
+dist/
+package-lock.json
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Segredos locais
+.env

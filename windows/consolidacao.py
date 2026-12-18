@@ -32,6 +32,11 @@ from collections import Counter, defaultdict
 META_FLAG = "consolidacao_v1"
 META_LOG = "consolidacao_v1_log"
 
+# A observacao do pedido virou campo de TEXTO LIVRE (sai impressa na nota).
+# Os "status" antigos que ficavam nela sao limpos uma unica vez.
+META_OBS_FLAG = "obs_somente_texto_v1"
+STATUS_ANTIGOS = ("OK", "0K", "EM ANDAMENTO", "PENDENTE")
+
 UFS = {
     "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
     "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
@@ -327,3 +332,19 @@ def consolidar_uma_vez(c: sqlite3.Connection) -> dict | None:
     c.execute("INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES(?, ?)", (META_LOG, json.dumps(log, ensure_ascii=False)))
     c.execute("INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES(?, '1')", (META_FLAG,))
     return log
+
+
+def limpar_obs_status_uma_vez(c: sqlite3.Connection) -> int | None:
+    """Apaga da observacao SO os valores que eram status puros (OK, 0K,
+    EM ANDAMENTO, PENDENTE). Textos de verdade (PAGO, DR. PAULO, etc.) ficam.
+    Roda uma unica vez por banco."""
+    c.execute("CREATE TABLE IF NOT EXISTS evolucao_meta (chave TEXT PRIMARY KEY, valor TEXT)")
+    if c.execute("SELECT 1 FROM evolucao_meta WHERE chave = ?", (META_OBS_FLAG,)).fetchone():
+        return None
+    marcas = ",".join("?" for _ in STATUS_ANTIGOS)
+    n = c.execute(
+        f"UPDATE orders SET obs = '' WHERE UPPER(TRIM(COALESCE(obs, ''))) IN ({marcas})",
+        STATUS_ANTIGOS,
+    ).rowcount
+    c.execute("INSERT OR REPLACE INTO evolucao_meta(chave, valor) VALUES(?, ?)", (META_OBS_FLAG, str(n)))
+    return n

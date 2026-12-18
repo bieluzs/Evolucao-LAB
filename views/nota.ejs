@@ -94,6 +94,9 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
   padding-bottom:8px;
   margin-bottom:8px;
 }
+.nota-header{position:relative}
+.nota-header.has-logo{padding-left:104px;padding-right:104px;min-height:66px}
+.nota-logo{position:absolute;left:0;top:0;max-width:96px;max-height:62px;width:auto;height:auto;object-fit:contain}
 .nota-header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.03em}
 .nota-header .sub{font-size:11.5px;color:var(--muted);margin-top:1px}
 .nota-header .num-nota{margin-top:4px;font-size:14.5px;font-weight:700;letter-spacing:.02em}
@@ -122,6 +125,7 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
   padding-top:8px;
   border-top:2px solid #0f172a;
 }
+.fin-right{grid-column:2}
 .fin-item{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:13px}
 .fin-item span:first-child{font-weight:700;font-size:11.5px;text-transform:uppercase;color:#1e293b}
 .total-box{
@@ -135,15 +139,9 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
   font-size:15px;
   font-weight:700;
 }
-.ass{
-  margin-top:18px;
-  display:flex;
-  justify-content:space-between;
-  align-items:flex-end;
-  gap:20px;
-}
-.ass-line{border-top:1px solid #0f172a;padding-top:4px;flex:1;font-size:11.5px;font-weight:600}
-.ass-date{font-size:11.5px;font-weight:600;white-space:nowrap}
+.obs-box{margin-top:10px;padding-top:8px;border-top:1px dotted #94a3b8;display:flex;gap:8px;align-items:flex-start;min-height:46px}
+.obs-box .k{font-weight:700;font-size:11.5px;text-transform:uppercase;color:#1e293b;flex-shrink:0}
+.obs-box .obs-text{flex:1;font-size:12.5px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
 @page{size:A4 portrait;margin:7mm 9mm}
 @media print{
   body{background:#fff;font-size:12.5px}
@@ -152,8 +150,10 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
   .sheet-wrap.a5{max-width:148mm}
   .sheet-wrap.v2 .nota{padding:9px 14px}
   .sheet-wrap.v2 .nota-header{padding-bottom:6px;margin-bottom:6px}
+  .sheet-wrap.v2 .nota-header.has-logo{padding-left:84px;padding-right:84px;min-height:54px}
+  .sheet-wrap.v2 .nota-logo{max-width:76px;max-height:50px}
   .sheet-wrap.v2 .row,.sheet-wrap.v2 .peso-row{padding:3.5px 0}
-  .sheet-wrap.v2 .ass{margin-top:14px}
+  .sheet-wrap.v2 .obs-box{margin-top:8px;min-height:36px}
   .cut-line span{background:#fff}
   .total-box{background:#fff}
 }
@@ -198,7 +198,14 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
 
 <%
   const valServ = parseValor(o.valor);
-  const valTotal = valServ + debito - credito;
+  // Valor do metal = peso da peça (g) x preço da grama (R$)
+  const numSolto = (v) => parseValor(String(v || '').replace(/[^\d,.\-]/g, ''));
+  const pesoNum = numSolto(pesoPeca);
+  const precoNum = numSolto(pesoGrama);
+  const metalOk = pesoNum > 0 && precoNum > 0;
+  const valMetal = metalOk ? Math.round((pesoNum * precoNum + Number.EPSILON) * 100) / 100 : 0;
+  const fmtPeso = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  const valTotal = valServ + valMetal + debito - credito;
   const fmtClass = formato === '2vias' ? 'v2' : formato;
   const specsList = [
     'Cor: ' + (o.cor || '—'),
@@ -214,7 +221,8 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
       <div class="cut-line"><span>✂ RECORTAR AQUI</span></div>
     <% } %>
     <div id="via<%= viaNum %>" class="nota">
-      <div class="nota-header">
+      <div class="nota-header<%= lab.logoUrl ? ' has-logo' : '' %>">
+        <% if (lab.logoUrl) { %><img class="nota-logo" src="<%= lab.logoUrl %>" alt="Logotipo do laboratório"><% } %>
         <h1><%= lab.nome %></h1>
         <% if (lab.linhaCompleta) { %><div class="sub"><%= lab.linhaCompleta %></div><% } %>
         <div class="num-nota mono">NOTA DE SERVIÇOS — Nº <%= o.id %></div>
@@ -251,6 +259,11 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
         </div>
       </div>
 
+      <div class="row">
+        <span class="k">Cálculo do Metal</span>
+        <span class="v mono js-metal-calc"><%= metalOk ? (fmtPeso(pesoNum) + 'g × R$ ' + money(precoNum) + ' = R$ ' + money(valMetal)) : '_________' %></span>
+      </div>
+
       <div class="row js-specs-row">
         <span class="k">Especificações Técnicas</span>
         <span class="v"><%= specsList %></span>
@@ -265,13 +278,17 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
           <span>Valor do Serviço:</span>
           <span class="mono">R$ <%= money(valServ) %></span>
         </div>
-        <div class="fin-item">
-          <span>Débito Anterior:</span>
-          <span class="mono js-deb-out">R$ <%= money(debito) %></span>
+        <div class="fin-item fin-right">
+          <span>Valor do Metal:</span>
+          <span class="mono js-metal-out">R$ <%= money(valMetal) %></span>
         </div>
         <div class="fin-item">
           <span>Crédito Anterior:</span>
           <span class="mono js-cred-out">R$ <%= money(credito) %></span>
+        </div>
+        <div class="fin-item">
+          <span>Débito Anterior:</span>
+          <span class="mono js-deb-out">R$ <%= money(debito) %></span>
         </div>
       </div>
 
@@ -280,9 +297,9 @@ body{margin:0;font:13.5px/1.4 "Plus Jakarta Sans","Segoe UI",sans-serif;backgrou
         <span class="mono js-tot-out">R$ <%= money(valTotal) %></span>
       </div>
 
-      <div class="ass">
-        <div class="ass-line">RECEBIDO POR (ASS.):</div>
-        <div class="ass-date mono">EM: _____ / _____ / _________</div>
+      <div class="obs-box">
+        <span class="k">OBS:</span>
+        <span class="obs-text"><%= o.obs || '' %></span>
       </div>
     </div>
   <% } %>
@@ -317,12 +334,29 @@ function fmtBRL(n) {
   return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Valor do metal = peso da peça (g) x preço da grama (R$)
+function calcMetal() {
+  const peso = parseNum(pecaIn.value);
+  const preco = parseNum(gramaIn.value);
+  const ok = peso > 0 && preco > 0;
+  const valor = ok ? Math.round((peso * preco + Number.EPSILON) * 100) / 100 : 0;
+  return { peso, preco, ok, valor };
+}
+
+function fmtPeso(n) {
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+}
+
 function recalc() {
   const d = parseNum(debIn.value);
   const c = parseNum(credIn.value);
+  const m = calcMetal();
+  const calcTxt = m.ok ? (fmtPeso(m.peso) + 'g × ' + fmtBRL(m.preco) + ' = ' + fmtBRL(m.valor)) : '_________';
+  document.querySelectorAll('.js-metal-calc').forEach((el) => { el.textContent = calcTxt; });
+  document.querySelectorAll('.js-metal-out').forEach((el) => { el.textContent = fmtBRL(m.valor); });
   document.querySelectorAll('.js-deb-out').forEach((el) => { el.textContent = fmtBRL(d); });
   document.querySelectorAll('.js-cred-out').forEach((el) => { el.textContent = fmtBRL(c); });
-  document.querySelectorAll('.js-tot-out').forEach((el) => { el.textContent = fmtBRL(valServ + d - c); });
+  document.querySelectorAll('.js-tot-out').forEach((el) => { el.textContent = fmtBRL(valServ + m.valor + d - c); });
 }
 
 let weightTimer = null;
@@ -331,6 +365,7 @@ function syncWeights() {
   const p = pecaIn.value.trim();
   document.querySelectorAll('.js-grama-out').forEach((el) => { el.textContent = g ? ('R$ ' + g) : '_________'; });
   document.querySelectorAll('.js-peca-out').forEach((el) => { el.textContent = p ? (p + 'g') : '_________'; });
+  recalc();
 
   clearTimeout(weightTimer);
   weightTimer = setTimeout(async () => {

@@ -38,24 +38,8 @@
       <input id="valorInput" name="valor" class="mono" placeholder="Ex.: 200,00" value="{{ o.valor if o else '' }}">
     </div>
     <div>
-      <label for="obs">Observação / Situação</label>
-      <input id="obs" name="obs" list="obs-list" placeholder="OK, EM ANDAMENTO, PAGO..." value="{{ (o.obs or 'OK') if o else 'OK' }}">
-      <div class="quick-status-bar" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap" role="group" aria-label="Opções rápidas de situação">
-        <button type="button" class="btn-chip" onclick="setObs('OK')">OK</button>
-        <button type="button" class="btn-chip" onclick="setObs('EM ANDAMENTO')">EM ANDAMENTO</button>
-        <button type="button" class="btn-chip" onclick="setObs('PAGO')">PAGO</button>
-        <button type="button" class="btn-chip" onclick="setObs('FOI PAGO')">FOI PAGO</button>
-        <button type="button" class="btn-chip" onclick="setObs('URGENTE')">URGENTE</button>
-        <button type="button" class="btn-chip" onclick="setObs('PROVA')">PROVA</button>
-      </div>
-      <datalist id="obs-list">
-        <option value="OK">
-        <option value="EM ANDAMENTO">
-        <option value="PAGO">
-        <option value="FOI PAGO">
-        <option value="URGENTE">
-        <option value="PROVA">
-      </datalist>
+      <label for="obs">Observação</label>
+      <input id="obs" name="obs" maxlength="300" placeholder="Escreva aqui (sai impressa na nota em OBS:)" value="{{ o.obs if o and o.obs else '' }}">
     </div>
   </div>
 
@@ -99,7 +83,7 @@
     </div>
   </div>
 
-  <div class="grid-3" style="align-items:end">
+  <div class="grid-2" style="align-items:end">
     <div>
       <label for="pesoGramaInput">Preço da Grama (R$)</label>
       <input id="pesoGramaInput" name="pesoGrama" class="mono" placeholder="Ex.: 35,00" value="{{ o.pesoGrama if o else '' }}">
@@ -108,18 +92,23 @@
       <label for="pesoPecaInput">Peso da Peça (g)</label>
       <input id="pesoPecaInput" name="pesoPeca" class="mono" placeholder="Ex.: 0,8" value="{{ o.pesoPeca if o else '' }}">
     </div>
-    <div>
-      <button type="button" class="btn btn-sec" style="width:100%" onclick="atualizarCalculoMetal()">Calcular Custo do Metal</button>
-    </div>
   </div>
 
-  <div id="metalCalcBox" class="mini-calc-layout" style="margin-top:8px;padding:9px 14px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+  <div id="metalCalcBox" class="mini-calc-layout" style="margin-top:8px;padding:9px 14px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap">
     <div style="font-size:12.5px;color:var(--muted)">
       Cálculo do Metal: <span class="mono" id="calcFormula" style="font-weight:600;color:var(--text)">Preço da Grama × Peso da Peça</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
-      <span style="font-size:12.5px;font-weight:600;color:var(--muted)">Total Calculado:</span>
-      <strong class="mono" id="calcResultado" style="font-size:14.5px;color:var(--ok)">R$ 0,00</strong>
+      <span style="font-size:12.5px;font-weight:600;color:var(--muted)">Valor do Metal:</span>
+      <strong class="mono" id="calcResultado" style="font-size:14.5px">R$ 0,00</strong>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:12.5px;font-weight:600;color:var(--muted)">Valor do Serviço:</span>
+      <strong class="mono" id="calcServico" style="font-size:14.5px">R$ 0,00</strong>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;padding-left:16px;border-left:2px solid var(--border)">
+      <span style="font-size:12.5px;font-weight:700;color:var(--text)">TOTAL (Serviço + Metal):</span>
+      <strong class="mono" id="calcTotal" style="font-size:16px;color:var(--ok)">R$ 0,00</strong>
     </div>
   </div>
 
@@ -171,7 +160,6 @@
   <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <button type="submit" name="acao" value="nota" class="btn">Salvar e Emitir Nota (2 Vias)</button>
     <button type="submit" name="acao" value="lista" class="btn btn-sec">Salvar e Voltar ao Livro</button>
-    <button type="button" class="btn btn-sec" onclick="marcarEntregue()">Marcar Entregue Hoje</button>
   </div>
 </form>
 
@@ -325,41 +313,43 @@ function parseLocalNum(s) {
   return Number(clean);
 }
 
-function setObs(v) {
-  const input = document.getElementById('obs');
-  input.value = v;
-  input.focus();
+
+function fmtReais(n) {
+  return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Mostra, ANTES de emitir a nota: valor do metal (peso x preço da grama),
+// valor do serviço e o total (serviço + metal).
 function atualizarCalculoMetal() {
   const g = parseLocalNum(document.getElementById('pesoGramaInput').value);
   const p = parseLocalNum(document.getElementById('pesoPecaInput').value);
+  const sv = parseLocalNum(document.getElementById('valorInput').value);
   const formulaEl = document.getElementById('calcFormula');
   const resEl = document.getElementById('calcResultado');
+  const servEl = document.getElementById('calcServico');
+  const totEl = document.getElementById('calcTotal');
+
+  const servico = Number.isFinite(sv) && sv > 0 ? sv : 0;
+  let metal = 0;
 
   if (Number.isFinite(g) && Number.isFinite(p) && g > 0 && p > 0) {
-    const total = g * p;
+    metal = Math.round((g * p + Number.EPSILON) * 100) / 100;
     const gFmt = g.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const pFmt = p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
-    const totFmt = total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     formulaEl.textContent = 'R$ ' + gFmt + ' × ' + pFmt + 'g';
-    resEl.textContent = 'R$ ' + totFmt;
   } else {
     formulaEl.textContent = 'Preço da Grama × Peso da Peça';
-    resEl.textContent = 'R$ 0,00';
   }
+
+  resEl.textContent = fmtReais(metal);
+  servEl.textContent = fmtReais(servico);
+  totEl.textContent = fmtReais(Math.round((servico + metal) * 100) / 100);
 }
 
 document.getElementById('pesoGramaInput').addEventListener('input', atualizarCalculoMetal);
 document.getElementById('pesoPecaInput').addEventListener('input', atualizarCalculoMetal);
+document.getElementById('valorInput').addEventListener('input', atualizarCalculoMetal);
 atualizarCalculoMetal();
 
-function marcarEntregue() {
-  document.getElementById('datas').value = '{{ hoje }}';
-  const obs = document.getElementById('obs');
-  if (!obs.value || obs.value.toUpperCase() === 'EM ANDAMENTO') {
-    obs.value = 'OK';
-  }
-}
 </script>
 {% endblock %}

@@ -18,10 +18,12 @@ if not exist evolucao.ico (
 set ICON_ARG=
 if exist evolucao.ico set ICON_ARG=--icon=evolucao.ico
 
-%PY% -m pip install --upgrade flask reportlab pyinstaller
+%PY% -m pip install --upgrade flask reportlab pillow pyinstaller
 %PY% -m PyInstaller --noconfirm --clean --onefile --noconsole ^
   --name Evolucao ^
   %ICON_ARG% ^
+  --hidden-import PIL.Image ^
+  --hidden-import PIL.PngImagePlugin ^
   --add-data "templates;templates" ^
   evolucao_desktop.py
 
